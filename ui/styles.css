@@ -1471,3 +1471,70 @@ select.field {
   font-weight: 600;
   text-align: right;
 }
+
+/* ==========================================================================
+   Shop screen (ui/screens/shop.js)
+   ========================================================================== */
+
+.shop-heading { margin-bottom: 10px; }
+
+/* --- Shop: balance hero -------------------------------------------------- */
+
+.shop-eyebrow {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.shop-coins {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.shop-coins b {
+  font-size: 40px;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.shop-coins span:last-child {
+  align-self: flex-end;
+  padding-bottom: 6px;
+  font-weight: 600;
+  opacity: .85;
+}
+.shop-totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+.shop-totals div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.shop-totals span { font-size: var(--fs-sm); }
+.shop-totals b {
+  font-size: 20px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Shop: timers, rewards, history -------------------------------------- */
+
+.reward-timer {
+  flex: none;
+  color: var(--accent-ink);
+  font-size: var(--fs-lg);
+  font-variant-numeric: tabular-nums;
+}
+.reward-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+.reward-cost {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}

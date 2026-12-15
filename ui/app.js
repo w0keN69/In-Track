@@ -221,9 +221,10 @@ function tabBar(data) {
   const items = TABS.map(tab => {
     const active = tab.name === ui.tab;
     const glyph = tab.name === 'Profile' ? avatar(data.profile?.name) : icon(tab.icon, 24);
+    const badge = tab.name === 'Shop' ? `<span class="badge coin">${esc(data.coins ?? 0)}</span>` : '';
     return `
       <button type="button" class="tab${active ? ' active' : ''}" data-action="setTab" data-tab="${tab.name}"${active ? ' aria-current="page"' : ''}>
-        <span class="tab-glyph">${glyph}</span>
+        <span class="tab-glyph">${glyph}${badge}</span>
         <span class="tab-label">${tab.name}</span>
       </button>`;
   }).join('');
@@ -505,4 +506,5 @@ async function init() {
   render();
 }
 
+shopScreen.startRewardTicker(api); // one 1s interval for reward countdowns
 init();

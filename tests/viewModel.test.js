@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {esc,isoWeek,formatRemaining} from '../ui/helpers.js';
+import {esc,isoWeek,isoWeekYear,formatRemaining} from '../ui/helpers.js';
 import {playerModel,todayModel,questModel,weekBars,achievementModel} from '../ui/viewModel.js';
 import {defaultData,clone} from '../data/defaults.js';
 import {taskKey} from '../services/game.js';
@@ -14,6 +14,11 @@ test('esc escapes HTML-ish and quoted text',()=>{
 });
 
 test('isoWeek',()=>{assert.equal(isoWeek(new Date('2026-12-15T12:00')),51);});
+test('isoWeekYear',()=>{
+  assert.equal(isoWeekYear(new Date('2027-01-01T12:00')),2026);
+  assert.equal(isoWeekYear(new Date('2026-12-15T12:00')),2026);
+  assert.equal(isoWeekYear(new Date('2025-12-29T12:00')),2026);
+});
 
 test('formatRemaining',()=>{
   assert.equal(formatRemaining(65000),'01:05');

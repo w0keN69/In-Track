@@ -166,6 +166,7 @@ export const actions = {
   async deleteNote(el, event, api) {
     const d = api.store.get().data;
     const id = el.dataset.id;
+    if (!confirm('Delete this note?')) return;
     try {
       const auth = api.getAuth();
       if (auth) await deleteCloudNote(auth, id);

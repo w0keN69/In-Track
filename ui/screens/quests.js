@@ -8,7 +8,7 @@
 // when a habit is checked, so the grid only shows state.
 
 import {questModel, achievementModel} from '../viewModel.js';
-import {esc} from '../helpers.js';
+import {esc, isoWeekYear} from '../helpers.js';
 import {icon} from '../icons.js';
 
 export function render(ctx) {
@@ -26,7 +26,8 @@ export function render(ctx) {
 
 /** "W51, 2026" caption with a small calendar icon. */
 function header(week) {
-  const year = new Date().getFullYear();
+  // ISO week-year, so the caption matches the week number around 1 January.
+  const year = isoWeekYear(new Date());
   return `
     <header class="header">
       <div>

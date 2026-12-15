@@ -33,7 +33,7 @@ export function render(ctx) {
     header(),
     heroCard(d, ctx.auth),
     profileSection(d),
-    cloudSection(ctx.auth),
+    cloudSection(ctx.auth, ctx.saveStatus),
     migrationSection(ctx.auth),
     backupSection()
   ].join('');
@@ -56,7 +56,7 @@ function heroCard(d, auth) {
   const email = auth?.user?.email || '';
   return `
     <section class="card profile-hero" aria-label="Your profile">
-      <div class="profile-avatar" aria-hidden="true">${name ? esc(name.charAt(0).toUpperCase()) : icon('user', 34)}</div>
+      <div class="profile-avatar" aria-hidden="true">${name ? esc(Array.from(name)[0].toUpperCase()) : icon('user', 34)}</div>
       <div class="profile-hero-text">
         <h2 class="profile-name">${name ? esc(name) : 'Your In Track profile'}</h2>
         <p class="profile-level">Level ${esc(p.level)} · ${esc(p.xp)} XP</p>
@@ -89,7 +89,7 @@ function profileSection(d) {
 }
 
 /** Cloud account: sign-in form, signed-in row, or "not configured" row. */
-function cloudSection(auth) {
+function cloudSection(auth, saveStatus) {
   let body;
   if (auth) {
     body = `
@@ -99,6 +99,7 @@ function cloudSection(auth) {
           <div class="row-main">
             <div class="row-title">Signed in</div>
             <div class="row-sub">${esc(auth.user?.email || '')}</div>
+            <div class="row-sub">Sync: <span id="saveStatus">${esc(saveStatus)}</span></div>
           </div>
           <button type="button" class="pill-btn" data-action="signOut">Sign out</button>
         </div>

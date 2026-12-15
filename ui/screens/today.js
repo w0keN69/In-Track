@@ -33,7 +33,7 @@ export function render(ctx) {
   const player = playerModel(data);
 
   return [
-    header(),
+    header(ctx),
     playerStrip(player),
     chips(model),
     model.total ? model.groups.map((g, i) => groupSection(g, i, ctx.ui.collapsed)).join('') : emptyState(),
@@ -41,12 +41,16 @@ export function render(ctx) {
   ].join('');
 }
 
-function header() {
+/**
+ * Screen header. Signed-in users get a small "Offline" pill that is only
+ * visible while cloud sync is failing; app.js setSaveStatus() toggles it live.
+ */
+function header(ctx) {
   const date = new Date().toLocaleDateString(undefined, {weekday: 'long', day: 'numeric', month: 'long'});
   return `
     <header class="header">
       <div>
-        <h1 class="title">Today</h1>
+        <h1 class="title">Today${ctx.auth ? `<span class="sync-pill" data-offline-pill${ctx.saveStatus === 'Offline' ? '' : ' hidden'}>Offline</span>` : ''}</h1>
         <p class="subtitle">${esc(date)}</p>
       </div>
       <div class="header-actions">
@@ -121,7 +125,7 @@ function groupBody(group) {
 
 /** Check circle on the left; the rest of the row opens the edit sheet. */
 function habitRow(task) {
-  const priority = Object.hasOwn(PRIORITY_LABELS, task.priority) ? task.priority : '';
+  const priority = Object.prototype.hasOwnProperty.call(PRIORITY_LABELS, task.priority) ? task.priority : '';
   const priorityMark = priority
     ? `<span class="dot ${priority}"></span><span class="visually-hidden">${PRIORITY_LABELS[priority]} priority</span>`
     : '';
@@ -228,7 +232,7 @@ export const actions = {
     // Older or hand-edited saves may hold a difficulty game.js does not know;
     // XP[undefined] would add NaN to xp, so repair it to 'easy' first (saved below).
     const task = allTasks(s.data).find(t => String(t.id) === String(id));
-    if (task && !Object.hasOwn(XP, task.difficulty)) task.difficulty = 'easy';
+    if (task && !Object.prototype.hasOwnProperty.call(XP, task.difficulty)) task.difficulty = 'easy';
 
     const result = gameToggle(s.data, s.completed, id);
     api.store.set(s);

@@ -349,6 +349,8 @@ function setSaveStatus(text) {
   saveStatus = text;
   const el = document.getElementById('saveStatus');
   if (el) el.textContent = text;
+  // Today's small "Offline" pill (signed-in only) follows the status without a re-render.
+  document.querySelectorAll('[data-offline-pill]').forEach(pill => { pill.hidden = text !== 'Offline'; });
 }
 
 /**

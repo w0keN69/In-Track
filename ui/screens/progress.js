@@ -5,7 +5,7 @@
 //   actions     -> {name(el, event, api)} handlers merged into the app registry.
 //
 // Read-only screen: no actions. Stat formulas are ported unchanged from the
-// old history() in ui/render.js.
+// old history() in the old UI.
 
 import {weekBars} from '../viewModel.js';
 import {esc} from '../helpers.js';

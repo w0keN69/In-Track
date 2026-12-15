@@ -36,3 +36,11 @@ export function isoWeek(date) {
   const yearStart = Date.UTC(d.getUTCFullYear(), 0, 1);
   return Math.ceil(((d - yearStart) / 86400000 + 1) / 7);
 }
+
+/** ISO-8601 week-numbering year of a date (differs from the calendar year near 1 Jan), using local time. */
+export function isoWeekYear(date) {
+  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const day = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - day); // the Thursday of this ISO week lies in the ISO year
+  return d.getUTCFullYear();
+}

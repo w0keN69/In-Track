@@ -29,7 +29,7 @@ export function todayModel(data, completed, filter = 'All', dateKey = localDateK
     const tasks = data.routines[name].map(t => {
       // Older or cloud rows may lack a valid difficulty: treat them as easy.
       // Own keys only, so inherited names like 'toString' do not count as valid.
-      const difficulty = Object.hasOwn(XP, t.difficulty) ? t.difficulty : 'easy';
+      const difficulty = Object.prototype.hasOwnProperty.call(XP, t.difficulty) ? t.difficulty : 'easy';
       return {
         id: t.id, cloudId: t.cloudId, name: t.name, priority: t.priority, difficulty,
         done: !!completed[dateKey + '_' + t.id], xp: XP[difficulty], coins: COINS[difficulty]

@@ -148,6 +148,8 @@ function historySection(history) {
 // ---------------------------------------------------------------------------
 
 let tickerStarted = false;
+// Reward ids with a cloud redeem in flight, so a double tap cannot redeem twice.
+const pendingCloud = new Set();
 
 /**
  * Start the 1s reward countdown. Safe to call more than once: only the first
@@ -199,6 +201,8 @@ export const actions = {
     if (!r) return;
 
     if (api.getAuth()) {
+      if (pendingCloud.has(id)) return;
+      pendingCloud.add(id);
       try {
         const result = await redeemCloudReward(r.cloudId || id);
         d.coins = Math.max(0, d.coins - (Number(result.cost) || r.cost));
@@ -225,6 +229,8 @@ export const actions = {
         api.toast(result.time_limit ? 'Reward redeemed: timer started' : 'Reward redeemed');
       } catch (error) {
         api.toast(error.message || 'Could not redeem reward');
+      } finally {
+        pendingCloud.delete(id);
       }
       return;
     }

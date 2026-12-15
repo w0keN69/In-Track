@@ -29,6 +29,7 @@
 // el.dataset / el.value. They are never used to build selectors.
 
 import {XP} from '../../services/game.js';
+import {localDateKey} from '../../utils/date.js';
 import {esc} from '../helpers.js';
 import {icon} from '../icons.js';
 import {TEMPLATES, TEMPLATE_TABS} from '../templates.js';
@@ -46,7 +47,7 @@ const DIFFICULTIES = [
 ];
 
 const isPriority = value => PRIORITIES.some(p => p.value === value);
-const isDifficulty = value => typeof value === 'string' && Object.hasOwn(XP, value);
+const isDifficulty = value => typeof value === 'string' && Object.prototype.hasOwnProperty.call(XP, value);
 const difficultyLabel = value => DIFFICULTIES.find(d => d.value === value)?.label || 'Easy';
 
 // ---------------------------------------------------------------------------
@@ -54,7 +55,7 @@ const difficultyLabel = value => DIFFICULTIES.find(d => d.value === value)?.labe
 // ---------------------------------------------------------------------------
 
 function hasRoutine(data, name) {
-  return typeof name === 'string' && Object.hasOwn(data.routines, name);
+  return typeof name === 'string' && Object.prototype.hasOwnProperty.call(data.routines, name);
 }
 
 /** The routine to add to: the one picked in the sheet, else the saved selection, else the first. */
@@ -100,18 +101,26 @@ function routineOptions(data, selected) {
 }
 
 /** Three-way segmented radio group (priority or difficulty) inside a fieldset. */
-function segmented(prefix, name, legend, options, selected, face) {
+function segmented(prefix, name, legend, options, selected, face, {disabled = false, hint = ''} = {}) {
   const items = options.map(option => `
     <label class="segment">
-      <input type="radio" id="${prefix}-${option.value}" name="${name}" value="${option.value}"${option.value === selected ? ' checked' : ''}>
+      <input type="radio" id="${prefix}-${option.value}" name="${name}" value="${option.value}"${option.value === selected ? ' checked' : ''}${disabled ? ' disabled' : ''}>
       <span class="segment-face">${face(option)}</span>
     </label>`).join('');
   return `
     <fieldset class="fieldset">
       <legend class="field-label">${legend}</legend>
-      <div class="segmented">${items}</div>
+      <div class="segmented${disabled ? ' disabled' : ''}">${items}</div>
+      ${hint ? `<p class="field-hint">${esc(hint)}</p>` : ''}
     </fieldset>`;
 }
+
+/** True when the habit is checked off today (changing its difficulty then would skew the XP/coins taken back on uncheck). */
+function isCompletedToday(completed, id) {
+  return !!(completed && completed[localDateKey() + '_' + id]);
+}
+
+const LOCKED_DIFFICULTY_HINT = 'Uncheck it first to change difficulty';
 
 const priorityFace = option => `<span class="dot ${option.value}"></span>${option.label}`;
 const difficultyFace = option => `${option.label}<small>+${XP[option.value]} XP</small>`;
@@ -120,7 +129,7 @@ const difficultyFace = option => `${option.label}<small>+${XP[option.value]} XP<
  * Name, routine, priority and difficulty fields shared by the custom and edit forms.
  * `prefix` keeps ids unique per form so app.js can restore focus after a re-render.
  */
-function habitFields(prefix, data, values) {
+function habitFields(prefix, data, values, lockDifficulty = false) {
   return `
     <div>
       <label class="field-label" for="${prefix}Name">Habit name</label>
@@ -132,7 +141,8 @@ function habitFields(prefix, data, values) {
       <select class="field" id="${prefix}Routine" name="routine">${routineOptions(data, values.routine)}</select>
     </div>
     ${segmented(prefix + 'Priority', 'priority', 'Priority', PRIORITIES, values.priority, priorityFace)}
-    ${segmented(prefix + 'Difficulty', 'difficulty', 'Difficulty', DIFFICULTIES, values.difficulty, difficultyFace)}`;
+    ${segmented(prefix + 'Difficulty', 'difficulty', 'Difficulty', DIFFICULTIES, values.difficulty, difficultyFace,
+      lockDifficulty ? {disabled: true, hint: LOCKED_DIFFICULTY_HINT} : {})}`;
 }
 
 /**
@@ -238,7 +248,7 @@ export function editHabit(ctx) {
       <p class="sheet-sub">Rename it, change its rewards or move it to another routine.</p>
     </div>
     <form class="form" data-action="saveEdit" data-id="${esc(task.id)}" novalidate>
-      ${habitFields('edit', data, values)}
+      ${habitFields('edit', data, values, isCompletedToday(ctx.s.completed, task.id))}
       <button type="submit" class="btn primary block">Save changes</button>
     </form>
     <button type="button" class="btn danger block" data-action="deleteTask" data-id="${esc(task.id)}">${icon('trash', 18)} Delete habit</button>`;
@@ -342,6 +352,19 @@ export const actions = {
     const {task, routine: from, index} = found;
     const habit = readHabitForm(form, data, api, from);
     if (!habit) return;
+
+    // A habit checked today keeps its difficulty: unchecking takes back the
+    // CURRENT difficulty's reward, so changing it would skew XP and coins.
+    // The control is disabled (so absent from the form); this also guards a forged submit.
+    if (isCompletedToday(api.store.get().completed, task.id)) {
+      const submitted = new FormData(form).get('difficulty');
+      const current = isDifficulty(task.difficulty) ? task.difficulty : 'easy';
+      if (submitted !== null && submitted !== current) {
+        api.toast(LOCKED_DIFFICULTY_HINT);
+        return;
+      }
+      habit.difficulty = current;
+    }
 
     task.name = habit.name;
     task.priority = habit.priority;

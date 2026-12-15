@@ -46,7 +46,8 @@ function displayText(state) {
     const s = String(state.remaining % 60).padStart(2, '0');
     return m + ':' + s;
   }
-  if (state.plan) return state.plan.work + ':00';
+  // plan.work can come from an imported backup: force a number, never raw text.
+  if (state.plan) return (Number(state.plan.work) || 0) + ':00';
   return state.mode === 'Focus' ? '25:00' : '05:00';
 }
 
@@ -92,7 +93,7 @@ export function focus(ctx) {
           stroke-dasharray="${RING_LENGTH.toFixed(2)}" stroke-dashoffset="${ringOffset(state).toFixed(2)}"/>
       </svg>
       <div class="focus-ring-center">
-        <div class="focus-time" id="focusDisplay" role="timer">${displayText(state)}</div>
+        <div class="focus-time" id="focusDisplay" role="timer">${esc(displayText(state))}</div>
         <div class="focus-phase">${esc(phaseLabel(state))}</div>
       </div>
     </div>

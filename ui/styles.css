@@ -937,6 +937,16 @@ select.field {
   background: var(--track);
 }
 
+/* Locked option group (e.g. difficulty of a habit already checked today). */
+.segmented.disabled { opacity: .5; }
+.segmented.disabled .segment,
+.segmented.disabled .segment input { cursor: default; }
+.field-hint {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
 .segment {
   position: relative;
   display: block;
@@ -1543,9 +1553,6 @@ select.field {
    Focus sheet
    ========================================================================== */
 
-/* Mode chips sit on the white sheet: give them the page grey instead. */
-.focus-modes .chip:not(.active) { background: var(--bg); }
-
 /* Ring timer: square box, SVG underneath, time and phase centred on top. */
 .focus-ring {
   position: relative;
@@ -1617,10 +1624,6 @@ select.field {
   flex-direction: column;
   gap: 10px;
 }
-
-/* On the white sheet the page-grey form card reads better than white on white. */
-.sheet-body > .form.card { background: var(--bg); }
-.sheet-body > .form.card .field { background: var(--card); }
 
 @media (max-width: 359px) {
   .focus-time { font-size: 44px; }
@@ -1756,3 +1759,17 @@ select.field {
 
 /* The Import label is a .btn wrapping a hidden file input. */
 .profile-import { cursor: pointer; justify-content: center; text-align: center; }
+
+/* Small muted "Offline" pill next to the Today title; shown only while cloud sync fails. */
+.sync-pill {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  background: var(--track);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  vertical-align: middle;
+}
+.sync-pill[hidden] { display: none; }

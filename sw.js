@@ -57,7 +57,7 @@ self.addEventListener('activate', event => {
 });
 
 // Fetch (same-origin GETs only): cache-first, refreshed in the background; offline falls back to index.html.
-// ignoreSearch lets versioned URLs (app.js?v=25, cloudGame.js?v=22) hit the
+// ignoreSearch lets versioned URLs (app.js?v=25) hit the
 // un-versioned entries pre-cached above, so they also work offline.
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
@@ -66,14 +66,23 @@ self.addEventListener('fetch', event => {
   if (new URL(event.request.url).origin !== self.location.origin) return;
   event.respondWith(
     caches.match(event.request, { ignoreSearch: true }).then(cached => {
-      const network = fetch(event.request).then(response => {
+      // 'no-cache' revalidates with the server (ETag) instead of reusing the browser's
+      // HTTP cache (GitHub Pages sends max-age=600), so an old file can never be
+      // written into the new cache and mix versions.
+      const network = fetch(event.request, {cache: 'no-cache'}).then(response => {
         if (response.ok) {
           const copy = response.clone();
-          caches.open(CACHE).then(cache => cache.put(event.request, copy));
+          // A failed cache write must not become an unhandled rejection.
+          caches.open(CACHE).then(cache => cache.put(event.request, copy)).catch(() => {});
         }
         return response;
       });
-      return cached || network.catch(() => caches.match('./index.html'));
+      if (cached) {
+        // Served from cache; an offline background refresh failing is expected.
+        network.catch(() => {});
+        return cached;
+      }
+      return network.catch(() => caches.match('./index.html'));
     })
   );
 });

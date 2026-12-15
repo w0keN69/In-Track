@@ -507,4 +507,5 @@ async function init() {
 }
 
 shopScreen.startRewardTicker(api); // one 1s interval for reward countdowns
+focusSheets.startFocusTicker(api); // one 1s interval for the focus timer (state lives in ui/focus.js)
 init();

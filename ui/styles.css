@@ -1691,3 +1691,68 @@ select.field {
 .note-foot small { color: rgba(22, 24, 29, .62); font-size: var(--fs-sm); }
 .note-actions { display: flex; gap: 6px; }
 .note-edit .field { background: #fff; }
+
+/* --- Profile screen ------------------------------------------------------ */
+
+.profile-hero {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.profile-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 30px;
+  font-weight: 700;
+}
+.profile-hero-text { min-width: 0; }
+.profile-name {
+  font-size: var(--fs-h2);
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.profile-level { margin-top: 2px; font-size: var(--fs-md); font-weight: 600; }
+.profile-where {
+  margin-top: 2px;
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+
+/* Small uppercase label above each grouped card. */
+.group-title {
+  margin: 4px 4px 8px;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.profile-meta {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  font-size: var(--fs-sm);
+}
+.profile-meta b { font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.profile-text { font-size: var(--fs-md); line-height: 1.45; }
+.profile-status { display: flex; align-items: center; gap: 10px; font-size: var(--fs-sm); }
+
+.status-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--success);
+}
+.status-dot.off { background: var(--ring); }
+
+/* The Import label is a .btn wrapping a hidden file input. */
+.profile-import { cursor: pointer; justify-content: center; text-align: center; }

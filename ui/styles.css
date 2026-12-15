@@ -1266,3 +1266,208 @@ select.field {
     scroll-behavior: auto !important;
   }
 }
+
+/* ==========================================================================
+   Quests screen (ui/screens/quests.js)
+   ========================================================================== */
+
+/* --- Quests: week caption and quest cards -------------------------------- */
+
+.quest-week {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Cards scroll sideways and bleed to the screen edges, like the chips. */
+.quest-scroller {
+  display: flex;
+  gap: 12px;
+  margin: 0 calc(var(--gutter) * -1);
+  padding: 2px var(--gutter);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--gutter);
+  scrollbar-width: none;
+}
+.quest-scroller::-webkit-scrollbar { display: none; }
+
+.quest-card {
+  flex: 0 0 min(280px, 78%);
+  overflow: hidden;
+  border-radius: var(--r-xl);
+  background: var(--card);
+  scroll-snap-align: start;
+}
+
+.quest-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 132px;
+}
+.quest-card.daily .quest-art { background: linear-gradient(135deg, #FFB347 0%, #FF6A5B 100%); }
+.quest-card.weekly .quest-art { background: linear-gradient(135deg, #6C8CFF 0%, #8A4DFF 100%); }
+.quest-art .live {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+}
+.quest-emoji {
+  font-size: 56px;
+  line-height: 1;
+  filter: drop-shadow(0 6px 10px rgba(22, 24, 29, .25));
+}
+
+.quest-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px 16px;
+}
+.quest-label {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.quest-title {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  line-height: 1.3;
+}
+.quest-meta {
+  margin-bottom: 8px;
+  font-size: var(--fs-sm);
+}
+
+/* --- Quests: achievements grid ------------------------------------------- */
+
+.achievements {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.achievement {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 14px;
+  border-radius: var(--r-lg);
+  background: var(--card);
+}
+.achievement-medal {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 6px;
+  border-radius: 14px;
+  background: #FFF3D6;
+  font-size: 24px;
+  line-height: 1;
+}
+.achievement-name {
+  font-size: var(--fs-body);
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.achievement-reward { font-size: var(--fs-sm); }
+.achievement-state {
+  margin-top: 6px;
+  padding: 3px 10px;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.achievement.claimed .achievement-state { background: #DDF5EA; color: #11774F; }
+.achievement.ready .achievement-state { background: var(--accent-soft); color: var(--accent-ink); }
+.achievement.locked { background: #ECEEF2; }
+.achievement.locked .achievement-medal { background: var(--track); filter: grayscale(1); }
+.achievement.locked .achievement-name,
+.achievement.locked .achievement-reward { color: var(--muted); }
+.achievement.locked .achievement-state { background: var(--track); color: var(--muted); }
+
+/* ==========================================================================
+   Progress screen (ui/screens/progress.js)
+   ========================================================================== */
+
+/* --- Progress: stat tiles ------------------------------------------------ */
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.stat-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 16px;
+}
+.stat-value {
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.stat-label { font-size: var(--fs-sm); }
+
+/* --- Progress: weekly chart ---------------------------------------------- */
+
+.week-bars {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+.week-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.week-xp {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.week-track {
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  max-width: 32px;
+  height: 120px;
+  border-radius: 10px;
+  background: var(--track);
+  overflow: hidden;
+}
+.week-track > i {
+  display: block;
+  width: 100%;
+  border-radius: 10px;
+  background: #A9BEF2;
+  transition: height .5s var(--ease-out);
+}
+.week-label {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.week-col.today .week-track > i { background: var(--accent); }
+.week-col.today .week-label,
+.week-col.today .week-xp { color: var(--accent-ink); font-weight: 800; }
+
+/* --- Progress: recent days ----------------------------------------------- */
+
+.day-reward {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-align: right;
+}

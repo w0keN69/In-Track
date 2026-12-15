@@ -1,0 +1,69 @@
+// Inline SVG icon set for In Track. Drawn for this app on a 24×24 grid as
+// rounded 2px strokes in `currentColor`, so an icon takes the colour of its
+// parent (e.g. the active tab turns its icon blue).
+//
+//   icon('today')        -> '<svg …>…</svg>' at 22px
+//   icon('plus', 28)     -> same icon at 28px
+//
+// Icons are decorative (aria-hidden): give the surrounding button an
+// aria-label or visible text. Add new icons to PATHS below.
+
+const PATHS = {
+  // Calendar page with a check mark (Today tab).
+  today: '<rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="m9 15.2 2 2 4-4"/>',
+
+  // Three rising bars (Progress tab).
+  progress: '<path d="M5.5 20v-6M12 20V5M18.5 20v-9.5"/>',
+
+  // Waving flag on a pole (Quests tab).
+  quests: '<path d="M5.5 21V4"/><path d="M5.5 4.5c4.5-2.6 8 2.6 13 0v9c-5 2.6-8.5-2.6-13 0"/>',
+
+  // Shopping bag (Shop tab).
+  shop: '<path d="M5.2 8h13.6l-1.1 11.2a2 2 0 0 1-2 1.8H8.3a2 2 0 0 1-2-1.8L5.2 8z"/><path d="M9 10.5V7a3 3 0 0 1 6 0v3.5"/>',
+
+  plus: '<path d="M12 5v14M5 12h14"/>',
+
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+
+  // Points right; rotate with CSS for down/left/up.
+  chevron: '<path d="m9.5 6 6 6-6 6"/>',
+
+  // Streak flame.
+  flame: '<path d="M12 21c-3.9 0-7-2.8-7-6.6 0-2.9 1.7-5 3.6-6.8.4 1.9 1.4 3.1 2.6 3.6C11 7.6 12.4 4.8 15.4 3c-.3 2.8.8 4.6 2 6.2 1 1.4 1.6 3 1.6 4.9C19 18 15.9 21 12 21z"/>',
+
+  // Coin with a four-point sparkle.
+  coin: '<circle cx="12" cy="12" r="8.5"/><path d="M12 8.2l1.1 2.7 2.7 1.1-2.7 1.1-1.1 2.7-1.1-2.7L8.2 12l2.7-1.1z"/>',
+
+  // Stopwatch (focus timer).
+  timer: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V10M9.5 2.5h5M18.6 6.9l1.4-1.4"/>',
+
+  // Page with a folded corner and two lines.
+  note: '<path d="M6 3.5h8.5L19 8v11.5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1z"/><path d="M14 3.5V8h5M8.5 12.5h7M8.5 16h5"/>',
+
+  close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+
+  trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12.2a2 2 0 0 0 2 1.8h6a2 2 0 0 0 2-1.8L18 7M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
+
+  // Pencil.
+  edit: '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/><path d="m13.5 6.5 4 4"/>',
+
+  cloud: '<path d="M7 18.5h10a4 4 0 0 0 .6-8 6 6 0 0 0-11.4 1.4A3.3 3.3 0 0 0 7 18.5z"/>',
+
+  // Eight-tooth cog (settings).
+  gear: '<path d="M10.26 5.01 10.59 2.61h2.82l.33 2.4 1.97.82 1.93-1.47 2 2-1.47 1.93.82 1.97 2.4.33v2.82l-2.4.33-.82 1.97 1.47 1.93-2 2-1.93-1.47-1.97.82-.33 2.4h-2.82l-.33-2.4-1.97-.82-1.93 1.47-2-2 1.47-1.93-.82-1.97-2.4-.33v-2.82l2.4-.33.82-1.97-1.47-1.93 2-2 1.93 1.47z"/><circle cx="12" cy="12" r="3"/>',
+
+  // Head and shoulders (Profile tab before a name is set).
+  user: '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20.5c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/>'
+};
+
+/** Return an inline SVG string for a named icon, or '' (with a console warning) for an unknown name. */
+export function icon(name, size = 22) {
+  const body = PATHS[name];
+  if (!body) {
+    console.warn('Unknown icon:', name);
+    return '';
+  }
+  return '<svg class="icon icon-' + name + '" width="' + size + '" height="' + size + '" viewBox="0 0 24 24"'
+    + ' fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'
+    + ' aria-hidden="true" focusable="false">' + body + '</svg>';
+}

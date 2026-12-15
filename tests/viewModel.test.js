@@ -51,10 +51,11 @@ test('todayModel bonusClaimed and allDone',()=>{
 });
 
 test('unknown difficulty falls back to easy values',()=>{
-  const d={...sample(),routines:{Morning:[task('a',{difficulty:'weird'}),task('b',{difficulty:undefined})]}};
-  const [a,b]=todayModel(d,{}).groups[0].tasks;
+  const d={...sample(),routines:{Morning:[task('a',{difficulty:'weird'}),task('b',{difficulty:undefined}),task('c',{difficulty:'toString'})]}};
+  const [a,b,c]=todayModel(d,{}).groups[0].tasks;
   assert.equal(a.xp,5);assert.equal(a.coins,2);
   assert.equal(b.xp,5);assert.equal(b.coins,2);
+  assert.equal(c.xp,5);assert.equal(c.difficulty,'easy');
   assert.equal(a.difficulty,'easy');
 });
 

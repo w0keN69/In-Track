@@ -212,7 +212,7 @@ export function render() {
 
 function fab() {
   return `
-    <button type="button" class="fab" data-action="openSheet" data-sheet="addHabit" aria-label="Add a habit">
+    <button type="button" class="fab" data-action="openAdd" aria-label="Add a habit">
       ${icon('plus', 28)}
     </button>`;
 }

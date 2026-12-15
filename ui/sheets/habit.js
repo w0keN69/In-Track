@@ -1,22 +1,404 @@
 // Habit sheets: add a habit (templates + custom form), edit a habit, manage routines.
-// Stubs from Task 2 (app shell); Task 3 fills them in.
 //
 // Module contract (full version at the top of ui/app.js):
 //   one function per sheet, named like the sheet: (ctx) -> HTML for the sheet's
 //   content only (app.js adds backdrop, panel, grab handle and close button).
 //   ctx.ui.sheetData holds the data passed to openSheet(name, data).
 //   actions -> {name(el, event, api)} handlers merged into the app registry.
+//
+// Sheet data:
+//   addHabit   {view: 'templates' | 'custom', tab: TEMPLATE_TABS item, routine: name | null}
+//   editHabit  {id: task id}
+//   routine    none
+//
+// Actions defined here:
+//   openAdd         open the add sheet               optional data-routine (preselect)
+//   setTemplateTab  switch template category         data-template-tab
+//   setAddView      templates <-> custom form        data-view ('templates' | 'custom')
+//   pickRoutine     routine select in the add sheet  (select value)
+//   addTemplate     add a template tile's habit      data-template (template name)
+//   addCustom       add from the custom form         <form> fields name, routine, priority, difficulty
+//   openEdit        open the edit sheet for a habit  data-id
+//   saveEdit        save the edit form               <form data-id> fields as addCustom
+//   deleteTask      delete a habit (confirms)        data-id
+//   addRoutine      add a routine                    <form> field name
+//   deleteRoutine   delete a routine (confirms)      data-routine
+//
+// Routine names may contain spaces, slashes and quotes: they travel in
+// esc()-ed data-* attributes and option values, and are read back from
+// el.dataset / el.value. They are never used to build selectors.
 
-export function addHabit(_ctx) {
-  return '<h2 class="sheet-title">Add a habit</h2>';
+import {XP} from '../../services/game.js';
+import {esc} from '../helpers.js';
+import {icon} from '../icons.js';
+import {TEMPLATES, TEMPLATE_TABS} from '../templates.js';
+
+const PRIORITIES = [
+  {value: 'high', label: 'High'},
+  {value: 'medium', label: 'Medium'},
+  {value: 'low', label: 'Low'}
+];
+
+const DIFFICULTIES = [
+  {value: 'easy', label: 'Easy'},
+  {value: 'medium', label: 'Medium'},
+  {value: 'hard', label: 'Hard'}
+];
+
+const isPriority = value => PRIORITIES.some(p => p.value === value);
+const isDifficulty = value => typeof value === 'string' && Object.hasOwn(XP, value);
+const difficultyLabel = value => DIFFICULTIES.find(d => d.value === value)?.label || 'Easy';
+
+// ---------------------------------------------------------------------------
+// Data helpers
+// ---------------------------------------------------------------------------
+
+function hasRoutine(data, name) {
+  return typeof name === 'string' && Object.hasOwn(data.routines, name);
 }
 
-export function editHabit(_ctx) {
-  return '<h2 class="sheet-title">Edit habit</h2>';
+/** The routine to add to: the one picked in the sheet, else the saved selection, else the first. */
+function targetRoutine(data, picked) {
+  if (hasRoutine(data, picked)) return picked;
+  if (hasRoutine(data, data.selectedRoutine)) return data.selectedRoutine;
+  return Object.keys(data.routines)[0];
 }
 
-export function routine(_ctx) {
-  return '<h2 class="sheet-title">Routines</h2>';
+/** Locate a task by id: {routine, index, task}, or null when it no longer exists. */
+function findTask(data, id) {
+  for (const [routine, tasks] of Object.entries(data.routines)) {
+    const index = tasks.findIndex(t => String(t.id) === String(id));
+    if (index >= 0) return {routine, index, task: tasks[index]};
+  }
+  return null;
 }
 
-export const actions = {};
+/** Normalised add-sheet state; core openSheet (data-sheet) passes null. */
+function addState(sheetData) {
+  const sd = sheetData && typeof sheetData === 'object' ? sheetData : {};
+  return {
+    view: sd.view === 'custom' ? 'custom' : 'templates',
+    tab: TEMPLATE_TABS.includes(sd.tab) ? sd.tab : TEMPLATE_TABS[0],
+    routine: typeof sd.routine === 'string' ? sd.routine : null
+  };
+}
+
+/** Make a new or moved habit visible on Today: open its group and follow it with the chip filter. */
+function revealRoutine(ui, routine) {
+  ui.collapsed.delete(routine);
+  if (ui.filter !== 'All' && ui.filter !== routine) ui.filter = routine;
+}
+
+// ---------------------------------------------------------------------------
+// Shared form pieces
+// ---------------------------------------------------------------------------
+
+function routineOptions(data, selected) {
+  return Object.keys(data.routines).map(name =>
+    `<option value="${esc(name)}"${name === selected ? ' selected' : ''}>${esc(name)}</option>`
+  ).join('');
+}
+
+/** Three-way segmented radio group (priority or difficulty) inside a fieldset. */
+function segmented(prefix, name, legend, options, selected, face) {
+  const items = options.map(option => `
+    <label class="segment">
+      <input type="radio" id="${prefix}-${option.value}" name="${name}" value="${option.value}"${option.value === selected ? ' checked' : ''}>
+      <span class="segment-face">${face(option)}</span>
+    </label>`).join('');
+  return `
+    <fieldset class="fieldset">
+      <legend class="field-label">${legend}</legend>
+      <div class="segmented">${items}</div>
+    </fieldset>`;
+}
+
+const priorityFace = option => `<span class="dot ${option.value}"></span>${option.label}`;
+const difficultyFace = option => `${option.label}<small>+${XP[option.value]} XP</small>`;
+
+/**
+ * Name, routine, priority and difficulty fields shared by the custom and edit forms.
+ * `prefix` keeps ids unique per form so app.js can restore focus after a re-render.
+ */
+function habitFields(prefix, data, values) {
+  return `
+    <div>
+      <label class="field-label" for="${prefix}Name">Habit name</label>
+      <input class="field" id="${prefix}Name" name="name" maxlength="160" autocomplete="off"
+        placeholder="e.g. Stretch for 10 minutes" value="${esc(values.name)}">
+    </div>
+    <div>
+      <label class="field-label" for="${prefix}Routine">Routine</label>
+      <select class="field" id="${prefix}Routine" name="routine">${routineOptions(data, values.routine)}</select>
+    </div>
+    ${segmented(prefix + 'Priority', 'priority', 'Priority', PRIORITIES, values.priority, priorityFace)}
+    ${segmented(prefix + 'Difficulty', 'difficulty', 'Difficulty', DIFFICULTIES, values.difficulty, difficultyFace)}`;
+}
+
+/**
+ * Read and validate the habit form; returns null (after a toast) when the name is empty.
+ * A routine that no longer exists falls back to `fallbackRoutine` (edit: the task's
+ * current routine), else to the add target.
+ */
+function readHabitForm(form, data, api, fallbackRoutine = null) {
+  const fields = new FormData(form);
+  const name = String(fields.get('name') || '').trim();
+  if (!name) {
+    api.toast('Enter a task name');
+    return null;
+  }
+  const picked = String(fields.get('routine'));
+  const priority = String(fields.get('priority'));
+  const difficulty = String(fields.get('difficulty'));
+  return {
+    name,
+    routine: hasRoutine(data, picked) ? picked : (fallbackRoutine || targetRoutine(data, null)),
+    priority: isPriority(priority) ? priority : 'medium',
+    difficulty: isDifficulty(difficulty) ? difficulty : 'medium'
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Sheets
+// ---------------------------------------------------------------------------
+
+export function addHabit(ctx) {
+  const data = ctx.s.data;
+  const state = addState(ctx.ui.sheetData);
+  const routine = targetRoutine(data, state.routine);
+  return state.view === 'custom' ? customForm(data, routine) : templatePicker(data, state.tab, routine);
+}
+
+/** Routine select, category tabs, pastel template tiles and the "Create Custom Habit" button. */
+function templatePicker(data, tab, routine) {
+  const tabs = TEMPLATE_TABS.map(name => `
+    <button type="button" class="subtab${name === tab ? ' active' : ''}" data-action="setTemplateTab"
+      data-template-tab="${esc(name)}" aria-pressed="${name === tab}">${esc(name)}</button>`).join('');
+
+  const tiles = TEMPLATES.filter(t => t.tabs.includes(tab)).map(t => `
+    <button type="button" class="tile" style="--tile:${esc(t.color)}" data-action="addTemplate" data-template="${esc(t.name)}">
+      <span class="tile-text">
+        <span class="tile-name">${esc(t.name)}</span>
+        <span class="tile-meta">${difficultyLabel(t.difficulty)} · +${XP[t.difficulty]} XP</span>
+      </span>
+      <span class="tile-art" aria-hidden="true">${t.emoji}</span>
+    </button>`).join('');
+
+  return `
+    <div>
+      <h2 class="sheet-title">Add a habit</h2>
+      <p class="sheet-sub">Tap a template to add it, or create your own.</p>
+    </div>
+    <div>
+      <label class="field-label" for="addRoutine">Add to routine</label>
+      <select class="field" id="addRoutine" data-action="pickRoutine">${routineOptions(data, routine)}</select>
+    </div>
+    <div class="subtabs" role="group" aria-label="Template categories">${tabs}</div>
+    <div class="tiles">${tiles}</div>
+    <div class="sheet-cta">
+      <button type="button" class="btn primary block" data-action="setAddView" data-view="custom">${icon('edit', 18)} Create Custom Habit</button>
+    </div>`;
+}
+
+function customForm(data, routine) {
+  return `
+    <div>
+      <h2 class="sheet-title">Create custom habit</h2>
+      <p class="sheet-sub">A daily check-off in the routine you choose.</p>
+    </div>
+    <form class="form" data-action="addCustom" novalidate>
+      ${habitFields('habit', data, {name: '', routine, priority: 'medium', difficulty: 'medium'})}
+      <button type="submit" class="btn primary block">Add habit</button>
+      <button type="button" class="btn ghost block" data-action="setAddView" data-view="templates">Back to templates</button>
+    </form>`;
+}
+
+export function editHabit(ctx) {
+  const data = ctx.s.data;
+  const found = findTask(data, ctx.ui.sheetData?.id);
+  if (!found) {
+    return `
+      <div>
+        <h2 class="sheet-title">Habit not found</h2>
+        <p class="sheet-sub">It may have been deleted on this or another device.</p>
+      </div>
+      <button type="button" class="btn block" data-action="closeSheet">Close</button>`;
+  }
+
+  const {task, routine} = found;
+  const values = {
+    name: task.name,
+    routine,
+    priority: isPriority(task.priority) ? task.priority : 'medium',
+    difficulty: isDifficulty(task.difficulty) ? task.difficulty : 'easy' // same fallback as the Today row
+  };
+  return `
+    <div>
+      <h2 class="sheet-title">Edit habit</h2>
+      <p class="sheet-sub">Rename it, change its rewards or move it to another routine.</p>
+    </div>
+    <form class="form" data-action="saveEdit" data-id="${esc(task.id)}" novalidate>
+      ${habitFields('edit', data, values)}
+      <button type="submit" class="btn primary block">Save changes</button>
+    </form>
+    <button type="button" class="btn danger block" data-action="deleteTask" data-id="${esc(task.id)}">${icon('trash', 18)} Delete habit</button>`;
+}
+
+export function routine(ctx) {
+  const data = ctx.s.data;
+  const rows = Object.entries(data.routines).map(([name, tasks]) => `
+    <div class="row">
+      <div class="row-main">
+        <div class="row-title">${esc(name)}</div>
+        <div class="row-sub">${tasks.length} ${tasks.length === 1 ? 'habit' : 'habits'}</div>
+      </div>
+      <button type="button" class="icon-btn small danger" data-action="deleteRoutine" data-routine="${esc(name)}"
+        aria-label="Delete routine ${esc(name)}">${icon('trash', 18)}</button>
+    </div>`).join('');
+
+  return `
+    <div>
+      <h2 class="sheet-title">Routines</h2>
+      <p class="sheet-sub">Routines group your habits on Today.</p>
+    </div>
+    <form class="routine-add" data-action="addRoutine" novalidate>
+      <label class="visually-hidden" for="routineName">New routine name</label>
+      <input class="field" id="routineName" name="name" maxlength="80" autocomplete="off" placeholder="New routine name">
+      <button type="submit" class="btn primary">Add</button>
+    </form>
+    <div class="card flush">${rows}</div>`;
+}
+
+// ---------------------------------------------------------------------------
+// Actions
+// ---------------------------------------------------------------------------
+
+export const actions = {
+  /** FAB, empty states: open the add sheet on the templates view. */
+  openAdd(el, _event, api) {
+    api.openSheet('addHabit', {view: 'templates', tab: TEMPLATE_TABS[0], routine: el.dataset.routine || null});
+  },
+
+  setTemplateTab(el, _event, api) {
+    api.ui.sheetData = {...addState(api.ui.sheetData), tab: el.dataset.templateTab};
+    api.render();
+  },
+
+  setAddView(el, _event, api) {
+    const view = el.dataset.view === 'custom' ? 'custom' : 'templates';
+    api.ui.sheetData = {...addState(api.ui.sheetData), view};
+    api.render();
+    if (view === 'custom') document.getElementById('habitName')?.focus();
+  },
+
+  /** Remember the routine picked in the add sheet; no re-render needed, the select shows it. */
+  pickRoutine(el, _event, api) {
+    api.ui.sheetData = {...addState(api.ui.sheetData), routine: el.value};
+  },
+
+  addTemplate(el, _event, api) {
+    const template = TEMPLATES.find(t => t.name === el.dataset.template);
+    if (!template) return;
+    const data = api.store.get().data;
+    const routineName = targetRoutine(data, addState(api.ui.sheetData).routine);
+    if (!routineName) return api.toast('Add a routine first');
+    data.selectedRoutine = routineName;
+    data.routines[routineName].push({
+      id: 't_' + Date.now(), name: template.name, priority: template.priority, difficulty: template.difficulty
+    });
+    api.save();
+    revealRoutine(api.ui, routineName);
+    api.closeSheet();
+    api.toast('Task added');
+  },
+
+  addCustom(form, _event, api) {
+    const data = api.store.get().data;
+    const habit = readHabitForm(form, data, api);
+    if (!habit) return;
+    if (!habit.routine) return api.toast('Add a routine first');
+    data.selectedRoutine = habit.routine;
+    data.routines[habit.routine].push({
+      id: 't_' + Date.now(), name: habit.name, priority: habit.priority, difficulty: habit.difficulty
+    });
+    api.save();
+    revealRoutine(api.ui, habit.routine);
+    api.closeSheet();
+    api.toast('Task added');
+  },
+
+  openEdit(el, _event, api) {
+    api.openSheet('editHabit', {id: el.dataset.id});
+  },
+
+  /** Rename, re-prioritise, change difficulty and/or move to another routine. */
+  saveEdit(form, _event, api) {
+    const data = api.store.get().data;
+    const found = findTask(data, form.dataset.id);
+    if (!found) {
+      api.closeSheet();
+      return;
+    }
+    const {task, routine: from, index} = found;
+    const habit = readHabitForm(form, data, api, from);
+    if (!habit) return;
+
+    task.name = habit.name;
+    task.priority = habit.priority;
+    task.difficulty = habit.difficulty;
+    if (habit.routine !== from) {
+      data.routines[from].splice(index, 1);
+      data.routines[habit.routine].push(task);
+      revealRoutine(api.ui, habit.routine);
+    }
+    api.save();
+    api.closeSheet();
+    api.toast('Task updated');
+  },
+
+  deleteTask(el, _event, api) {
+    const data = api.store.get().data;
+    const found = findTask(data, el.dataset.id);
+    if (!found) return;
+    if (!confirm('Delete "' + found.task.name + '"?')) return;
+    data.routines[found.routine].splice(found.index, 1);
+    api.save();
+    if (api.ui.sheet === 'editHabit') api.closeSheet();
+    else api.render();
+    api.toast('Task deleted');
+  },
+
+  /** Rules from the old settings panel: non-empty, no duplicates; the new routine becomes the selected one. */
+  addRoutine(form, _event, api) {
+    const data = api.store.get().data;
+    const name = String(new FormData(form).get('name') || '').trim();
+    // '__proto__' would replace the routines object's prototype instead of adding a key.
+    if (!name || name === '__proto__') return api.toast('Enter a routine name');
+    if (hasRoutine(data, name)) return api.toast('Routine already exists');
+    data.routines[name] = [];
+    data.selectedRoutine = name;
+    api.save();
+    api.render();
+    api.toast('Routine added');
+  },
+
+  /** Keep at least one routine; confirm, because the routine's habits go with it. */
+  deleteRoutine(el, _event, api) {
+    const data = api.store.get().data;
+    const name = el.dataset.routine;
+    if (!hasRoutine(data, name)) return;
+    if (Object.keys(data.routines).length <= 1) return api.toast('Keep at least one routine');
+
+    const count = data.routines[name].length;
+    const habits = count === 1 ? '1 habit' : count + ' habits';
+    if (!confirm('Delete ' + name + '?' + (count ? ' Its ' + habits + ' will be deleted too.' : ''))) return;
+
+    delete data.routines[name];
+    if (!hasRoutine(data, data.selectedRoutine)) data.selectedRoutine = Object.keys(data.routines)[0];
+    if (api.ui.filter === name) api.ui.filter = 'All';
+    api.ui.collapsed.delete(name);
+    api.save();
+    api.render();
+    api.toast('Routine deleted');
+  }
+};

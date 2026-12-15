@@ -68,6 +68,12 @@ function run() {
   endAt = Date.now() + remaining * 1000;
 }
 
+/** Idle again: nothing left and no phase length, so the ring reads empty (total stays in step with remaining). */
+function clearClock() {
+  remaining = 0;
+  total = 0;
+}
+
 function pause() {
   running = false;
 }
@@ -104,7 +110,7 @@ export function resetFocus() {
   pause();
   plan = null;
   round = 1;
-  remaining = 0;
+  clearClock();
 }
 
 /** Skip the rest of a planned break and start the next focus round. */
@@ -119,7 +125,7 @@ export function setMode(nextMode) {
   plan = null;
   mode = nextMode === 'Short Break' ? 'Short Break' : 'Focus';
   round = 1;
-  remaining = 0;
+  clearClock();
 }
 
 // ---------------------------------------------------------------------------
@@ -165,7 +171,7 @@ async function completePhase() {
     } catch (e) {
       console.error('Focus session could not be saved', e);
       api.toast(e.message || 'Could not save focus session');
-      remaining = 0;
+      clearClock();
       hooks.onPhaseDone();
       return;
     }
@@ -182,7 +188,7 @@ async function completePhase() {
     }
     if (plan) {
       plan = null;
-      remaining = 0;
+      clearClock();
       hooks.onPhaseDone();
       return;
     }
@@ -193,6 +199,6 @@ async function completePhase() {
     hooks.onPhaseDone();
     return;
   }
-  remaining = 0;
+  clearClock();
   hooks.onPhaseDone();
 }

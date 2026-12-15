@@ -56,11 +56,14 @@ self.addEventListener('activate', event => {
   );
 });
 
-// Fetch: cache-first, refreshed in the background; offline falls back to index.html.
+// Fetch (same-origin GETs only): cache-first, refreshed in the background; offline falls back to index.html.
 // ignoreSearch lets versioned URLs (app.js?v=25, cloudGame.js?v=22) hit the
 // un-versioned entries pre-cached above, so they also work offline.
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
+  // Same-origin only: Supabase REST/auth and the CDN are left to the browser,
+  // so API reads are never cached or served stale.
+  if (new URL(event.request.url).origin !== self.location.origin) return;
   event.respondWith(
     caches.match(event.request, { ignoreSearch: true }).then(cached => {
       const network = fetch(event.request).then(response => {

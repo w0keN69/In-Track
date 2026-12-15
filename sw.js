@@ -1,6 +1,6 @@
 // In Track service worker.
 // Bump CACHE (and the ?v= in index.html) whenever any asset below changes.
-const CACHE = 'in-track-v25';
+const CACHE = 'in-track-v26';
 
 // Every file the app loads at runtime (app shell + ES modules).
 const ASSETS = [
@@ -57,7 +57,7 @@ self.addEventListener('activate', event => {
 });
 
 // Fetch (same-origin GETs only): cache-first, refreshed in the background; offline falls back to index.html.
-// ignoreSearch lets versioned URLs (app.js?v=25) hit the
+// ignoreSearch lets versioned URLs (app.js?v=26) hit the
 // un-versioned entries pre-cached above, so they also work offline.
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;

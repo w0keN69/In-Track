@@ -27,6 +27,7 @@
 
 import {completeCloudFocus} from '../services/cloudRewards.js';
 import {localDateKey} from '../utils/date.js';
+import {cloudErrorMessage} from './helpers.js';
 
 const DEFAULT_QUICK_SECONDS = 25 * 60;
 
@@ -170,7 +171,7 @@ async function completePhase() {
       api.toast('Focus block complete: +' + (Number(reward.xp_gain) || 15) + ' XP, +' + (Number(reward.coin_gain) || 5) + ' coins');
     } catch (e) {
       console.error('Focus session could not be saved', e);
-      api.toast(e.message || 'Could not save focus session');
+      api.toast(cloudErrorMessage(e, 'Could not save focus session', navigator.onLine));
       clearClock();
       hooks.onPhaseDone();
       return;

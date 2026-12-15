@@ -20,7 +20,7 @@
 // Note ids travel in esc()-ed data-* attributes and are compared as strings.
 // Pin and edit changes persist through api.save(), which also syncs cloud notes.
 
-import {esc} from '../helpers.js';
+import {esc, cloudErrorMessage} from '../helpers.js';
 import {icon} from '../icons.js';
 import {formatDate, localDateKey} from '../../utils/date.js';
 import {saveCloudNote, deleteCloudNote} from '../../services/cloudSync.js';
@@ -126,7 +126,7 @@ export const actions = {
       api.render();
       api.toast('Note added');
     } catch (e) {
-      api.toast(e.message || 'Could not save note');
+      api.toast(cloudErrorMessage(e, 'Could not save note', navigator.onLine));
     }
   },
 
@@ -176,7 +176,7 @@ export const actions = {
       api.render();
       api.toast('Note deleted');
     } catch (e) {
-      api.toast(e.message || 'Could not delete note');
+      api.toast(cloudErrorMessage(e, 'Could not delete note', navigator.onLine));
     }
   }
 };

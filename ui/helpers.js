@@ -7,6 +7,30 @@ export function esc(s) {
   return String(s).replace(/[&<>"']/g, ch => ESC_MAP[ch]);
 }
 
+// Browsers word a "could not reach the server at all" error differently:
+// Chrome "Failed to fetch", Safari "Load failed", Firefox "NetworkError when
+// attempting to fetch resource". Supabase passes these through unchanged.
+const NETWORK_ERROR = /failed to fetch|load failed|networkerror|network request failed/i;
+
+export const OFFLINE_MESSAGE = "You're offline. Connect to the internet and try again.";
+export const CLOUD_ASLEEP_MESSAGE =
+  'Cloud is asleep. Supabase pauses free projects after about a week without use. ' +
+  'Switch it back on in your Supabase dashboard, wait a few minutes, then try again.';
+
+/**
+ * Turn a cloud error into a message a person can act on.
+ * - Not able to reach the server and the device is offline -> OFFLINE_MESSAGE.
+ * - Not able to reach the server but the device is online -> CLOUD_ASLEEP_MESSAGE
+ *   (the usual cause is a paused Supabase project, whose address stops existing).
+ * - Any other error keeps its own message (e.g. "Invalid login credentials").
+ * `online` is passed in (navigator.onLine) so this stays testable under Node.
+ */
+export function cloudErrorMessage(error, fallback, online = true) {
+  const message = String(error?.message || '');
+  if (NETWORK_ERROR.test(message)) return online ? CLOUD_ASLEEP_MESSAGE : OFFLINE_MESSAGE;
+  return message || fallback;
+}
+
 /** ISO timestamp -> "15 Dec 2026 · 09:30" (locale based). Empty string if missing/invalid. */
 export function formatDateTime(iso) {
   if (!iso) return '';

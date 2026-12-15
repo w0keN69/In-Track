@@ -12,7 +12,7 @@
 // The add / edit / routine sheets and their actions live in ui/sheets/habit.js.
 
 import {todayModel, playerModel} from '../viewModel.js';
-import {esc} from '../helpers.js';
+import {esc, cloudErrorMessage} from '../helpers.js';
 import {icon} from '../icons.js';
 import {toggleTask as gameToggle, allTasks, XP, DAILY_BONUS} from '../../services/game.js';
 import {completeCloudTask} from '../../services/cloudGame.js';
@@ -222,7 +222,7 @@ export const actions = {
           ? 'Quest complete: +' + result.xp_gain + ' XP, +' + result.coin_gain + ' coins'
           : 'Quest unchecked: rewards removed');
       } catch (error) {
-        api.toast(error.message || 'Could not update cloud task');
+        api.toast(cloudErrorMessage(error, 'Could not update cloud task', navigator.onLine));
       } finally {
         pendingCloud.delete(id);
       }

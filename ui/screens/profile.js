@@ -14,7 +14,7 @@
 //   importBackup  restore a JSON backup (file input, on change)
 //   resetAll      wipe all local data (asks first)
 
-import {esc, formatDateTime} from '../helpers.js';
+import {esc, formatDateTime, cloudErrorMessage} from '../helpers.js';
 import {icon} from '../icons.js';
 import {playerModel} from '../viewModel.js';
 import {defaultData, clone} from '../../data/defaults.js';
@@ -198,7 +198,7 @@ export const actions = {
       api.render();
       api.toast(auth ? 'Profile saved to cloud' : 'Profile saved');
     } catch (e) {
-      api.toast(e.message || 'Could not save profile');
+      api.toast(cloudErrorMessage(e, 'Could not save profile', navigator.onLine));
     }
   },
 
@@ -216,7 +216,7 @@ export const actions = {
       api.render();
       api.toast('Signed in');
     } catch (e) {
-      api.toast(e.message || 'Could not sign in');
+      api.toast(cloudErrorMessage(e, 'Could not sign in', navigator.onLine));
     } finally {
       authLoading = false;
     }
@@ -238,7 +238,7 @@ export const actions = {
       api.render();
       api.toast(result.data.session ? 'Account created and signed in' : 'Account created. Check your email to confirm it.');
     } catch (e) {
-      api.toast(e.message || 'Could not create account');
+      api.toast(cloudErrorMessage(e, 'Could not create account', navigator.onLine));
     } finally {
       authLoading = false;
     }
@@ -252,7 +252,7 @@ export const actions = {
       api.render();
       api.toast('Signed out');
     } catch (e) {
-      api.toast(e.message || 'Could not sign out');
+      api.toast(cloudErrorMessage(e, 'Could not sign out', navigator.onLine));
     }
   },
 
@@ -279,7 +279,7 @@ export const actions = {
     } catch (e) {
       console.error('In Track migration failed:', e);
       api.toast('Migration failed: ' + String(
-        e?.message || e?.details || e?.hint || e?.code ||
+        cloudErrorMessage(e, '', navigator.onLine) || e?.details || e?.hint || e?.code ||
         (() => { try { return JSON.stringify(e); } catch { return String(e); } })() ||
         'Unknown error. Open browser console for details.'
       ));

@@ -342,7 +342,9 @@ export function toast(message) {
   el.textContent = message;
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+  // Longer messages (like "Cloud is asleep…") stay up longer so they can be read: 2.8s to 8s.
+  const duration = Math.min(8000, Math.max(2800, String(message).length * 55));
+  toastTimer = setTimeout(() => el.classList.remove('show'), duration);
 }
 
 function setSaveStatus(text) {

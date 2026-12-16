@@ -13,7 +13,7 @@
 // Also exports startRewardTicker(api): app.js calls it once at startup. It owns
 // the single 1s interval that counts active reward timers down.
 
-import {esc, formatDateTime, formatRemaining} from '../helpers.js';
+import {esc, formatDateTime, formatRemaining, cloudErrorMessage} from '../helpers.js';
 import {icon} from '../icons.js';
 import {redeemCloudReward} from '../../services/cloudRewards.js';
 import {localDateKey} from '../../utils/date.js';
@@ -228,7 +228,7 @@ export const actions = {
         api.render();
         api.toast(result.time_limit ? 'Reward redeemed: timer started' : 'Reward redeemed');
       } catch (error) {
-        api.toast(error.message || 'Could not redeem reward');
+        api.toast(cloudErrorMessage(error, 'Could not redeem reward', navigator.onLine));
       } finally {
         pendingCloud.delete(id);
       }

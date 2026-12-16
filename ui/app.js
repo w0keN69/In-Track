@@ -73,6 +73,7 @@ import {getSession, isCloudConfigured, onAuthStateChange} from '../services/auth
 import {loadCloudState, syncLocalContent} from '../services/cloudSync.js';
 import {esc} from './helpers.js';
 import {icon} from './icons.js';
+import {applyTheme, getTheme} from './theme.js';
 
 import * as todayScreen from './screens/today.js';
 import * as progressScreen from './screens/progress.js';
@@ -470,6 +471,8 @@ window.addEventListener('unhandledrejection', event => {
 // ---------------------------------------------------------------------------
 
 async function init() {
+  // Colour theme first (index.html already set it; this also syncs the browser bar colour).
+  applyTheme(getTheme());
   // Load and show local data first. Cloud/CDN availability must never block the app UI.
   const saved = await loadState();
   if (saved?.data) {

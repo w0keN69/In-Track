@@ -13,6 +13,7 @@
 //   exportBackup  download a JSON backup
 //   importBackup  restore a JSON backup (file input, on change)
 //   resetAll      wipe all local data (asks first)
+//   setTheme      switch the colour theme (button)   data-theme: theme id
 
 import {esc, formatDateTime, cloudErrorMessage} from '../helpers.js';
 import {icon} from '../icons.js';
@@ -22,6 +23,7 @@ import {exportBackup} from '../../services/storage.js';
 import {signUp, signIn, signOut, isCloudConfigured} from '../../services/auth.js';
 import {inspectCloud, migrateLocalState} from '../../services/migration.js';
 import {saveCloudProfile} from '../../services/cloudSync.js';
+import {THEMES, getTheme, applyTheme} from '../theme.js';
 
 // ---------------------------------------------------------------------------
 // Rendering
@@ -32,6 +34,7 @@ export function render(ctx) {
   return [
     header(),
     heroCard(d, ctx.auth),
+    themeSection(),
     profileSection(d),
     cloudSection(ctx.auth, ctx.saveStatus),
     migrationSection(ctx.auth),
@@ -61,6 +64,24 @@ function heroCard(d, auth) {
         <h2 class="profile-name">${name ? esc(name) : 'Your In Track profile'}</h2>
         <p class="profile-level">Level ${esc(p.level)} · ${esc(p.xp)} XP</p>
         <p class="muted profile-where">${auth ? esc(email) : 'Local profile'}</p>
+      </div>
+    </section>`;
+}
+
+/** Theme picker: one card per look, with a small colour preview. Device-only setting. */
+function themeSection() {
+  const current = getTheme();
+  const options = THEMES.map(t => `
+        <button type="button" class="theme-option${t.id === current ? ' active' : ''}" data-action="setTheme"
+          data-theme="${esc(t.id)}" aria-pressed="${t.id === current}">
+          <span class="theme-swatch swatch-${esc(t.id)}" aria-hidden="true"><i></i><i></i></span>
+          <span class="theme-name">${esc(t.name)}</span>
+          <span class="theme-note">${esc(t.note)}</span>
+        </button>`).join('');
+  return `
+    <section>
+      <h2 class="group-title">Theme</h2>
+      <div class="theme-grid">${options}
       </div>
     </section>`;
 }
@@ -315,6 +336,13 @@ export const actions = {
     };
     reader.readAsText(file);
     el.value = '';  // lets the same file be picked again
+  },
+
+  /** Apply the chosen theme straight away and remember it on this device. */
+  setTheme(el, _event, api) {
+    const id = applyTheme(el.dataset.theme);
+    api.render();
+    api.toast((THEMES.find(t => t.id === id)?.name || 'Theme') + ' theme on');
   },
 
   resetAll(_el, _event, api) {

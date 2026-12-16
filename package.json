@@ -1,1 +1,1 @@
-{"name":"in-track","private":true,"type":"module","scripts":{"test":"node --test tests/"}}
+{"name":"in-track","private":true,"type":"module","scripts":{"test":"node --test"}}

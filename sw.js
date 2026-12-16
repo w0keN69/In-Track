@@ -1,6 +1,6 @@
 // In Track service worker.
 // Bump CACHE (and the ?v= in index.html) whenever any asset below changes.
-const CACHE = 'in-track-v26';
+const CACHE = 'in-track-v27';
 
 // Every file the app loads at runtime (app shell + ES modules).
 const ASSETS = [
@@ -8,7 +8,12 @@ const ASSETS = [
   './index.html',
   './config.js',
   './manifest.webmanifest',
-  './public/icons/icon.svg',
+  './public/icons/favicon-32.png',
+  './public/icons/apple-touch-icon.png',
+  './public/icons/icon-192.png',
+  './public/icons/icon-512.png',
+  './public/icons/maskable-192.png',
+  './public/icons/maskable-512.png',
   './core/store.js',
   './data/defaults.js',
   './utils/date.js',
@@ -26,6 +31,7 @@ const ASSETS = [
   './ui/icons.js',
   './ui/styles.css',
   './ui/templates.js',
+  './ui/theme.js',
   './ui/viewModel.js',
   './ui/screens/profile.js',
   './ui/screens/progress.js',

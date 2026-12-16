@@ -1,23 +1,28 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" style="background:#0D0505;color-scheme:dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#F4F5F8">
+  <meta name="theme-color" content="#0D0505">
   <meta name="description" content="In Track — routines, quests, XP, rewards and streaks.">
   <link rel="manifest" href="manifest.webmanifest">
+  <script>
+    // Apply the saved colour theme before the stylesheet paints (see ui/theme.js).
+    try { document.documentElement.dataset.theme = localStorage.getItem('inTrack.theme') || 'ember'; } catch (e) {}
+  </script>
   <script src="config.js"></script>
-  <link rel="icon" href="public/icons/icon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="public/icons/favicon-32.png">
+  <link rel="apple-touch-icon" href="public/icons/apple-touch-icon.png">
   <link rel="stylesheet" href="ui/styles.css">
   <title>In Track</title>
 </head>
 <body>
   <div id="app">
     <!-- Shown until ui/app.js renders. Inline styles so it still reads if the stylesheet fails. -->
-    <div id="startup-status" style="box-sizing:border-box;width:calc(100% - 32px);max-width:448px;margin:15vh auto 0;padding:24px;color:#16181D;background:#FFFFFF;border-radius:20px;box-shadow:0 1px 3px rgba(22,24,29,.08);font:16px/1.6 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif">
+    <div id="startup-status" style="box-sizing:border-box;width:calc(100% - 32px);max-width:448px;margin:15vh auto 0;padding:24px;color:#F5F0EB;background:#1F0C08;border-radius:20px;border:1px solid rgba(245,240,235,.08);font:16px/1.6 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif">
       <h1 style="margin:0 0 8px;font-size:24px;line-height:1.2">In Track</h1>
       <p style="margin:0">Starting the app…</p>
-      <p style="margin:12px 0 0;color:#7A8090;font-size:14px">Your saved progress has not been changed.</p>
+      <p style="margin:12px 0 0;color:#BFAFA6;font-size:14px">Your saved progress has not been changed.</p>
     </div>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -32,7 +37,7 @@
         card.innerHTML =
           '<h1 style="margin:0 0 8px;font-size:24px;line-height:1.2">In Track could not start</h1>' +
           '<p style="margin:0">The app failed to load. Your locally saved progress has not been deleted.</p>' +
-          '<p data-detail style="margin:12px 0 0;color:#7A8090;font-size:14px;overflow-wrap:anywhere"></p>' +
+          '<p data-detail style="margin:12px 0 0;color:#BFAFA6;font-size:14px;overflow-wrap:anywhere"></p>' +
           '<p style="margin:12px 0 0;font-size:14px">Reload the page to try again. If it keeps failing, take a screenshot of this screen to report the problem.</p>';
         card.querySelector('[data-detail]').textContent = detail || 'No further error details were provided.';
       }
@@ -45,7 +50,7 @@
       });
     })();
   </script>
-  <script type="module" src="ui/app.js?v=26" onerror="showStartupError('The app JavaScript or one of its imports failed to load.')"></script>
+  <script type="module" src="ui/app.js?v=27" onerror="showStartupError('The app JavaScript or one of its imports failed to load.')"></script>
   <script>
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
   </script>

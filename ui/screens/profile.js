@@ -1,0 +1,327 @@
+// Profile screen: name, cloud account, migration, backup and reset.
+//
+// Module contract (full version at the top of ui/app.js):
+//   render(ctx) -> HTML string for the whole screen, starting with its header.
+//   actions     -> {name(el, event, api)} handlers merged into the app registry.
+//
+// Actions defined here:
+//   saveProfile   save the display name (form)        field: profileName
+//   signIn        sign in with email + password (form) fields: authEmail, authPassword
+//   signUp        create an account (button in the sign-in form)
+//   signOut       sign out
+//   migrate       move local data to the cloud account
+//   exportBackup  download a JSON backup
+//   importBackup  restore a JSON backup (file input, on change)
+//   resetAll      wipe all local data (asks first)
+
+import {esc, formatDateTime} from '../helpers.js';
+import {icon} from '../icons.js';
+import {playerModel} from '../viewModel.js';
+import {defaultData, clone} from '../../data/defaults.js';
+import {exportBackup} from '../../services/storage.js';
+import {signUp, signIn, signOut, isCloudConfigured} from '../../services/auth.js';
+import {inspectCloud, migrateLocalState} from '../../services/migration.js';
+import {saveCloudProfile} from '../../services/cloudSync.js';
+
+// ---------------------------------------------------------------------------
+// Rendering
+// ---------------------------------------------------------------------------
+
+export function render(ctx) {
+  const d = ctx.s.data;
+  return [
+    header(),
+    heroCard(d, ctx.auth),
+    profileSection(d),
+    cloudSection(ctx.auth, ctx.saveStatus),
+    migrationSection(ctx.auth),
+    backupSection()
+  ].join('');
+}
+
+function header() {
+  return `
+    <header class="header">
+      <div>
+        <h1 class="title">Profile</h1>
+        <p class="subtitle">Your name, account and data.</p>
+      </div>
+    </header>`;
+}
+
+/** Top card: avatar (initial or user icon), name, level and local/cloud status. */
+function heroCard(d, auth) {
+  const name = (d.profile?.name || '').trim();
+  const p = playerModel(d);
+  const email = auth?.user?.email || '';
+  return `
+    <section class="card profile-hero" aria-label="Your profile">
+      <div class="profile-avatar" aria-hidden="true">${name ? esc(Array.from(name)[0].toUpperCase()) : icon('user', 34)}</div>
+      <div class="profile-hero-text">
+        <h2 class="profile-name">${name ? esc(name) : 'Your In Track profile'}</h2>
+        <p class="profile-level">Level ${esc(p.level)} · ${esc(p.xp)} XP</p>
+        <p class="muted profile-where">${auth ? esc(email) : 'Local profile'}</p>
+      </div>
+    </section>`;
+}
+
+/** Name field + Save. The id stays fixed so focus survives a re-render. */
+function profileSection(d) {
+  const has = !!d.profile?.name;
+  const created = d.profile?.createdAt ? formatDateTime(d.profile.createdAt) : 'Not created';
+  const updated = d.profile?.updatedAt ? formatDateTime(d.profile.updatedAt) : 'Not saved yet';
+  return `
+    <section>
+      <h2 class="group-title">Profile</h2>
+      <form class="card form" data-action="saveProfile" novalidate>
+        <div>
+          <label class="field-label" for="profileName">Name</label>
+          <input class="field" id="profileName" name="name" maxlength="40" autocomplete="nickname"
+            value="${esc(d.profile?.name || '')}" placeholder="Your name">
+        </div>
+        <button type="submit" class="btn primary block">${has ? 'Save profile' : 'Create profile'}</button>
+        <div class="profile-meta">
+          <span class="muted">Profile created</span><b>${esc(created)}</b>
+          <span class="muted">Last updated</span><b>${esc(updated)}</b>
+        </div>
+      </form>
+    </section>`;
+}
+
+/** Cloud account: sign-in form, signed-in row, or "not configured" row. */
+function cloudSection(auth, saveStatus) {
+  let body;
+  if (auth) {
+    body = `
+      <div class="card flush">
+        <div class="row">
+          <span class="status-dot" aria-hidden="true"></span>
+          <div class="row-main">
+            <div class="row-title">Signed in</div>
+            <div class="row-sub">${esc(auth.user?.email || '')}</div>
+            <div class="row-sub">Sync: <span id="saveStatus">${esc(saveStatus)}</span></div>
+          </div>
+          <button type="button" class="pill-btn" data-action="signOut">Sign out</button>
+        </div>
+      </div>`;
+  } else if (isCloudConfigured()) {
+    body = `
+      <form class="card form" data-action="signIn" novalidate>
+        <div class="profile-status">
+          <span class="status-dot off" aria-hidden="true"></span>
+          <span class="muted">Not signed in. Your data stays on this device.</span>
+        </div>
+        <div>
+          <label class="field-label" for="authEmail">Email</label>
+          <input class="field" id="authEmail" name="email" type="email" autocomplete="email"
+            inputmode="email" placeholder="Email address">
+        </div>
+        <div>
+          <label class="field-label" for="authPassword">Password</label>
+          <input class="field" id="authPassword" name="password" type="password"
+            autocomplete="current-password" placeholder="At least 6 characters">
+        </div>
+        <div class="btn-row">
+          <button type="submit" class="btn primary">Sign in</button>
+          <button type="button" class="btn" data-action="signUp">Create account</button>
+        </div>
+      </form>`;
+  } else {
+    body = `
+      <div class="card flush">
+        <div class="row">
+          <span class="status-dot off" aria-hidden="true"></span>
+          <div class="row-main">
+            <div class="row-title">Cloud not configured</div>
+            <div class="row-sub">Local mode is active. Your data stays on this device.</div>
+          </div>
+        </div>
+      </div>`;
+  }
+  return `
+    <section>
+      <h2 class="group-title">Cloud account</h2>
+      ${body}
+    </section>`;
+}
+
+function migrationSection(auth) {
+  const body = auth
+    ? `<p class="muted profile-text">Move this device's local routines, tasks, rewards, notes and focus presets into your signed-in account. Your XP, coins, streak and completion history are preserved for the protected migration step.</p>
+       <button type="button" class="btn primary block" data-action="migrate">Migrate local data to cloud</button>`
+    : '<p class="muted profile-text">Sign in to move your local In Track data into the cloud.</p>';
+  return `
+    <section>
+      <h2 class="group-title">Cloud migration</h2>
+      <div class="card form">${body}</div>
+    </section>`;
+}
+
+/** Export, Import (a label wrapping a hidden file input) and Reset. */
+function backupSection() {
+  return `
+    <section>
+      <h2 class="group-title">Backup &amp; data</h2>
+      <div class="card form">
+        <p class="muted profile-text">Export your In Track progress before changing devices, or restore a previous backup.</p>
+        <button type="button" class="btn primary block" data-action="exportBackup">Export backup</button>
+        <label class="btn block profile-import">Import backup
+          <input hidden id="importFile" type="file" accept="application/json,.json" data-action="importBackup">
+        </label>
+        <button type="button" class="btn danger block" data-action="resetAll">Reset all data</button>
+      </div>
+    </section>`;
+}
+
+// ---------------------------------------------------------------------------
+// Actions
+// ---------------------------------------------------------------------------
+
+// Guards sign-in, sign-up and migration against double submits while one is running.
+let authLoading = false;
+
+export const actions = {
+  /** Save the name locally, and to the cloud profile when signed in. */
+  async saveProfile(el, _event, api) {
+    const d = api.store.get().data;
+    const name = String(new FormData(el).get('name') || '').trim();
+    if (!name) return api.toast('Enter your name first');
+    const now = new Date().toISOString();
+    if (!d.profile) d.profile = {};
+    if (!d.profile.createdAt) d.profile.createdAt = now;
+    d.profile.name = name;
+    d.profile.updatedAt = now;
+    const auth = api.getAuth();
+    try {
+      if (auth) await saveCloudProfile(auth, name);
+      api.save();
+      api.render();
+      api.toast(auth ? 'Profile saved to cloud' : 'Profile saved');
+    } catch (e) {
+      api.toast(e.message || 'Could not save profile');
+    }
+  },
+
+  async signIn(el, _event, api) {
+    if (authLoading) return;
+    const form = new FormData(el);
+    const email = String(form.get('email') || '').trim();
+    const password = String(form.get('password') || '');
+    if (!email || password.length < 6) return api.toast('Enter a valid email and password');
+    authLoading = true;
+    try {
+      const result = await signIn(email, password);
+      if (result.error) throw result.error;
+      api.setAuth(result.data.session);
+      api.render();
+      api.toast('Signed in');
+    } catch (e) {
+      api.toast(e.message || 'Could not sign in');
+    } finally {
+      authLoading = false;
+    }
+  },
+
+  /** The button sits inside the sign-in form, so read the fields from el.form. */
+  async signUp(el, _event, api) {
+    if (authLoading) return;
+    const form = new FormData(el.form);
+    const email = String(form.get('email') || '').trim();
+    const password = String(form.get('password') || '');
+    const name = document.getElementById('profileName')?.value.trim() || '';
+    if (!email || password.length < 6) return api.toast('Use an email and a password of at least 6 characters');
+    authLoading = true;
+    try {
+      const result = await signUp(email, password, name);
+      if (result.error) throw result.error;
+      if (result.data.session) api.setAuth(result.data.session);
+      api.render();
+      api.toast(result.data.session ? 'Account created and signed in' : 'Account created. Check your email to confirm it.');
+    } catch (e) {
+      api.toast(e.message || 'Could not create account');
+    } finally {
+      authLoading = false;
+    }
+  },
+
+  async signOut(_el, _event, api) {
+    try {
+      const result = await signOut();
+      if (result.error) throw result.error;
+      api.setAuth(null);
+      api.render();
+      api.toast('Signed out');
+    } catch (e) {
+      api.toast(e.message || 'Could not sign out');
+    }
+  },
+
+  /** Move local data into the signed-in cloud account (resumable). */
+  async migrate(_el, _event, api) {
+    const auth = api.getAuth();
+    if (!auth) return api.toast('Sign in first');
+    if (authLoading) return;
+    authLoading = true;
+    try {
+      const check = await inspectCloud(auth);
+      if (check.migration?.status === 'completed') return api.toast('Your cloud migration is already completed.');
+      if (!check.empty && !['pending', 'content_migrated'].includes(check.migration?.status)) {
+        return api.toast('Cloud data already exists without a resumable migration. Your local data is safe; contact support before replacing anything.');
+      }
+      const resuming = check.migration?.status === 'content_migrated';
+      if (!confirm(resuming
+        ? 'A previous migration was interrupted. Resume it using your current local data?'
+        : 'Move this device data to your cloud account? Your local data will remain on this device.')) return;
+      const s = api.store.get();
+      const result = await migrateLocalState(auth, s.data, s.completed);
+      console.info('In Track migration', result);
+      api.toast('Migration completed. History records restored: ' + Number(result.finalized?.daily_history_restored || 0) + '.');
+    } catch (e) {
+      console.error('In Track migration failed:', e);
+      api.toast('Migration failed: ' + String(
+        e?.message || e?.details || e?.hint || e?.code ||
+        (() => { try { return JSON.stringify(e); } catch { return String(e); } })() ||
+        'Unknown error. Open browser console for details.'
+      ));
+    } finally {
+      authLoading = false;
+    }
+  },
+
+  exportBackup(_el, _event, api) {
+    const s = api.store.get();
+    exportBackup(s.data, s.completed);
+    api.toast('Backup exported');
+  },
+
+  /** Read the chosen file, check it looks like an In Track backup, then replace local data. */
+  importBackup(el, _event, api) {
+    const file = el.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const p = JSON.parse(reader.result);
+        if (p?.app !== 'In Track' || !p.data?.routines || typeof p.data.routines !== 'object') throw Error('Invalid backup');
+        if (confirm('Import this In Track backup? Your current local progress will be replaced.')) {
+          api.store.replace(p.data, p.completed);
+          api.save();
+          api.render();
+          api.toast('Backup imported');
+        }
+      } catch {
+        api.toast('Could not import this backup.');
+      }
+    };
+    reader.readAsText(file);
+    el.value = '';  // lets the same file be picked again
+  },
+
+  resetAll(_el, _event, api) {
+    if (!confirm('Reset all In Track data?')) return;
+    api.store.replace(clone(defaultData), {});
+    api.save();
+    api.render();
+    api.toast('All data reset');
+  }
+};

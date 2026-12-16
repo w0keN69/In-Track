@@ -1,1 +1,1775 @@
-:root{--bg:#0A0908;--surface:#171011;--surface2:#2a1118;--surface3:#49111C;--surface4:#5b1724;--text:#F2F4F3;--muted:#aaa2a4;--border:#5b3038;--accent:#49111C;--accent-hover:#641a28;--green:#72a886;--yellow:#c9a25a;--red:#b9475b}*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:linear-gradient(180deg,#0A0908,#12090c);color:var(--text);font-family:Inter,system-ui,sans-serif}.app{max-width:1080px;margin:auto;padding:18px 14px 36px}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.top h1{margin:0;font-size:24px;letter-spacing:-.4px}.sub,.save,small{color:var(--muted);font-size:.78rem}.top-actions{display:flex;gap:8px;align-items:center}.save{font-size:.72rem}.btn,.menu-btn,.icon-btn,.tab{background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:9px;padding:8px 11px;font-size:.82rem}.btn:hover,.menu-btn:hover,.icon-btn:hover{background:var(--surface3)}.btn.primary{background:var(--accent);border-color:var(--accent)}.btn.primary:hover{background:var(--accent-hover)}.btn.danger{border-color:#783644;color:#ffb2bb}.menu-btn{position:relative;z-index:41;padding:8px 12px}.menu-backdrop{position:fixed;inset:0;z-index:30;background:rgba(10,9,8,.64);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);opacity:0;pointer-events:none;transition:opacity .18s ease}.menu-backdrop.open{opacity:1;pointer-events:auto}.menu-panel{display:none;position:fixed;right:14px;top:62px;z-index:40;width:min(220px,calc(100vw - 28px));padding:6px;background:rgba(42,17,24,.97);border:1px solid var(--border);border-radius:12px;box-shadow:0 18px 45px #000b}.menu-panel.open{display:block}.menu-item{display:block;width:100%;text-align:left;background:0;border:0;color:var(--text);padding:9px 10px;border-radius:8px;font-size:.86rem}.menu-item:hover,.menu-item.active{background:var(--surface4)}.stats-card{background:rgba(23,16,17,.94);border:1px solid var(--border);border-radius:12px;padding:10px 11px;margin-bottom:12px}.player-stats{display:grid;grid-template-columns:1fr 1fr}.stat{padding:5px 11px;min-height:62px}.stat:first-child{border-right:1px solid #41232a}.xp-stat{border-top:1px solid #41232a;padding:9px 11px 3px}.xp-head{display:flex;justify-content:space-between;align-items:center;font-size:.68rem;color:var(--muted)}.xp-head b{font-size:.9rem;color:var(--text)}.coin-pill{background:var(--surface2);border:1px solid var(--border);border-radius:9px;padding:7px 9px;font-size:.72rem;color:var(--text)}.card{background:rgba(23,16,17,.94);border:1px solid var(--border);border-radius:12px}.stat span{display:block;color:var(--muted);font-size:.68rem;text-transform:uppercase;letter-spacing:.04em}.stat b{display:block;font-size:1.18rem;margin-top:3px;line-height:1.15}.stat small{display:block;margin-top:4px;line-height:1.25;font-size:.7rem}.progress,.routine-progress{height:5px;background:#32151c;border-radius:99px;overflow:hidden}.progress{margin-top:6px}.progress i,.routine-progress i{display:block;height:100%;background:var(--accent-hover);border-radius:99px}.card{padding:14px}.card-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:11px}.card h2{margin:0;font-size:1.25rem;letter-spacing:-.2px}.card h3{margin:0 0 4px;font-size:1rem}.section-title{margin-top:20px!important}.routine-list{display:grid;gap:9px}.routine-section{background:rgba(42,17,24,.68);border:1px solid var(--border);border-radius:11px;padding:11px 12px}.routine-head{display:flex;justify-content:space-between;align-items:center;gap:10px}.routine-head h3{font-size:.98rem;margin:0}.routine-percent{font-size:.86rem;font-weight:700}.routine-progress{margin:5px 0 1px}.task{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid #41232a}.routine-section .task:last-child{border-bottom:0}.task-main{flex:1;min-width:0}.check{width:19px;height:19px;border-radius:6px;border:1px solid #80505a;background:transparent;flex:0 0 auto}.check.done{background:var(--accent);border-color:var(--accent)}.task-name{font-size:.88rem;line-height:1.2}.task-name.done{text-decoration:line-through;color:var(--muted)}.meta{color:var(--muted);font-size:.67rem;margin-top:3px;text-transform:capitalize}.dot{width:7px;height:7px;border-radius:50%;display:inline-block;margin-right:4px}.high{background:var(--red)}.medium{background:var(--yellow)}.low{background:var(--green)}.legend{display:flex;gap:12px;color:var(--muted);font-size:.68rem;margin-top:10px}.routine-empty{padding:10px 0 3px;color:var(--muted);font-size:.78rem}.settings-backdrop{position:fixed;inset:0;z-index:45;background:rgba(10,9,8,.64);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);opacity:0;pointer-events:none;transition:opacity .18s ease}.settings-backdrop.open{opacity:1;pointer-events:auto}.settings-panel{position:fixed;right:14px;top:62px;bottom:14px;z-index:50;width:min(440px,calc(100vw - 28px));padding:15px;background:rgba(23,16,17,.98);border:1px solid var(--border);border-radius:14px;box-shadow:0 20px 55px #000b;overflow:auto;transform:translateX(18px);opacity:0;pointer-events:none;transition:opacity .18s ease,transform .18s ease}.settings-panel.open{transform:translateX(0);opacity:1;pointer-events:auto}.settings-panel-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}.settings-panel-head h3{margin:0 0 3px;font-size:1rem}.form{display:grid;grid-template-columns:1fr auto auto auto;gap:7px;margin:7px 0}.task-form{grid-template-columns:1fr 1.4fr auto auto auto}.input{background:#100b0d;color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px 9px;min-width:0;font-size:.82rem}.input:focus{outline:2px solid #7b2535;outline-offset:1px}.list{display:grid;gap:7px;margin-top:12px}.row,.achievement{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px;border:1px solid var(--border);border-radius:9px;background:var(--surface2)}.achievement small{display:block;margin-top:3px}.achievement strong{color:#9e8f91;font-size:.78rem}.achievement.unlocked{background:rgba(73,17,28,.72)}.achievement.unlocked strong{color:var(--text)}label.btn{display:inline-block}.toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,12px);opacity:0;pointer-events:none;background:var(--surface3);border:1px solid #8b4552;color:var(--text);padding:9px 12px;border-radius:9px;font-size:.8rem;z-index:60;transition:.2s;box-shadow:0 10px 30px #0008}.toast.show{opacity:1;transform:translate(-50%,0)}@media(max-width:760px){.app{padding:14px 10px 30px}.top{margin-bottom:12px}.top h1{font-size:22px}.stats-card{padding:8px 6px}.player-stats{grid-template-columns:1fr 1fr}.stat{padding:8px 10px;min-height:62px}.stat:first-child{border-right:1px solid #41232a}.xp-stat{padding:8px 10px 2px}.coin-pill{padding:7px 8px;font-size:.68rem}.stat b{font-size:1.1rem}.stat small{font-size:.66rem}.card{padding:12px}.card h2{font-size:1.18rem}.routine-section{padding:10px}.task{padding:8px 0}.task-name{font-size:.84rem}.meta{font-size:.64rem}.task .icon-btn{padding:6px 8px;font-size:.72rem}.form,.task-form{grid-template-columns:1fr}.row,.achievement{align-items:flex-start;flex-direction:column}.menu-panel{top:62px;right:10px}.settings-panel{top:58px;right:10px;bottom:10px;width:calc(100vw - 20px);padding:13px}.menu-btn{padding:8px 10px}.legend{margin-top:8px}}.quest-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.mini-card{background:rgba(42,17,24,.68);border:1px solid var(--border);border-radius:11px;padding:11px 12px}.mini-head{display:flex;justify-content:space-between;font-size:.8rem;margin-bottom:6px}.mini-card small{display:block;margin-top:5px}.mini-progress{height:5px;background:#32151c;border-radius:99px;overflow:hidden}.mini-progress i{display:block;height:100%;background:var(--accent-hover)}.notes-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px;margin-top:12px}.note{background:#332027;border:1px solid var(--border);border-radius:10px;padding:11px}.note.pinned{border-color:#8b4552}.note-head{display:flex;justify-content:space-between;gap:8px;align-items:center}.note p{white-space:pre-wrap;margin:9px 0;font-size:.82rem;line-height:1.4}.note-actions{display:flex;gap:6px;margin-top:9px}.note-form{grid-template-columns:1fr 1.5fr auto}.note-form textarea{min-height:42px;resize:vertical}.focus-card{text-align:center}.focus-mode,.focus-presets,.focus-actions{display:flex;justify-content:center;gap:7px;flex-wrap:wrap;margin:10px 0}.timer-display{font-size:4rem;font-weight:700;letter-spacing:-2px;margin:16px 0}.focus-card>.sub{display:block}.focus-card>.list{text-align:left}.focus-card .section-title{text-align:left}@media(max-width:760px){.quest-grid,.notes-grid{grid-template-columns:1fr}.note-form{grid-template-columns:1fr}.timer-display{font-size:3.2rem}}.focus-phase{font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-top:10px}.preset-label{font-size:.7rem;color:var(--muted);align-self:center;margin-right:2px}.preset-builder{margin-top:16px;padding-top:13px;border-top:1px solid #41232a;text-align:left}.saved-presets{text-align:left;margin-top:12px}.preset-form{grid-template-columns:1.4fr 1fr 1fr 1fr auto}.preset-builder .section-title,.saved-presets .section-title{margin-top:0!important;margin-bottom:7px!important;font-size:.9rem}@media(max-width:760px){.top-actions{gap:5px}.coin-pill{display:inline-block}.preset-form{grid-template-columns:1fr 1fr}.preset-form input:first-child{grid-column:1/-1}.preset-form .btn{grid-column:1/-1}}.coin-pill{white-space:nowrap}.xp-head span{text-transform:uppercase;letter-spacing:.04em}.focus-actions .btn{min-width:72px}.focus-phase{min-height:18px}.history-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}.history-stat{background:rgba(42,17,24,.68);border:1px solid var(--border);border-radius:10px;padding:11px}.history-stat span{display:block;color:var(--muted);font-size:.67rem;text-transform:uppercase;letter-spacing:.04em}.history-stat b{display:block;margin-top:5px;font-size:1.05rem}.history-week{margin-top:10px;padding:11px;border:1px solid var(--border);border-radius:10px;background:rgba(42,17,24,.45)}.history-week>div:first-child{display:flex;justify-content:space-between;gap:10px;align-items:center}.history-week span{color:var(--muted);font-size:.7rem;text-transform:uppercase}.history-week b{font-size:.8rem}.history-week .mini-progress{margin-top:8px}@media(max-width:760px){.history-stats{grid-template-columns:1fr 1fr}.history-stat{padding:9px}.history-stat b{font-size:.95rem}.history-week>div:first-child{align-items:flex-start;flex-direction:column}}.achievement-summary{background:rgba(42,17,24,.55);border:1px solid var(--border);border-radius:10px;padding:10px 11px;margin-bottom:10px}.achievement-summary-head{display:flex;justify-content:space-between;align-items:center;font-size:.74rem;color:var(--muted);margin-bottom:7px}.achievement-summary-head b{color:var(--text)}.achievement-main{display:flex;align-items:center;gap:9px;min-width:0}.achievement-mark{display:grid;place-items:center;width:40px;height:28px;border:1px solid var(--border);border-radius:7px;font-size:.62rem;text-transform:uppercase;color:var(--muted);flex:0 0 auto}.achievement.unlocked .achievement-mark{background:var(--accent);color:var(--text);border-color:#8b4552}.achievement-main small{display:block;margin-top:3px}.achievement-main small+small{color:#8f8587}.achievement strong{white-space:nowrap}@media(max-width:760px){.achievement-main{align-items:flex-start}.achievement-mark{width:44px}.achievement strong{align-self:flex-end}}.reward-summary{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.reward-summary>div{padding:9px 11px;border:1px solid var(--border);border-radius:9px;background:rgba(42,17,24,.55)}.reward-summary span{display:block;color:var(--muted);font-size:.68rem;text-transform:uppercase}.reward-summary b{display:block;margin-top:3px;font-size:1rem}.reward-actions{display:flex;gap:6px;align-items:center}.btn:disabled{opacity:.5;cursor:not-allowed}@media(max-width:760px){.reward-actions{width:100%;display:grid;grid-template-columns:1fr auto}.reward-row{width:100%}}.btn,.menu-btn,.icon-btn{touch-action:manipulation}.check{cursor:pointer}.row,.task,.routine-section,.mini-card,.note,.history-stat,.achievement,.reward-summary>div{overflow:hidden}.note p{overflow-wrap:anywhere}.top-actions{min-width:0}.top-actions>*{flex:0 0 auto}@media(max-width:420px){.save{display:none}.coin-pill{font-size:.65rem;padding:6px 7px}.menu-btn{padding:7px 9px}.top h1{font-size:21px}.task .icon-btn{padding:5px 6px;font-size:.68rem}}.quest-card{margin-top:10px}.quest-list{display:grid;gap:8px}.quest-item{padding:10px 11px;border:1px solid var(--border);border-radius:10px;background:rgba(42,17,24,.55)}.quest-copy .mini-head{margin-bottom:3px}.quest-item>.mini-progress{margin-top:7px}.active-rewards{margin:10px 0}.active-title{margin:0 0 7px!important;font-size:.88rem}.active-reward{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px;border:1px solid #8b4552;border-radius:10px;background:rgba(73,17,28,.72);margin-top:7px}.active-reward small{display:block;margin-top:3px}.active-reward strong{font-size:1.15rem;letter-spacing:.03em;white-space:nowrap}.reward-history-row{align-items:center}.reward-history-row>div{min-width:0}.reward-date{margin-left:auto;color:var(--muted);font-size:.7rem;white-space:nowrap}.reward-history-row>b{white-space:nowrap}@media(max-width:760px){.reward-history-row{display:grid;grid-template-columns:1fr auto;gap:4px 8px}.reward-history-row .reward-date{grid-column:2;grid-row:1;margin-left:0}.reward-history-row>b{grid-column:1/-1}.active-reward strong{font-size:1rem}.quest-card{padding:11px}.quest-item{padding:9px}}.account-card{max-width:720px;margin:0 auto}.account-hero{display:flex;align-items:center;gap:13px;padding-bottom:14px;border-bottom:1px solid var(--border)}.profile-avatar{width:48px;height:48px;border-radius:12px;display:grid;place-items:center;background:var(--accent);border:1px solid #8b4552;font-weight:800;font-size:1.2rem}.account-section{padding:14px 0;border-bottom:1px solid var(--border)}.account-section:last-child{border-bottom:0}.account-form{grid-template-columns:1fr auto}.account-meta{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin-top:10px;font-size:.7rem}.account-meta span{color:var(--muted)}.account-meta b{font-weight:500;text-align:right}.account-status{display:flex;align-items:center;gap:9px;padding:10px 11px;border:1px solid var(--border);border-radius:10px;background:rgba(42,17,24,.55)}.account-status small{display:block;margin-top:3px}.status-dot{width:8px;height:8px;border-radius:50%;background:#8fba8f;box-shadow:0 0 0 3px rgba(143,186,143,.1);flex:0 0 auto}.account-coming{margin-top:8px;color:var(--muted);font-size:.72rem;line-height:1.45}.account-actions{display:flex;flex-wrap:wrap;gap:7px}@media(max-width:760px){.account-form{grid-template-columns:1fr}.account-actions{display:grid;grid-template-columns:1fr 1fr}.account-actions .danger{grid-column:1/-1}.account-meta{font-size:.67rem}}.focus-heading{text-align:center;margin-bottom:8px}.focus-heading h2{margin:0}.focus-heading .sub{display:block;margin-top:4px}.saved-presets .list{gap:8px}.focus-preset-row{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;padding:11px;border:1px solid var(--border);border-radius:10px;background:var(--surface2)}.focus-preset-main{min-width:0}.focus-preset-main b{display:block;font-size:.9rem}.focus-preset-main small{display:block;margin-top:5px;line-height:1.3}.focus-preset-actions{display:flex;gap:7px;flex:0 0 auto}@media(max-width:760px){.focus-preset-row{align-items:flex-start;flex-direction:column}.focus-preset-actions{width:100%}.focus-preset-actions .btn,.focus-preset-actions .icon-btn{flex:1}}.auth-box{margin-top:9px}.auth-form{display:grid;gap:8px}.auth-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.auth-actions .btn{width:100%}@media(max-width:420px){.auth-actions{grid-template-columns:1fr}}.auth-form{display:grid;gap:8px}.auth-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}.account-signout{margin-top:8px}.status-dot.offline{background:#8f8587;box-shadow:none}@media(max-width:760px){.auth-actions{grid-template-columns:1fr}.account-signout{width:100%}}
+/* ==========================================================================
+   In Track: light visual system
+   --------------------------------------------------------------------------
+   Light grey page, flat white cards, one bright blue accent. Only things
+   that float above the page (FAB, sheet, toast) cast a shadow; cards are
+   separated by the page colour alone. Radii step down with size:
+   hero/gradient cards 22px, cards 18px, tiles/buttons/fields 14px,
+   chips/badges/pills fully round, bottom sheet 20px top corners.
+
+   Sections: tokens, base, shell + header, components, Today screen and
+   habit sheets, tab bar + FAB, sheets, toast, motion.
+   ========================================================================== */
+
+/* --- Tokens ------------------------------------------------------------- */
+
+:root {
+  /* Core palette (fixed by the design) */
+  --accent: #2F6BF0;
+  --bg: #F4F5F8;
+  --card: #FFFFFF;
+  --text: #16181D;
+  --muted: #7A8090;
+
+  /* Supporting colours */
+  --accent-press: #2459D6;     /* pressed primary buttons */
+  --accent-soft: #EAF0FE;      /* tinted backgrounds: ghost chips, icon buttons */
+  --accent-ink: #1F55D0;       /* accent text on --accent-soft (AA contrast) */
+  --line: #E6E8EE;             /* dividers */
+  --field-line: #DCDFE6;       /* field and secondary-button outlines */
+  --track: #E9EBF0;            /* empty part of progress bars */
+  --ring: #C8CCD5;             /* unchecked check circle */
+  --placeholder: #A2A7B3;
+  --danger: #E5484D;
+  --danger-ink: #C9353A;
+  --danger-soft: #FDEDED;
+  --success: #1FA971;
+  --warning: #F2A007;
+  --live: #E8333F;
+  --coin: #F2A007;
+  --flame: #FF6A2B;
+  --gradient: linear-gradient(140deg, #4A82FF 0%, #2F6BF0 46%, #1C4ED6 100%);
+  --scrim: rgba(22, 24, 29, .44);
+
+  /* Type: system stack; inputs stay at 16px so iOS does not zoom into them */
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+    "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  --fs-title: 30px;            /* screen titles */
+  --fs-h2: 20px;               /* section and sheet titles */
+  --fs-lg: 17px;               /* card titles */
+  --fs-body: 16px;             /* row titles, fields */
+  --fs-md: 15px;               /* body copy, buttons */
+  --fs-sm: 13px;               /* secondary lines */
+  --fs-xs: 11px;               /* tab labels, badges */
+
+  /* Shape */
+  --r-xl: 22px;
+  --r-lg: 18px;
+  --r-md: 14px;
+  --r-sm: 10px;
+  --r-pill: 999px;
+
+  /* Layout */
+  --col: 480px;                /* content column, centred */
+  --gutter: 16px;
+  --tabbar-h: 62px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+
+  /* Elevation (floating things only) */
+  --shadow-fab: 0 10px 22px -6px rgba(47, 107, 240, .6);
+  --shadow-sheet: 0 -10px 40px rgba(22, 24, 29, .16);
+  --shadow-toast: 0 10px 30px rgba(22, 24, 29, .24);
+
+  /* Motion */
+  --ease-out: cubic-bezier(.22, .9, .3, 1);
+  --ease-in: cubic-bezier(.4, 0, 1, 1);
+}
+
+/* --- Base --------------------------------------------------------------- */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--text);
+  font: 400 var(--fs-md)/1.45 var(--font);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Set by app.js while a sheet is open, so the page behind it stays put. */
+body.sheet-open { overflow: hidden; }
+
+h1, h2, h3, h4, p { margin: 0; }
+
+button, input, select, textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button:disabled { cursor: default; }
+
+.icon { display: block; flex: none; }
+
+[hidden] { display: none !important; }
+
+:focus-visible {
+  outline: 3px solid rgba(47, 107, 240, .5);
+  outline-offset: 2px;
+}
+
+::selection { background: rgba(47, 107, 240, .2); }
+
+.muted { color: var(--muted); }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* --- Shell and header --------------------------------------------------- */
+
+/* One centred phone-width column; bottom padding clears the tab bar and FAB. */
+.shell {
+  max-width: var(--col);
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: 0 var(--gutter) calc(var(--tabbar-h) + var(--safe-bottom) + 96px);
+}
+
+/* Direct children of a screen are spaced evenly; use .section-head for larger breaks. */
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/*
+  <header class="header">
+    <div><h1 class="title">Today</h1><p class="subtitle">Tuesday 15 December</p></div>
+    <div class="header-actions"><button class="icon-btn" aria-label="…">icon</button></div>
+  </header>
+*/
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: calc(var(--safe-top) + 22px);
+}
+
+.title {
+  font-size: var(--fs-title);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -.025em;
+}
+
+.subtitle {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.header-actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+/* Square-ish tinted button holding one icon (header actions, row tools). */
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  transition: background-color .15s, transform .12s;
+}
+.icon-btn:active { transform: scale(.94); }
+.icon-btn.plain { background: var(--card); color: var(--text); }
+.icon-btn.small { width: 32px; height: 32px; border-radius: 10px; }
+
+/* <div class="section-head"><h2 class="section-title">Achievements</h2><button class="section-link">See all</button></div> */
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.section-title {
+  font-size: var(--fs-h2);
+  font-weight: 700;
+  letter-spacing: -.015em;
+}
+
+.section-link {
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* --- Cards -------------------------------------------------------------- */
+
+.card {
+  padding: 16px;
+  border-radius: var(--r-lg);
+  background: var(--card);
+}
+
+/* A card that holds .row items edge to edge. */
+.card.flush {
+  padding: 0;
+  overflow: hidden;
+}
+
+.card-title {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+/* Blue hero card: daily bonus, quests, coin balance. White text inside. */
+.card.gradient {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 20px;
+  border-radius: var(--r-xl);
+  background: var(--gradient);
+  color: #fff;
+}
+.card.gradient::after {
+  /* soft light bloom in the lower-right corner */
+  content: '';
+  position: absolute;
+  right: -25%;
+  bottom: -55%;
+  z-index: -1;
+  width: 75%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, .24), rgba(255, 255, 255, 0));
+  pointer-events: none;
+}
+.card.gradient .muted { color: rgba(255, 255, 255, .8); }
+
+/* --- Chips -------------------------------------------------------------- */
+
+/*
+  Horizontally scrolling filter row; bleeds to the screen edges.
+  <div class="chips">
+    <button class="chip active">All <span class="count">7</span></button>
+    <button class="chip ghost">+ New routine</button>
+  </div>
+*/
+.chips {
+  display: flex;
+  gap: 8px;
+  margin: 0 calc(var(--gutter) * -1);
+  padding: 2px var(--gutter);
+  overflow-x: auto;
+  scroll-padding-inline: var(--gutter);
+  scrollbar-width: none;
+}
+.chips::-webkit-scrollbar { display: none; }
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: var(--r-pill);
+  background: var(--card);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color .15s, color .15s;
+}
+
+.chip .count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--r-pill);
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.chip.active { background: var(--accent); color: #fff; }
+.chip.active .count { background: rgba(255, 255, 255, .22); color: #fff; }
+.chip.ghost { background: var(--accent-soft); color: var(--accent-ink); }
+
+/* --- Rows --------------------------------------------------------------- */
+
+/*
+  List row inside a .card.flush. Can be a <div> or a full-width <button>.
+  <div class="row">
+    <button class="check done" aria-label="…">icon('check')</button>
+    <div class="row-main"><div class="row-title">Meditate</div><div class="row-sub">Easy · +5 XP</div></div>
+    <div class="row-end"><span class="dot high"></span></div>
+  </div>
+*/
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 16px;
+  background: var(--card);
+  text-align: left;
+}
+.row + .row::before {
+  /* hairline divider, inset from the left like native lists */
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 0;
+  height: 1px;
+  background: var(--line);
+}
+button.row:active { background: #F7F8FA; }
+
+.row-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.row-title {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.row-sub {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.row-end {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 8px;
+  color: var(--muted);
+}
+
+/* Round check circle. Add .pop only to the one just checked, so re-renders don't replay it. */
+.check {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--ring);
+  border-radius: 50%;
+  background: transparent;
+  color: #fff;
+  transition: background-color .18s, border-color .18s;
+}
+.check .icon {
+  width: 16px;
+  height: 16px;
+  stroke-width: 3;
+  opacity: 0;
+  transform: scale(.4);
+  transition: opacity .15s, transform .2s var(--ease-out);
+}
+.check.done { border-color: var(--accent); background: var(--accent); }
+.check.done .icon { opacity: 1; transform: none; }
+.check.pop { animation: check-pop .34s var(--ease-out); }
+
+/* Priority dot */
+.dot {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ring);
+}
+.dot.high { background: var(--danger); }
+.dot.medium { background: var(--warning); }
+.dot.low { background: var(--success); }
+
+/* --- Buttons ------------------------------------------------------------ */
+
+/* Default .btn is a white outlined secondary button; it reads on cards and on the grey page. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: var(--r-md);
+  background: var(--card);
+  box-shadow: inset 0 0 0 1.5px var(--field-line);
+  color: var(--text);
+  font-size: var(--fs-md);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  transition: transform .12s, background-color .15s;
+}
+.btn:active { transform: scale(.98); }
+.btn:disabled { opacity: .45; transform: none; }
+
+.btn.primary { background: var(--accent); box-shadow: none; color: #fff; }
+.btn.primary:active { background: var(--accent-press); }
+.btn.ghost { background: transparent; box-shadow: none; color: var(--accent); }
+.btn.danger { background: var(--danger-soft); box-shadow: none; color: var(--danger-ink); }
+.btn.light { background: #fff; box-shadow: none; color: var(--accent); }  /* on .card.gradient */
+.btn.block { width: 100%; }
+
+.btn-row {
+  display: flex;
+  gap: 10px;
+}
+.btn-row > .btn { flex: 1; }
+
+/* Small rounded action inside rows and cards (Redeem, Pin, Add). */
+.pill-btn {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: transform .12s;
+}
+.pill-btn:active { transform: scale(.96); }
+.pill-btn.solid { background: var(--accent); color: #fff; }
+.pill-btn:disabled { background: var(--track); color: var(--muted); transform: none; }
+
+/* --- Badges ------------------------------------------------------------- */
+
+/* Count bubble; the white ring cuts it out of whatever icon it overlaps. */
+.badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--r-pill);
+  background: var(--live);
+  box-shadow: 0 0 0 2px var(--card);
+  color: #fff;
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  line-height: 1;
+}
+.badge.accent { background: var(--accent); }
+.badge.coin { background: #FFD66B; color: #5C3D00; }
+
+/* "Live" tag on running quests: red, with a slowly pulsing dot. */
+.live {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--live);
+  color: #fff;
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.live::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: live-pulse 1.6s ease-in-out infinite;
+}
+
+/* --- Progress bar ------------------------------------------------------- */
+
+/* <div class="bar"><i style="width:40%"></i></div> */
+.bar {
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--r-pill);
+  background: var(--track);
+}
+.bar > i {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width .5s var(--ease-out);
+}
+.card.gradient .bar { background: rgba(255, 255, 255, .26); }
+.card.gradient .bar > i { background: #fff; }
+
+/* --- Forms -------------------------------------------------------------- */
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.field-label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.field {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--field-line);
+  border-radius: var(--r-md);
+  background: var(--card);
+  color: var(--text);
+  font-size: var(--fs-body);
+  line-height: 1.3;
+  transition: border-color .15s, box-shadow .15s;
+}
+.field::placeholder { color: var(--placeholder); }
+.field:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px rgba(47, 107, 240, .16);
+}
+textarea.field {
+  min-height: 96px;
+  resize: vertical;
+  line-height: 1.45;
+}
+select.field {
+  padding-right: 40px;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%237A8090' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-position: right 14px center;
+  background-repeat: no-repeat;
+}
+
+/* --- Sheet content helpers ---------------------------------------------- */
+
+.sheet-title {
+  padding-right: 44px; /* room for the close button */
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -.02em;
+}
+
+.sheet-sub {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* Underlined category tabs inside a sheet. */
+.subtabs {
+  display: flex;
+  gap: 4px;
+  margin: 0 calc(var(--gutter) * -1);
+  padding: 0 var(--gutter);
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+  scrollbar-width: none;
+}
+.subtabs::-webkit-scrollbar { display: none; }
+
+.subtab {
+  flex: none;
+  margin-bottom: -1px;
+  padding: 10px 12px 12px;
+  border-bottom: 2.5px solid transparent;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+.subtab.active { border-bottom-color: var(--accent); color: var(--accent); }
+
+/*
+  Pastel template tiles, two per row. Colour via a custom property:
+  <button class="tile" style="--tile:#BFD6FF">Meditate <span class="tile-art">🧘</span></button>
+*/
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 132px;
+  padding: 14px;
+  overflow: hidden;
+  border-radius: var(--r-lg);
+  background: var(--tile, var(--accent-soft));
+  color: var(--text);
+  font-size: var(--fs-body);
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: left;
+  transition: transform .12s;
+}
+.tile:active { transform: scale(.98); }
+
+.tile-art {
+  align-self: flex-end;
+  font-size: 52px;
+  line-height: 1;
+  transform: rotate(-6deg);
+}
+
+/* Empty state: say what to do next. */
+.empty {
+  padding: 32px 20px;
+  color: var(--muted);
+  text-align: center;
+}
+.empty-title {
+  margin-bottom: 4px;
+  color: var(--text);
+  font-size: var(--fs-lg);
+  font-weight: 700;
+}
+
+/* ==========================================================================
+   Today screen and habit sheets (ui/screens/today.js, ui/sheets/habit.js)
+   ========================================================================== */
+
+/* --- Today: player strip ------------------------------------------------ */
+
+/* Level badge | level + XP bar | streak and coins stacked on the right. */
+.player-strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+}
+
+.level-badge {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-md);
+  background: var(--gradient);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.player-xp {
+  flex: 1;
+  min-width: 0;
+}
+
+.player-xp-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.player-level {
+  font-size: var(--fs-md);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.player-xp-count {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-stats {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.player-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--r-pill);
+  background: var(--bg);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+.player-stat.streak .icon { color: var(--flame); }
+.player-stat.coins .icon { color: var(--coin); }
+
+/* --- Today: routine groups and habit rows ------------------------------- */
+
+.habit-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* <h2> wrapper around the collapse button; the button carries the look. */
+.group-heading {
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 4px 2px;
+  color: var(--accent);
+  font-size: var(--fs-md);
+  font-weight: 700;
+  text-align: left;
+}
+
+.group-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.group-count {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+/* Chevron points up while open (like the reference), down when collapsed. */
+.group-chevron {
+  flex: none;
+  margin-left: auto;
+  color: var(--muted);
+  transform: rotate(90deg);
+}
+.group-head[aria-expanded="true"] .group-chevron { transform: rotate(-90deg); }
+
+.group-empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* Row = check circle + a button covering the rest of the row (opens the edit sheet). */
+.habit .check { position: relative; }
+.habit .check::after {
+  /* 48px touch target around the 28px circle */
+  content: '';
+  position: absolute;
+  inset: -10px;
+}
+
+.habit-open {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  flex: 1;
+  gap: 12px;
+  min-width: 0;
+  margin: -12px -16px -12px 0;
+  padding: 12px 16px 12px 0;
+  text-align: left;
+}
+.habit-open .row-title,
+.habit-open .row-sub { display: block; }
+.habit-open .row-end .icon { color: var(--ring); }
+
+.habit.done .row-title {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-color: rgba(122, 128, 144, .55);
+}
+
+/* --- Today: daily bonus card -------------------------------------------- */
+
+.bonus-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bonus-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.bonus-eyebrow {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.bonus-title {
+  margin-top: 2px;
+  font-size: var(--fs-h2);
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -.01em;
+}
+
+.bonus-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .18);
+}
+
+.bonus-meta { font-size: var(--fs-sm); }
+
+/* Empty Today: centred message plus an add button. */
+.card.empty .btn { margin-top: 16px; }
+
+/* --- Habit sheets ------------------------------------------------------- */
+
+/* Template tile text block: name with its difficulty line beneath. */
+.tile-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tile-meta {
+  color: rgba(22, 24, 29, .6);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+/* "Create Custom Habit" stays reachable at the bottom while the tiles scroll. */
+.sheet-cta {
+  position: sticky;
+  bottom: 0;
+  margin: 0 calc(var(--gutter) * -1);
+  padding: 14px var(--gutter) 4px;
+  background: linear-gradient(rgba(244, 245, 248, 0), var(--bg) 14px);
+}
+
+.fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.fieldset > legend { padding: 0; }
+
+/*
+  Segmented radio group (priority, difficulty):
+  <div class="segmented"><label class="segment"><input type="radio"><span class="segment-face">Easy<small>+5 XP</small></span></label>…</div>
+*/
+.segmented {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--r-md);
+  background: var(--track);
+}
+
+/* Locked option group (e.g. difficulty of a habit already checked today). */
+.segmented.disabled { opacity: .5; }
+.segmented.disabled .segment,
+.segmented.disabled .segment input { cursor: default; }
+.field-hint {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.segment {
+  position: relative;
+  display: block;
+  cursor: pointer;
+}
+
+.segment input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.segment-face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-height: 48px;
+  padding: 6px 4px;
+  border-radius: var(--r-sm);
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  transition: background-color .15s, color .15s;
+}
+.segment-face small {
+  font-size: 12px;
+  font-weight: 600;
+}
+.segment-face .dot { margin-bottom: 3px; }
+
+.segment input:checked + .segment-face {
+  background: var(--card);
+  box-shadow: 0 1px 3px rgba(22, 24, 29, .12);
+  color: var(--text);
+}
+.segment input:checked + .segment-face small { color: var(--accent-ink); }
+.segment input:focus-visible + .segment-face {
+  outline: 3px solid rgba(47, 107, 240, .5);
+  outline-offset: 1px;
+}
+
+/* Routine sheet: name field and Add button on one line. */
+.routine-add {
+  display: flex;
+  gap: 8px;
+}
+.routine-add .field {
+  flex: 1;
+  min-width: 0;
+}
+.routine-add .btn { flex: none; }
+
+.icon-btn.danger {
+  background: var(--danger-soft);
+  color: var(--danger-ink);
+}
+
+@media (hover: hover) {
+  .habit-open:hover .row-title { color: var(--accent); }
+  .habit.done .habit-open:hover .row-title { color: var(--muted); }
+  .icon-btn.danger:hover { background: #FBE2E2; }
+  .segment:hover input:not(:checked) + .segment-face { color: var(--text); }
+}
+
+/* --- Tab bar ------------------------------------------------------------ */
+
+.tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  padding-bottom: var(--safe-bottom);
+  border-top: 1px solid var(--line);
+  background: rgba(255, 255, 255, .92);
+  -webkit-backdrop-filter: saturate(1.8) blur(16px);
+  backdrop-filter: saturate(1.8) blur(16px);
+}
+
+.tabbar-inner {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  max-width: var(--col);
+  height: var(--tabbar-h);
+  margin: 0 auto;
+}
+
+.tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: .01em;
+  transition: color .15s;
+}
+.tab.active { color: var(--accent); }
+.tab.active .icon { stroke-width: 2.3; }
+
+.tab-glyph {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 26px;
+  transition: transform .12s;
+}
+.tab:active .tab-glyph { transform: scale(.9); }
+
+.tab-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Profile tab: the player's initial in a circle. */
+.tab-avatar {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--muted);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+}
+.tab.active .tab-avatar { background: var(--accent); }
+
+/* Badge pinned to the top-right of a tab icon (e.g. coins on Shop). */
+.tab .badge {
+  position: absolute;
+  top: -5px;
+  left: 18px;
+}
+
+/* --- Floating action button --------------------------------------------- */
+
+/* Sits above the tab bar, aligned to the right edge of the content column. */
+.fab {
+  position: fixed;
+  right: max(var(--gutter), calc((100% - var(--col)) / 2 + var(--gutter)));
+  bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 16px);
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: var(--shadow-fab);
+  color: #fff;
+  transition: transform .15s var(--ease-out), background-color .15s;
+}
+.fab:active { transform: scale(.92); background: var(--accent-press); }
+.fab .icon { stroke-width: 2.4; }
+
+/* --- Bottom sheet ------------------------------------------------------- */
+
+/*
+  Rendered by app.js around a sheet module's content:
+  .sheet-layer > .sheet-backdrop + section.sheet > .sheet-grab, .sheet-close, .sheet-body
+  .entering plays the slide-up once; .leaving is a detached copy sliding out.
+*/
+.sheet-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+}
+.sheet-layer.leaving { pointer-events: none; }
+
+.sheet-backdrop {
+  position: absolute;
+  inset: 0;
+  background: var(--scrim);
+}
+
+.sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: var(--col);
+  max-height: 88vh;
+  max-height: 88dvh;
+  margin: 0 auto;
+  border-radius: 20px 20px 0 0;
+  background: var(--bg);
+  box-shadow: var(--shadow-sheet);
+  outline: none;
+}
+
+/* Focus and Notes: nearly the whole screen. */
+.sheet.full {
+  height: calc(100vh - 12px);
+  height: calc(100dvh - var(--safe-top) - 12px);
+  max-height: none;
+}
+
+.sheet-grab {
+  flex: none;
+  width: 40px;
+  height: 5px;
+  margin: 8px auto 0;
+  border-radius: var(--r-pill);
+  background: #CED2DA;
+}
+
+.sheet-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(22, 24, 29, .06);
+  color: var(--muted);
+}
+
+.sheet-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  padding: 14px var(--gutter) calc(24px + var(--safe-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* The body scrolls instead: never squash its children. Without this, scroll
+   containers such as .subtabs (min-height 0) shrink to nothing in tall sheets. */
+.sheet-body > * { flex-shrink: 0; }
+
+/* --- Toast -------------------------------------------------------------- */
+
+/* #toast lives outside #app (index.html); app.js toggles .show. */
+.toast {
+  position: fixed;
+  top: calc(var(--safe-top) + 12px);
+  left: 0;
+  right: 0;
+  z-index: 100;
+  width: max-content;
+  max-width: min(calc(100% - 32px), 448px);
+  margin: 0 auto;
+  padding: 12px 18px;
+  border-radius: var(--r-md);
+  background: var(--text);
+  box-shadow: var(--shadow-toast);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  opacity: 0;
+  transform: translateY(-12px) scale(.98);
+  pointer-events: none;
+  transition: opacity .2s, transform .25s var(--ease-out);
+}
+.toast.show { opacity: 1; transform: none; }
+
+/* --- Hover (pointer devices only) --------------------------------------- */
+
+@media (hover: hover) {
+  .chip:not(.active):hover { background: #ECEEF3; }
+  .chip.ghost:hover { background: #DFE8FD; }
+  .btn:hover { background: #F7F8FA; }
+  .btn.primary:hover { background: #2A63E6; }
+  .btn.ghost:hover { background: var(--accent-soft); }
+  .btn.danger:hover { background: #FBE2E2; }
+  .icon-btn:hover { background: #DFE8FD; }
+  .icon-btn.plain:hover { background: #ECEEF3; }
+  button.row:hover { background: #FAFBFC; }
+  .tab:not(.active):hover { color: var(--text); }
+  .sheet-close:hover { background: rgba(22, 24, 29, .1); color: var(--text); }
+}
+
+/* --- Motion ------------------------------------------------------------- */
+
+.sheet-layer.entering .sheet-backdrop { animation: fade-in .25s ease-out both; }
+.sheet-layer.entering .sheet { animation: sheet-in .34s var(--ease-out) both; }
+.sheet-layer.leaving .sheet-backdrop { animation: fade-out .2s ease-in both; }
+.sheet-layer.leaving .sheet { animation: sheet-out .22s var(--ease-in) both; }
+
+@keyframes sheet-in { from { transform: translateY(100%); } }
+@keyframes sheet-out { to { transform: translateY(100%); } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+
+@keyframes check-pop {
+  0% { transform: scale(.8); }
+  55% { transform: scale(1.14); }
+  100% { transform: scale(1); }
+}
+
+@keyframes live-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .35; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ==========================================================================
+   Quests screen (ui/screens/quests.js)
+   ========================================================================== */
+
+/* --- Quests: week caption and quest cards -------------------------------- */
+
+.quest-week {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Cards scroll sideways and bleed to the screen edges, like the chips. */
+.quest-scroller {
+  display: flex;
+  gap: 12px;
+  margin: 0 calc(var(--gutter) * -1);
+  padding: 2px var(--gutter);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--gutter);
+  scrollbar-width: none;
+}
+.quest-scroller::-webkit-scrollbar { display: none; }
+
+.quest-card {
+  flex: 0 0 min(280px, 78%);
+  overflow: hidden;
+  border-radius: var(--r-xl);
+  background: var(--card);
+  scroll-snap-align: start;
+}
+
+.quest-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 132px;
+}
+.quest-card.daily .quest-art { background: linear-gradient(135deg, #FFB347 0%, #FF6A5B 100%); }
+.quest-card.weekly .quest-art { background: linear-gradient(135deg, #6C8CFF 0%, #8A4DFF 100%); }
+.quest-art .live {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+}
+.quest-emoji {
+  font-size: 56px;
+  line-height: 1;
+  filter: drop-shadow(0 6px 10px rgba(22, 24, 29, .25));
+}
+
+.quest-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px 16px;
+}
+.quest-label {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.quest-title {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  line-height: 1.3;
+}
+.quest-meta {
+  margin-bottom: 8px;
+  font-size: var(--fs-sm);
+}
+
+/* --- Quests: achievements grid ------------------------------------------- */
+
+.achievements {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.achievement {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 14px;
+  border-radius: var(--r-lg);
+  background: var(--card);
+}
+.achievement-medal {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 6px;
+  border-radius: 14px;
+  background: #FFF3D6;
+  font-size: 24px;
+  line-height: 1;
+}
+.achievement-name {
+  font-size: var(--fs-body);
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.achievement-reward { font-size: var(--fs-sm); }
+.achievement-state {
+  margin-top: 6px;
+  padding: 3px 10px;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.achievement.claimed .achievement-state { background: #DDF5EA; color: #11774F; }
+.achievement.ready .achievement-state { background: var(--accent-soft); color: var(--accent-ink); }
+.achievement.locked { background: #ECEEF2; }
+.achievement.locked .achievement-medal { background: var(--track); filter: grayscale(1); }
+.achievement.locked .achievement-name,
+.achievement.locked .achievement-reward { color: var(--muted); }
+.achievement.locked .achievement-state { background: var(--track); color: var(--muted); }
+
+/* ==========================================================================
+   Progress screen (ui/screens/progress.js)
+   ========================================================================== */
+
+/* --- Progress: stat tiles ------------------------------------------------ */
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.stat-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 16px;
+}
+.stat-value {
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.stat-label { font-size: var(--fs-sm); }
+
+/* --- Progress: weekly chart ---------------------------------------------- */
+
+.week-bars {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+.week-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.week-xp {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.week-track {
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  max-width: 32px;
+  height: 120px;
+  border-radius: 10px;
+  background: var(--track);
+  overflow: hidden;
+}
+.week-track > i {
+  display: block;
+  width: 100%;
+  border-radius: 10px;
+  background: #A9BEF2;
+  transition: height .5s var(--ease-out);
+}
+.week-label {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.week-col.today .week-track > i { background: var(--accent); }
+.week-col.today .week-label,
+.week-col.today .week-xp { color: var(--accent-ink); font-weight: 800; }
+
+/* --- Progress: recent days ----------------------------------------------- */
+
+.day-reward {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-align: right;
+}
+
+/* ==========================================================================
+   Shop screen (ui/screens/shop.js)
+   ========================================================================== */
+
+.shop-heading { margin-bottom: 10px; }
+
+/* --- Shop: balance hero -------------------------------------------------- */
+
+.shop-eyebrow {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.shop-coins {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.shop-coins b {
+  font-size: 40px;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.shop-coins span:last-child {
+  align-self: flex-end;
+  padding-bottom: 6px;
+  font-weight: 600;
+  opacity: .85;
+}
+.shop-totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+.shop-totals div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.shop-totals span { font-size: var(--fs-sm); }
+.shop-totals b {
+  font-size: 20px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Shop: timers, rewards, history -------------------------------------- */
+
+.reward-timer {
+  flex: none;
+  color: var(--accent-ink);
+  font-size: var(--fs-lg);
+  font-variant-numeric: tabular-nums;
+}
+.reward-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+.reward-cost {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   Focus sheet
+   ========================================================================== */
+
+/* Ring timer: square box, SVG underneath, time and phase centred on top. */
+.focus-ring {
+  position: relative;
+  width: min(100%, 260px);
+  aspect-ratio: 1;
+  margin: 0 auto;
+  --ring-color: var(--accent);
+}
+.focus-ring.break { --ring-color: var(--success); }
+.focus-ring svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg); /* progress starts at 12 o'clock */
+}
+.focus-ring circle {
+  fill: none;
+  stroke-width: 10;
+}
+.focus-ring-track { stroke: var(--track); }
+.focus-ring-bar {
+  stroke: var(--ring-color);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 1s linear;
+}
+.focus-ring-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 32px;
+  text-align: center;
+}
+.focus-time {
+  font-size: 52px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -.03em;
+  font-variant-numeric: tabular-nums;
+}
+.focus-phase {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.focus-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.focus-reward-note {
+  margin-top: 10px;
+  font-size: var(--fs-sm);
+}
+.focus-session-reward {
+  color: var(--accent-ink);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Sections inside a sheet: heading, then content, with the same gap as .sheet-body. */
+.sheet-body > section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+@media (max-width: 359px) {
+  .focus-time { font-size: 44px; }
+  .focus-form-row { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ==========================================================================
+   Notes sheet
+   ========================================================================== */
+
+.notes-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.note {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: var(--r-lg);
+  background: #FFF4C9;
+}
+/* Pastel set; a note's colour comes from its id. */
+.note-c0 { background: #FFF1BF; }
+.note-c1 { background: #DDEBFF; }
+.note-c2 { background: #DDF5E6; }
+.note-c3 { background: #FFE0E6; }
+.note-c4 { background: #ECE3FF; }
+
+.note-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.note-title {
+  min-width: 0;
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.note-pin {
+  flex: none;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, .7);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+.note-pin.on { background: var(--accent); color: #fff; }
+.note-body {
+  font-size: var(--fs-md);
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.note-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.note-foot small { color: rgba(22, 24, 29, .62); font-size: var(--fs-sm); }
+.note-actions { display: flex; gap: 6px; }
+.note-edit .field { background: #fff; }
+
+/* --- Profile screen ------------------------------------------------------ */
+
+.profile-hero {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.profile-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 30px;
+  font-weight: 700;
+}
+.profile-hero-text { min-width: 0; }
+.profile-name {
+  font-size: var(--fs-h2);
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.profile-level { margin-top: 2px; font-size: var(--fs-md); font-weight: 600; }
+.profile-where {
+  margin-top: 2px;
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+
+/* Small uppercase label above each grouped card. */
+.group-title {
+  margin: 4px 4px 8px;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.profile-meta {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  font-size: var(--fs-sm);
+}
+.profile-meta b { font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.profile-text { font-size: var(--fs-md); line-height: 1.45; }
+.profile-status { display: flex; align-items: center; gap: 10px; font-size: var(--fs-sm); }
+
+.status-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--success);
+}
+.status-dot.off { background: var(--ring); }
+
+/* The Import label is a .btn wrapping a hidden file input. */
+.profile-import { cursor: pointer; justify-content: center; text-align: center; }
+
+/* Small muted "Offline" pill next to the Today title; shown only while cloud sync fails. */
+.sync-pill {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  background: var(--track);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  vertical-align: middle;
+}
+.sync-pill[hidden] { display: none; }

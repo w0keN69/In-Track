@@ -1,0 +1,287 @@
+// Shop screen: coin balance, active reward timers, rewards to redeem,
+// add-reward form and recent redemptions.
+//
+// Module contract (full version at the top of ui/app.js):
+//   render(ctx) -> HTML string for the whole screen, starting with its header.
+//   actions     -> {name(el, event, api)} handlers merged into the app registry.
+//
+// Actions defined here:
+//   redeem        spend coins on a reward         data-id, data-cloud-id
+//   addReward     add a custom reward (form)      fields: rewardName, rewardCost, rewardTime
+//   deleteReward  delete a reward (asks first)    data-id
+//
+// Also exports startRewardTicker(api): app.js calls it once at startup. It owns
+// the single 1s interval that counts active reward timers down.
+
+import {esc, formatDateTime, formatRemaining} from '../helpers.js';
+import {icon} from '../icons.js';
+import {redeemCloudReward} from '../../services/cloudRewards.js';
+import {localDateKey} from '../../utils/date.js';
+
+// ---------------------------------------------------------------------------
+// Rendering
+// ---------------------------------------------------------------------------
+
+export function render(ctx) {
+  const d = ctx.s.data;
+  const history = d.rewardHistory || [];
+  const spent = history.reduce((sum, x) => sum + (Number(x.cost) || 0), 0);
+  const active = (d.activeRewards || []).filter(x => Number(x.expiresAt) > Date.now());
+
+  return [
+    header(),
+    balanceCard(d.coins, history.length, spent),
+    active.length ? activeSection(active) : '',
+    rewardList(d),
+    addForm(),
+    history.length ? historySection(history) : ''
+  ].join('');
+}
+
+function header() {
+  return `
+    <header class="header">
+      <div>
+        <h1 class="title">Shop</h1>
+        <p class="subtitle">Turn earned coins into rewards you choose.</p>
+      </div>
+    </header>`;
+}
+
+/** Blue hero card: coin balance, redeemed count and coins spent. */
+function balanceCard(coins, count, spent) {
+  return `
+    <section class="card gradient shop-balance" aria-label="Coin balance">
+      <p class="muted shop-eyebrow">Your balance</p>
+      <p class="shop-coins">${icon('coin', 28)}<b>${coins}</b><span>coins</span></p>
+      <div class="shop-totals">
+        <div><span class="muted">Redeemed</span><b>${count}</b></div>
+        <div><span class="muted">Coins spent</span><b>${spent}</b></div>
+      </div>
+    </section>`;
+}
+
+/** Running timers; the ticker rewrites each [data-reward-timer] text every second. */
+function activeSection(active) {
+  const rows = active.map(x => `
+    <div class="row">
+      <div class="row-main">
+        <div class="row-title">${esc(x.name)}</div>
+        <div class="row-sub">Started ${esc(formatDateTime(x.startedAt))}</div>
+      </div>
+      <strong class="reward-timer" data-reward-timer="${esc(x.id)}">${formatRemaining(Number(x.expiresAt) - Date.now())}</strong>
+    </div>`).join('');
+  return `
+    <section>
+      <h2 class="section-title shop-heading">Active rewards</h2>
+      <div class="card flush">${rows}</div>
+    </section>`;
+}
+
+/** Each reward: name, cost and time limit, then Redeem (or a disabled "Need N more") and Delete. */
+function rewardList(d) {
+  const rows = (d.rewards || []).map(r => {
+    const affordable = d.coins >= r.cost;
+    return `
+      <div class="row reward-row">
+        <div class="row-main">
+          <div class="row-title">${esc(r.name)}</div>
+          <div class="row-sub">${esc(r.cost)} coins${r.timeLimit ? ' · ' + esc(r.timeLimit) + ' min' : ''}</div>
+        </div>
+        <div class="reward-actions">
+          <button type="button" class="pill-btn${affordable ? ' solid' : ''}" data-action="redeem"
+            data-id="${esc(r.id)}" data-cloud-id="${esc(r.cloudId || r.id)}"${affordable ? '' : ' disabled'}>${affordable ? 'Redeem' : 'Need ' + (r.cost - d.coins) + ' more'}</button>
+          <button type="button" class="icon-btn small danger" data-action="deleteReward" data-id="${esc(r.id)}"
+            aria-label="Delete ${esc(r.name)}">${icon('trash', 18)}</button>
+        </div>
+      </div>`;
+  }).join('');
+  return `
+    <section>
+      <h2 class="section-title shop-heading">Rewards</h2>
+      ${rows ? `<div class="card flush">${rows}</div>` : '<div class="card empty"><p class="empty-title">No rewards yet</p><p>Add one below.</p></div>'}
+    </section>`;
+}
+
+/** Field ids are fixed so app.js can keep focus and the caret across a re-render. */
+function addForm() {
+  return `
+    <form class="card form" data-action="addReward" novalidate>
+      <h2 class="card-title">Add a reward</h2>
+      <div>
+        <label class="field-label" for="rewardName">Reward name</label>
+        <input class="field" id="rewardName" name="name" placeholder="e.g. Movie night" autocomplete="off">
+      </div>
+      <div class="form-row">
+        <div>
+          <label class="field-label" for="rewardCost">Coin cost</label>
+          <input class="field" id="rewardCost" name="cost" type="number" min="1" inputmode="numeric" placeholder="50">
+        </div>
+        <div>
+          <label class="field-label" for="rewardTime">Time limit (min)</label>
+          <input class="field" id="rewardTime" name="time" type="number" min="1" inputmode="numeric" placeholder="Optional">
+        </div>
+      </div>
+      <button type="submit" class="btn primary block">Add reward</button>
+    </form>`;
+}
+
+/** Last 8 redemptions, newest first. */
+function historySection(history) {
+  const rows = history.slice(-8).reverse().map(x => `
+    <div class="row">
+      <div class="row-main">
+        <div class="row-title">${esc(x.name)}</div>
+        <div class="row-sub">${esc(formatDateTime(x.redeemedAt || x.date))}${x.timeLimit ? ' · ' + esc(x.timeLimit) + ' min' : ''}</div>
+      </div>
+      <b class="reward-cost">-${esc(x.cost)}</b>
+    </div>`).join('');
+  return `
+    <section>
+      <h2 class="section-title shop-heading">Recent redemptions</h2>
+      <div class="card flush">${rows}</div>
+    </section>`;
+}
+
+// ---------------------------------------------------------------------------
+// Reward ticker
+// ---------------------------------------------------------------------------
+
+let tickerStarted = false;
+// Reward ids with a cloud redeem in flight, so a double tap cannot redeem twice.
+const pendingCloud = new Set();
+
+/**
+ * Start the 1s reward countdown. Safe to call more than once: only the first
+ * call starts an interval. Each tick drops expired rewards (saving if any
+ * went), then updates only the [data-reward-timer] text. It re-renders only
+ * when something expired, the Shop tab is showing and nobody is typing, so a
+ * form being filled in is never wiped.
+ */
+export function startRewardTicker(api) {
+  if (tickerStarted) return;
+  tickerStarted = true;
+  setInterval(() => {
+    const d = api.store.get().data;
+    const now = Date.now();
+    const before = (d.activeRewards || []).length;
+    d.activeRewards = (d.activeRewards || []).filter(x => Number(x.expiresAt) > now);
+    const expired = d.activeRewards.length !== before;
+    if (expired) api.save();
+
+    // A timer row left on screen after its reward expired while the user was
+    // typing counts too: it is cleaned up as soon as editing stops.
+    const timerEls = [...document.querySelectorAll('[data-reward-timer]')];
+    const stale = timerEls.some(el => !d.activeRewards.some(x => String(x.id) === el.dataset.rewardTimer));
+    const onShop = !!document.querySelector('[data-screen="Shop"]');
+    if ((expired || stale) && onShop && !api.isEditing()) {
+      api.render();
+      return;
+    }
+    timerEls.forEach(el => {
+      const reward = d.activeRewards.find(x => String(x.id) === el.dataset.rewardTimer);
+      if (reward) el.textContent = formatRemaining(Number(reward.expiresAt) - now);
+    });
+  }, 1000);
+}
+
+// ---------------------------------------------------------------------------
+// Actions
+// ---------------------------------------------------------------------------
+
+export const actions = {
+  /**
+   * Spend coins on a reward and start its timer if it has a time limit.
+   * Signed in: the cloud RPC decides cost and timer. Signed out: done locally.
+   */
+  async redeem(el, _event, api) {
+    const d = api.store.get().data;
+    const id = el.dataset.id;
+    const r = d.rewards.find(x => String(x.id) === id);
+    if (!r) return;
+
+    if (api.getAuth()) {
+      if (pendingCloud.has(id)) return;
+      pendingCloud.add(id);
+      try {
+        const result = await redeemCloudReward(r.cloudId || id);
+        d.coins = Math.max(0, d.coins - (Number(result.cost) || r.cost));
+        d.rewardHistory.push({
+          id: String(result.id),
+          name: result.name,
+          cost: Number(result.cost),
+          timeLimit: result.time_limit || null,
+          date: localDateKey(),
+          redeemedAt: result.redeemed_at
+        });
+        if (result.expires_at) {
+          d.activeRewards.push({
+            id: String(result.id),
+            name: result.name,
+            cost: Number(result.cost),
+            timeLimit: Number(result.time_limit) || 0,
+            startedAt: result.redeemed_at,
+            expiresAt: new Date(result.expires_at).getTime()
+          });
+        }
+        api.save();
+        api.render();
+        api.toast(result.time_limit ? 'Reward redeemed: timer started' : 'Reward redeemed');
+      } catch (error) {
+        api.toast(error.message || 'Could not redeem reward');
+      } finally {
+        pendingCloud.delete(id);
+      }
+      return;
+    }
+
+    if (d.coins < r.cost) return api.toast('Not enough coins yet');
+    const now = Date.now();
+    const timeLimit = Number(r.timeLimit) || 0;
+    d.coins -= r.cost;
+    d.rewardHistory.push({
+      id: 'rh_' + now,
+      name: r.name,
+      cost: r.cost,
+      timeLimit: r.timeLimit || null,
+      date: localDateKey(),
+      redeemedAt: new Date(now).toISOString()
+    });
+    if (timeLimit > 0) {
+      d.activeRewards.push({
+        id: 'ar_' + now,
+        name: r.name,
+        cost: r.cost,
+        timeLimit,
+        startedAt: new Date(now).toISOString(),
+        expiresAt: now + timeLimit * 60000
+      });
+    }
+    api.save();
+    api.render();
+    api.toast(timeLimit ? 'Reward redeemed: timer started' : 'Reward redeemed');
+  },
+
+  /** Add a custom reward from the form. */
+  addReward(el, _event, api) {
+    const d = api.store.get().data;
+    const form = new FormData(el);
+    const name = String(form.get('name') || '').trim();
+    const cost = Number(form.get('cost'));
+    const timeLimit = Number(form.get('time')) || null;
+    if (!name || !(cost >= 1)) return api.toast('Enter a reward name and valid cost');
+    d.rewards.push({id: 'r_' + Date.now(), name, cost: Math.round(cost), timeLimit});
+    api.save();
+    api.render();
+    api.toast('Reward added');
+  },
+
+  deleteReward(el, _event, api) {
+    if (!confirm('Delete this reward?')) return;
+    const d = api.store.get().data;
+    d.rewards = d.rewards.filter(x => String(x.id) !== el.dataset.id);
+    api.save();
+    api.render();
+    api.toast('Reward deleted');
+  }
+};

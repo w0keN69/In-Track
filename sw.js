@@ -1,5 +1,88 @@
-const CACHE='in-track-v24';;;;;;;;;;;;
-const ASSETS=['./','./index.html','./config.js','./ui/styles.css','./ui/render.js','./core/store.js','./data/defaults.js','./services/storage.js','./services/game.js','./services/auth.js','./services/migration.js','./services/cloudSync.js','./services/cloudGame.js','./services/cloudHistory.js','./services/cloudRewards.js','./utils/date.js','./manifest.webmanifest','./public/icons/icon.svg'];
-self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)).then(()=>self.skipWaiting())));
-self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
-self.addEventListener('fetch',event=>{if(event.request.method!=='GET')return;event.respondWith(caches.match(event.request).then(cached=>{const network=fetch(event.request).then(response=>{if(response.ok){const copy=response.clone();caches.open(CACHE).then(cache=>cache.put(event.request,copy));}return response;});return cached||network.catch(()=>caches.match('./index.html'));}));});
+// In Track service worker.
+// Bump CACHE (and the ?v= in index.html) whenever any asset below changes.
+const CACHE = 'in-track-v25';
+
+// Every file the app loads at runtime (app shell + ES modules).
+const ASSETS = [
+  './',
+  './index.html',
+  './config.js',
+  './manifest.webmanifest',
+  './public/icons/icon.svg',
+  './core/store.js',
+  './data/defaults.js',
+  './utils/date.js',
+  './services/auth.js',
+  './services/cloudGame.js',
+  './services/cloudHistory.js',
+  './services/cloudRewards.js',
+  './services/cloudSync.js',
+  './services/game.js',
+  './services/migration.js',
+  './services/storage.js',
+  './ui/app.js',
+  './ui/focus.js',
+  './ui/helpers.js',
+  './ui/icons.js',
+  './ui/styles.css',
+  './ui/templates.js',
+  './ui/viewModel.js',
+  './ui/screens/profile.js',
+  './ui/screens/progress.js',
+  './ui/screens/quests.js',
+  './ui/screens/shop.js',
+  './ui/screens/today.js',
+  './ui/sheets/focus.js',
+  './ui/sheets/habit.js',
+  './ui/sheets/notes.js'
+];
+
+// Install: pre-cache the shell. cache:'reload' bypasses the HTTP cache so a
+// new cache never stores stale modules (old + new modules mixed would crash).
+self.addEventListener('install', event => {
+  event.waitUntil(
+    caches.open(CACHE)
+      .then(cache => cache.addAll(ASSETS.map(url => new Request(url, { cache: 'reload' }))))
+      .then(() => self.skipWaiting())
+  );
+});
+
+// Activate: drop caches from older versions and take control of open pages.
+self.addEventListener('activate', event => {
+  event.waitUntil(
+    caches.keys()
+      .then(keys => Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key))))
+      .then(() => self.clients.claim())
+  );
+});
+
+// Fetch (same-origin GETs only): cache-first, refreshed in the background; offline falls back to index.html.
+// ignoreSearch lets versioned URLs (app.js?v=25) hit the
+// un-versioned entries pre-cached above, so they also work offline.
+self.addEventListener('fetch', event => {
+  if (event.request.method !== 'GET') return;
+  // Same-origin only: Supabase REST/auth and the CDN are left to the browser,
+  // so API reads are never cached or served stale.
+  if (new URL(event.request.url).origin !== self.location.origin) return;
+  event.respondWith(
+    caches.match(event.request, { ignoreSearch: true }).then(cached => {
+      // 'no-cache' revalidates with the server (ETag) instead of reusing the browser's
+      // HTTP cache (GitHub Pages sends max-age=600), so an old file can never be
+      // written into the new cache and mix versions.
+      const network = fetch(event.request, {cache: 'no-cache'}).then(response => {
+        if (response.ok) {
+          const copy = response.clone();
+          // A failed cache write must not become an unhandled rejection.
+          caches.open(CACHE).then(cache => cache.put(event.request, copy)).catch(() => {});
+        }
+        return response;
+      });
+      if (cached) {
+        // Served from cache; an offline background refresh failing is expected.
+        network.catch(() => {});
+        return cached;
+      }
+      return network.catch(() => caches.match('./index.html'));
+    })
+  );
+});

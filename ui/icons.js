@@ -12,6 +12,9 @@ const PATHS = {
   // Calendar page with a check mark (Today tab).
   today: '<rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="m9 15.2 2 2 4-4"/>',
 
+  // House (Today tab, the centre home button).
+  home: '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V19a1.5 1.5 0 0 0 1.5 1.5h3.5v-6h3v6H17a1.5 1.5 0 0 0 1.5-1.5V9.5"/>',
+
   // Three rising bars (Progress tab).
   progress: '<path d="M5.5 20v-6M12 20V5M18.5 20v-9.5"/>',
 
@@ -39,6 +42,15 @@ const PATHS = {
 
   // Page with a folded corner and two lines.
   note: '<path d="M6 3.5h8.5L19 8v11.5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1z"/><path d="M14 3.5V8h5M8.5 12.5h7M8.5 16h5"/>',
+
+  // Finish flag on a pole (personal best).
+  flag: '<path d="M5.5 21V4"/><path d="M5.5 4h12l-2.5 4 2.5 4h-12"/>',
+
+  // Lightning bolt (race).
+  bolt: '<path d="M13 2.5 5 13.5h6l-1 8 8-11h-6l1-8z"/>',
+
+  // Padlock (locked look).
+  lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/>',
 
   close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
 

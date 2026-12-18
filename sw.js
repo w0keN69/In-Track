@@ -1,6 +1,6 @@
 // In Track service worker.
 // Bump CACHE (and the ?v= in index.html) whenever any asset below changes.
-const CACHE = 'in-track-v27';
+const CACHE = 'in-track-v28';
 
 // Every file the app loads at runtime (app shell + ES modules).
 const ASSETS = [
@@ -14,6 +14,10 @@ const ASSETS = [
   './public/icons/icon-512.png',
   './public/icons/maskable-192.png',
   './public/icons/maskable-512.png',
+  './public/runner/rookie.png',
+  './public/runner/club.png',
+  './public/runner/pro.png',
+  './public/runner/blaze.png',
   './core/store.js',
   './data/defaults.js',
   './utils/date.js',
@@ -24,6 +28,7 @@ const ASSETS = [
   './services/cloudSync.js',
   './services/game.js',
   './services/migration.js',
+  './services/runner.js',
   './services/storage.js',
   './ui/app.js',
   './ui/focus.js',
@@ -33,6 +38,9 @@ const ASSETS = [
   './ui/templates.js',
   './ui/theme.js',
   './ui/viewModel.js',
+  './ui/runner/race.js',
+  './ui/runner/scene.js',
+  './ui/runner/sprites.js',
   './ui/screens/profile.js',
   './ui/screens/progress.js',
   './ui/screens/quests.js',
@@ -40,7 +48,8 @@ const ASSETS = [
   './ui/screens/today.js',
   './ui/sheets/focus.js',
   './ui/sheets/habit.js',
-  './ui/sheets/notes.js'
+  './ui/sheets/notes.js',
+  './ui/sheets/runner.js'
 ];
 
 // Install: pre-cache the shell. cache:'reload' bypasses the HTTP cache so a

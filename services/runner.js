@@ -1,0 +1,307 @@
+// Track runner mini game: pure rules, no DOM. Safe to import under Node (tests).
+//
+// What lives here:
+//   - the runner's saved shape (defaultRunner / normalizeRunner)
+//   - looks (Rookie, Club, Pro, Blaze) and when they unlock
+//   - training points and body stage
+//   - the stat build and its limits
+//   - the race simulation: stats in, distance / laps / lap times out
+//
+// IMPORTANT: nothing in this file changes XP or coins. Races give no coins
+// and the Locker sells nothing yet. Training points are read from progress
+// you already have (habit check-offs, focus blocks, full days, streaks); they
+// are not stored, so changing the numbers below never loses anything.
+// Training point numbers approved by Tiaan on 2026-12-18.
+
+import {levelFromXp} from './game.js';
+import {localDateKey} from '../utils/date.js';
+
+// ---------------------------------------------------------------------------
+// Stats and looks
+// ---------------------------------------------------------------------------
+
+export const STAT_KEYS = ['speed', 'stamina', 'strength', 'endurance'];
+export const STAT_MIN = 1;
+export const STAT_MAX = 20;
+
+export const STAT_INFO = {
+  speed: {name: 'Speed', note: 'Top running speed'},
+  stamina: {name: 'Stamina', note: 'Size of the stamina bar'},
+  strength: {name: 'Strength', note: 'How fast you get up to speed'},
+  endurance: {name: 'Endurance', note: 'How slowly stamina drains'}
+};
+
+/** Runner looks, in unlock order. `streak` is an alternative way in (best streak in days). */
+export const LOOKS = [
+  {id: 'rookie', name: 'Rookie', level: 1, note: 'Grey tee and shorts. Everyone starts here.'},
+  {id: 'club', name: 'Club', level: 5, note: 'Club kit in Ember red with a headband.'},
+  {id: 'pro', name: 'Pro', level: 10, note: 'Racing vest, spikes and speed streaks.'},
+  {id: 'blaze', name: 'Blaze', level: 20, streak: 30, note: 'Gold kit, fiery hair and a flame trail.'}
+];
+
+/** Body stages, softest first. The sprite sheets hold one row per stage. */
+export const BODY_STAGES = [
+  {name: 'Starter', points: 0},
+  {name: 'Moving', points: 10},
+  {name: 'Fit', points: 30},
+  {name: 'Athletic', points: 60},
+  {name: 'Defined', points: 100}
+];
+
+// ---------------------------------------------------------------------------
+// Saved data
+// ---------------------------------------------------------------------------
+
+/** A fresh runner: Rookie look, every stat at 1, no races yet. */
+export function defaultRunner() {
+  return {
+    look: 'rookie',
+    build: {speed: 1, stamina: 1, strength: 1, endurance: 1},
+    lastRespec: null,        // local date key of the last day a stat was lowered
+    best: null,              // {distance, bestLap, time, date} of the longest race
+    races: []                // last RACE_LOG races, newest first
+  };
+}
+
+const RACE_LOG = 20;
+const clampStat = n => Math.max(STAT_MIN, Math.min(STAT_MAX, Math.round(Number(n) || STAT_MIN)));
+const num = n => (Number.isFinite(Number(n)) ? Number(n) : 0);
+
+/** Repair any saved runner (missing, old or hand-edited) into the current shape. Never throws. */
+export function normalizeRunner(raw) {
+  const r = defaultRunner();
+  if (!raw || typeof raw !== 'object') return r;
+  r.look = LOOKS.some(l => l.id === raw.look) ? raw.look : 'rookie';
+  const build = raw.build && typeof raw.build === 'object' ? raw.build : {};
+  for (const key of STAT_KEYS) r.build[key] = clampStat(build[key]);
+  r.lastRespec = typeof raw.lastRespec === 'string' ? raw.lastRespec : null;
+  r.best = raw.best && typeof raw.best === 'object' ? cleanRace(raw.best) : null;
+  r.races = Array.isArray(raw.races) ? raw.races.filter(x => x && typeof x === 'object').slice(0, RACE_LOG).map(cleanRace) : [];
+  return r;
+}
+
+function cleanRace(x) {
+  return {
+    distance: Math.max(0, num(x.distance)),
+    time: Math.max(0, num(x.time)),
+    laps: Math.max(0, Math.floor(num(x.laps))),
+    bestLap: x.bestLap == null ? null : Math.max(0, num(x.bestLap)),
+    date: typeof x.date === 'string' ? x.date : null
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Progress -> training points, body stage, looks
+// ---------------------------------------------------------------------------
+
+/** Highest streak ever seen: today's streak or any day in history. */
+export function bestStreak(data) {
+  const fromHistory = (data.history || []).reduce((m, h) => Math.max(m, Number(h.streak) || 0), 0);
+  return Math.max(Number(data.streak) || 0, fromHistory);
+}
+
+/**
+ * Training points (approved by Tiaan, 2026-12-18):
+ *   1 per habit check-off ever, 1 per focus block,
+ *   2 per full day (every habit done), +1/+2/+3/+5 for streak days 3/7/14/30.
+ * Worked out from saved progress every time, never stored.
+ */
+export function trainingPoints(data, completed) {
+  const checks = Object.keys(completed || {}).filter(k => completed[k]).length;
+  const focus = (data.focusSessions || []).length;
+  const history = data.history || [];
+  const fullDays = history.length * 2;
+  const streakBonus = history.reduce((sum, h) => sum + ({3: 1, 7: 2, 14: 3, 30: 5}[Number(h.streak)] || 0), 0);
+  return checks + focus + fullDays + streakBonus;
+}
+
+/** Index into BODY_STAGES for a number of training points. */
+export function bodyStage(points) {
+  let stage = 0;
+  BODY_STAGES.forEach((s, i) => { if (points >= s.points) stage = i; });
+  return stage;
+}
+
+/** Looks with unlocked true/false and a short "how to unlock" line. */
+export function lookModel(data) {
+  const level = levelFromXp(data.xp || 0);
+  const streak = bestStreak(data);
+  return LOOKS.map(l => {
+    const unlocked = level >= l.level || (l.streak && streak >= l.streak);
+    const how = l.level === 1 ? 'Unlocked'
+      : 'Level ' + l.level + (l.streak ? ' or a ' + l.streak + ' day streak' : '');
+    return {...l, unlocked: !!unlocked, how};
+  });
+}
+
+/** The look to draw: the chosen one if it is still unlocked, else Rookie. */
+export function activeLook(data) {
+  const runner = data.runner || defaultRunner();
+  const look = lookModel(data).find(l => l.id === runner.look);
+  return look && look.unlocked ? look.id : 'rookie';
+}
+
+// ---------------------------------------------------------------------------
+// Build (where the training points go)
+// ---------------------------------------------------------------------------
+
+/** Points a build uses: everything above 1 in each stat. */
+export function buildCost(build) {
+  return STAT_KEYS.reduce((sum, k) => sum + (clampStat(build[k]) - STAT_MIN), 0);
+}
+
+/**
+ * The build actually raced with. If points went down since it was saved
+ * (a habit was unchecked), trim the highest stats until it fits.
+ */
+export function fitBuild(build, points) {
+  const out = {};
+  for (const k of STAT_KEYS) out[k] = clampStat(build[k]);
+  let over = buildCost(out) - Math.max(0, points);
+  while (over > 0) {
+    const top = STAT_KEYS.reduce((a, b) => (out[b] > out[a] ? b : a));
+    if (out[top] <= STAT_MIN) break;
+    out[top]--;
+    over--;
+  }
+  return out;
+}
+
+/**
+ * Check a new build before saving it.
+ * Returns {ok:true, build} or {ok:false, reason}.
+ * Raising stats is always fine. Lowering any stat (a re-spread) is allowed once per day.
+ */
+export function checkBuild(next, current, points, today = localDateKey(), lastRespec = null) {
+  const build = {};
+  for (const k of STAT_KEYS) build[k] = clampStat(next[k]);
+  if (buildCost(build) > points) return {ok: false, reason: 'That uses more training points than you have.'};
+  const lowered = STAT_KEYS.some(k => build[k] < clampStat(current[k]));
+  if (lowered && lastRespec === today) {
+    return {ok: false, reason: 'You can move points out of a stat once a day. Try again tomorrow.'};
+  }
+  return {ok: true, build, respec: lowered};
+}
+
+// ---------------------------------------------------------------------------
+// Race simulation
+// ---------------------------------------------------------------------------
+
+export const LAP_M = 400;
+
+/** Physical numbers for a build. `form` (0..1, share of today's habits done) adds up to +10% stamina. */
+export function raceParams(build, form = 0) {
+  const b = {};
+  for (const k of STAT_KEYS) b[k] = clampStat(build[k]);
+  const f = Math.max(0, Math.min(1, Number(form) || 0));
+  return {
+    topSpeed: 5.5 + 0.3 * b.speed,                    // m/s: 5.8 .. 11.5
+    accel: 1.0 + 0.3 * b.strength,                    // m/s²: 1.3 .. 7
+    stamina: (30 + 10 * b.stamina) * (1 + 0.1 * f),   // 40 .. 253
+    drain: 1.6 - 0.06 * b.endurance                   // per second at top speed: 1.54 .. 0.4
+  };
+}
+
+/**
+ * Run a whole race in fixed steps.
+ * Phases: sprint (accelerate to top speed, stamina drains with effort),
+ * jog (stamina empty: ease down to 35% speed for a few seconds), stop.
+ * Returns totals plus `samples` every 0.25 s for the animation:
+ *   {t, d, v, st} = time (s), distance (m), speed (m/s), stamina left (0..1).
+ */
+export function simulateRace(build, form = 0) {
+  const p = raceParams(build, form);
+  const dt = 0.05;
+  const jogSpeed = p.topSpeed * 0.35;
+  let t = 0, d = 0, v = 0, st = p.stamina, jogLeft = 6, phase = 'sprint';
+  const samples = [{t: 0, d: 0, v: 0, st: 1}];
+  const lapTimes = [];
+  let lapStart = 0;
+
+  for (let step = 0; step < 200000; step++) {
+    if (phase === 'sprint') {
+      v = Math.min(p.topSpeed, v + p.accel * dt);
+      const effort = v / p.topSpeed;
+      st -= p.drain * effort * effort * dt;
+      if (st <= 0) { st = 0; phase = 'jog'; }
+    } else if (phase === 'jog') {
+      v = Math.max(jogSpeed, v - 1.5 * dt);
+      if (v <= jogSpeed + 1e-9) jogLeft -= dt;
+      if (jogLeft <= 0) phase = 'stop';
+    } else {
+      v = Math.max(0, v - 2 * dt);
+    }
+
+    const before = d;
+    d += v * dt;
+    t += dt;
+    // Lap crossing: interpolate the exact moment the runner passed 400 m.
+    if (Math.floor(d / LAP_M) > Math.floor(before / LAP_M)) {
+      const cross = t - (d - Math.floor(d / LAP_M) * LAP_M) / Math.max(v, 1e-6);
+      lapTimes.push(round(cross - lapStart, 2));
+      lapStart = cross;
+    }
+    if (step % 5 === 4) samples.push({t: round(t, 2), d: round(d, 2), v: round(v, 3), st: round(st / p.stamina, 4)});
+    if (phase === 'stop' && v === 0) break;
+  }
+  // Always end on the exact finish: standing still, at the final distance.
+  const end = {t: round(t, 2), d: round(d, 2), v: 0, st: round(st / p.stamina, 4)};
+  if (samples[samples.length - 1].t !== end.t) samples.push(end);
+  else samples[samples.length - 1] = end;
+
+  return {
+    distance: Math.round(d),
+    time: round(t, 1),
+    laps: lapTimes.length,
+    lapTimes,
+    bestLap: lapTimes.length ? Math.min(...lapTimes) : null,
+    topSpeed: round(p.topSpeed, 2),
+    samples
+  };
+}
+
+/** Position, speed and stamina at time t (s), read from the samples (linear between them). */
+export function sampleAt(samples, t) {
+  if (!samples.length) return {t: 0, d: 0, v: 0, st: 1};
+  if (t <= 0) return samples[0];
+  const last = samples[samples.length - 1];
+  if (t >= last.t) return last;
+  // samples are evenly spaced, so jump straight to the right pair
+  const step = samples[1].t - samples[0].t || 0.25;
+  const i = Math.min(samples.length - 2, Math.floor(t / step));
+  const a = samples[i], b = samples[i + 1];
+  const k = (t - a.t) / ((b.t - a.t) || 1);
+  return {t, d: a.d + (b.d - a.d) * k, v: a.v + (b.v - a.v) * k, st: a.st + (b.st - a.st) * k};
+}
+
+/**
+ * Save a finished race into data.runner (best + recent log).
+ * Returns true when it beat the previous longest distance. No XP, no coins.
+ */
+export function recordRace(runner, result, date = localDateKey()) {
+  const entry = cleanRace({...result, date});
+  const isBest = !runner.best || entry.distance > runner.best.distance;
+  if (isBest) runner.best = entry;
+  runner.races = [entry].concat(runner.races || []).slice(0, RACE_LOG);
+  return isBest;
+}
+
+/** "1:05.3" for seconds, or "–" when missing. */
+export function formatRaceTime(seconds) {
+  if (seconds == null || !Number.isFinite(Number(seconds))) return '–';
+  const s = Math.max(0, Number(seconds));
+  const m = Math.floor(s / 60);
+  const rest = (s - m * 60).toFixed(1).padStart(4, '0');
+  return m + ':' + rest;
+}
+
+/** "840 m" or "1.25 km". */
+export function formatDistance(m) {
+  const n = Math.max(0, Math.round(Number(m) || 0));
+  return n >= 1000 ? (n / 1000).toFixed(2) + ' km' : n + ' m';
+}
+
+function round(n, places) {
+  const f = 10 ** places;
+  return Math.round(n * f) / f;
+}

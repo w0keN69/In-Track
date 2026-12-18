@@ -1,4 +1,4 @@
-// Shop screen: coin balance, active reward timers, rewards to redeem,
+// Shop screen: Locker tab (runner looks, ui/sheets/runner.js) and Rewards tab: coin balance, active reward timers, rewards to redeem,
 // add-reward form and recent redemptions.
 //
 // Module contract (full version at the top of ui/app.js):
@@ -6,6 +6,7 @@
 //   actions     -> {name(el, event, api)} handlers merged into the app registry.
 //
 // Actions defined here:
+//   setShopTab    switch Locker / Rewards           data-shop-tab
 //   redeem        spend coins on a reward         data-id, data-cloud-id
 //   addReward     add a custom reward (form)      fields: rewardName, rewardCost, rewardTime
 //   deleteReward  delete a reward (asks first)    data-id
@@ -17,6 +18,7 @@ import {esc, formatDateTime, formatRemaining, cloudErrorMessage} from '../helper
 import {icon} from '../icons.js';
 import {redeemCloudReward} from '../../services/cloudRewards.js';
 import {localDateKey} from '../../utils/date.js';
+import {locker} from '../sheets/runner.js';
 
 // ---------------------------------------------------------------------------
 // Rendering
@@ -28,8 +30,12 @@ export function render(ctx) {
   const spent = history.reduce((sum, x) => sum + (Number(x.cost) || 0), 0);
   const active = (d.activeRewards || []).filter(x => Number(x.expiresAt) > Date.now());
 
+  const tab = ctx.ui.shopTab === 'Rewards' ? 'Rewards' : 'Locker';
+  if (tab === 'Locker') return [header(), shopTabs(tab), locker(ctx)].join('');
+
   return [
     header(),
+    shopTabs(tab),
     balanceCard(d.coins, history.length, spent),
     active.length ? activeSection(active) : '',
     rewardList(d),
@@ -43,9 +49,17 @@ function header() {
     <header class="header">
       <div>
         <h1 class="title">Shop</h1>
-        <p class="subtitle">Turn earned coins into rewards you choose.</p>
+        <p class="subtitle">Dress your runner and turn coins into rewards.</p>
       </div>
     </header>`;
+}
+
+/** Locker (runner looks and gear) / Rewards (real-life treats) switch. */
+function shopTabs(active) {
+  const tab = name => `
+    <button type="button" id="shop-tab-${name}" class="seg-tab${active === name ? ' active' : ''}" data-action="setShopTab"
+      data-shop-tab="${name}" aria-pressed="${active === name}">${name}</button>`;
+  return `<div class="seg-tabs" role="group" aria-label="Shop section">${tab('Locker')}${tab('Rewards')}</div>`;
 }
 
 /** Blue hero card: coin balance, redeemed count and coins spent. */
@@ -190,6 +204,11 @@ export function startRewardTicker(api) {
 // ---------------------------------------------------------------------------
 
 export const actions = {
+  setShopTab(el, _event, api) {
+    api.ui.shopTab = el.dataset.shopTab === 'Rewards' ? 'Rewards' : 'Locker';
+    api.render();
+  },
+
   /**
    * Spend coins on a reward and start its timer if it has a time limit.
    * Signed in: the cloud RPC decides cost and timer. Signed out: done locally.

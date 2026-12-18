@@ -1,5 +1,5 @@
-// Today screen: today's habits grouped by routine, routine filter chips,
-// player strip and daily bonus card.
+// Today screen: the track runner card, today's habits grouped by routine,
+// routine filter chips, player strip and daily bonus card.
 //
 // Module contract (full version at the top of ui/app.js):
 //   render(ctx) -> HTML string for the whole screen, starting with its header.
@@ -19,6 +19,7 @@ import {completeCloudTask} from '../../services/cloudGame.js';
 import {loadCloudState} from '../../services/cloudSync.js';
 import {saveState} from '../../services/storage.js';
 import {localDateKey} from '../../utils/date.js';
+import {runnerCard} from '../sheets/runner.js';
 
 const DIFFICULTY_LABELS = {easy: 'Easy', medium: 'Medium', hard: 'Hard'};
 const PRIORITY_LABELS = {high: 'High', medium: 'Medium', low: 'Low'};
@@ -34,6 +35,7 @@ export function render(ctx) {
 
   return [
     header(ctx),
+    runnerCard(ctx),
     playerStrip(player),
     chips(model),
     model.total ? model.groups.map((g, i) => groupSection(g, i, ctx.ui.collapsed)).join('') : emptyState(),

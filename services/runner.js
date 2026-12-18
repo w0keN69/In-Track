@@ -3,7 +3,7 @@
 // What lives here:
 //   - the runner's saved shape (defaultRunner / normalizeRunner)
 //   - looks (Rookie, Club, Pro, Blaze) and when they unlock
-//   - training points and body stage (PREVIEW rules, see below)
+//   - training points and body stage
 //   - the stat build and its limits
 //   - the race simulation: stats in, distance / laps / lap times out
 //
@@ -11,7 +11,7 @@
 // and the Locker sells nothing yet. Training points are read from progress
 // you already have (habit check-offs, focus blocks, full days, streaks); they
 // are not stored, so changing the numbers below never loses anything.
-// They are a PREVIEW until Tiaan approves the training point rule.
+// Training point numbers approved by Tiaan on 2026-12-18.
 
 import {levelFromXp} from './game.js';
 import {localDateKey} from '../utils/date.js';
@@ -101,7 +101,7 @@ export function bestStreak(data) {
 }
 
 /**
- * PREVIEW training points (needs Tiaan's OK before it becomes a real rule):
+ * Training points (approved by Tiaan, 2026-12-18):
  *   1 per habit check-off ever, 1 per focus block,
  *   2 per full day (every habit done), +1/+2/+3/+5 for streak days 3/7/14/30.
  * Worked out from saved progress every time, never stored.

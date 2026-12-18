@@ -2045,7 +2045,6 @@ html[data-theme="blaze"] .tab.home.active .tab-glyph { color: var(--base); }
 }
 .train-label small { display: block; color: var(--muted); font-size: 13px; font-weight: 500; }
 .train-label b { font-size: 20px; font-variant-numeric: tabular-nums; }
-.preview-note { margin-top: -10px; }
 
 /* Range slider in the theme colours. */
 .slider {

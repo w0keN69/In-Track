@@ -16,8 +16,8 @@
 //   saveTraining save the stat build (form)
 //   equipLook    wear an unlocked look                data-look
 //
-// Nothing here changes XP or coins. Training points are a preview rule
-// (services/runner.js) until Tiaan approves them.
+// Nothing here changes XP or coins. Training points come from
+// services/runner.js (rule approved by Tiaan on 2026-12-18).
 
 import {runnerModel, playerModel} from '../viewModel.js';
 import {esc} from '../helpers.js';
@@ -168,7 +168,6 @@ export function train(ctx) {
       ${sliders}
       <p class="field-hint">You earn points from habits you check off, focus blocks, full days and streaks.
         Adding points is always fine. Moving points out of a stat works once a day.</p>
-      <p class="field-hint preview-note">Preview: these point numbers are a first draft and may change.</p>
       <button type="submit" class="btn primary block">Save</button>
     </form>`;
 }

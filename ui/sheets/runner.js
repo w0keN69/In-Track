@@ -1,0 +1,295 @@
+// Track runner mini game UI: the Today card, the race and training sheets,
+// and the Locker tab of the Shop.
+//
+// Module contract (full version at the top of ui/app.js):
+//   race(ctx), train(ctx) -> sheet content (registered in app.js `sheets`)
+//   runnerCard(ctx)       -> Today screen card
+//   locker(ctx)           -> Shop > Locker tab content
+//   actions               -> merged into the app registry
+//
+// Actions defined here:
+//   openRace     open the race sheet (back to the start screen)
+//   startRace    work out and play a race
+//   skipRace     jump to the results
+//   openTrain    open the training sheet
+//   trainInput   live update while a slider moves     (data-on="input")
+//   saveTraining save the stat build (form)
+//   equipLook    wear an unlocked look                data-look
+//
+// Nothing here changes XP or coins. Training points are a preview rule
+// (services/runner.js) until Tiaan approves them.
+
+import {runnerModel, playerModel} from '../viewModel.js';
+import {esc} from '../helpers.js';
+import {icon} from '../icons.js';
+import {
+  STAT_KEYS, STAT_MIN, STAT_MAX, lookModel, checkBuild, normalizeRunner, buildCost,
+  formatDistance, formatRaceTime, trainingPoints
+} from '../../services/runner.js';
+import {raceState, resetRace, startRace, skipRace} from '../runner/race.js';
+import {spriteStyle} from '../runner/sprites.js';
+import {SCENE_W, SCENE_H} from '../runner/scene.js';
+import {localDateKey} from '../../utils/date.js';
+
+// ---------------------------------------------------------------------------
+// Shared pieces
+// ---------------------------------------------------------------------------
+
+/** The pixel-art stadium canvas. `name` keeps its scroll across re-renders. */
+function scene(name, model, label) {
+  return `<canvas class="runner-canvas" data-runner-scene="${name}" data-look="${esc(model.look)}" data-stage="${model.stage}"
+    width="${SCENE_W}" height="${SCENE_H}" role="img" aria-label="${esc(label)}"></canvas>`;
+}
+
+function statBars(model) {
+  return model.stats.map(s => `
+    <div class="runner-stat">
+      <span class="runner-stat-name">${s.name}</span>
+      <b class="runner-stat-value">${s.value}</b>
+      <div class="bar thin" role="progressbar" aria-label="${s.name}" aria-valuemin="${STAT_MIN}" aria-valuemax="${STAT_MAX}"
+        aria-valuenow="${s.value}"><i style="width:${s.pct}%"></i></div>
+    </div>`).join('');
+}
+
+// ---------------------------------------------------------------------------
+// Today card
+// ---------------------------------------------------------------------------
+
+export function runnerCard(ctx) {
+  const m = runnerModel(ctx.s.data, ctx.s.completed);
+  const pb = m.best ? formatDistance(m.best.distance) : 'No race yet';
+  return `
+    <section class="card runner-card" aria-label="Your runner">
+      <div class="runner-view">
+        ${scene('today', m, 'Your ' + m.lookName + ' runner jogging on the track')}
+        <span class="runner-tag">${esc(m.lookName)} · ${esc(m.stageName)}</span>
+        <span class="runner-pb">${icon('flag', 14)} ${esc(pb)}</span>
+      </div>
+      <div class="runner-stats">${statBars(m)}</div>
+      <div class="runner-actions">
+        <button type="button" class="btn primary" data-action="openRace">${icon('bolt', 20)} Race</button>
+        <button type="button" class="btn" data-action="openTrain">
+          Train${m.free ? `<span class="badge accent">${m.free}</span><span class="visually-hidden"> points to spend</span>` : ''}
+        </button>
+      </div>
+    </section>`;
+}
+
+// ---------------------------------------------------------------------------
+// Race sheet
+// ---------------------------------------------------------------------------
+
+export function race(ctx) {
+  const m = runnerModel(ctx.s.data, ctx.s.completed);
+  const r = raceState();
+  const formPct = Math.round(m.form * 10);
+  const head = `
+    <h2 class="sheet-title">Race</h2>
+    <div class="runner-view big">
+      ${scene('race', m, 'Race view: your runner on the track')}
+      ${r.status === 'running' ? hud() : ''}
+    </div>`;
+
+  if (r.status === 'running') {
+    return head + `
+      <p class="race-note muted">Your runner goes until their stamina runs out.</p>
+      <button type="button" class="btn block" data-action="skipRace">Skip to results</button>`;
+  }
+
+  if (r.status === 'done' && r.result) {
+    const res = r.result;
+    const prev = r.prevBest ? formatDistance(r.prevBest.distance) : 'none';
+    return head + `
+      <section class="card gradient race-result" aria-live="polite">
+        ${r.isBest ? '<span class="live pb-badge">New personal best</span>' : ''}
+        <p class="muted race-eyebrow">Distance</p>
+        <p class="race-distance">${esc(formatDistance(res.distance))}</p>
+        <div class="race-totals">
+          <div><span class="muted">Time</span><b>${esc(formatRaceTime(res.time))}</b></div>
+          <div><span class="muted">Laps</span><b>${res.laps}</b></div>
+          <div><span class="muted">Best lap</span><b>${esc(formatRaceTime(res.bestLap))}</b></div>
+        </div>
+        <p class="muted race-prev">${r.isBest ? 'Previous best: ' + esc(prev) : 'Personal best: ' + esc(formatDistance(m.best?.distance || 0))}</p>
+      </section>
+      <div class="btn-row">
+        <button type="button" class="btn" data-action="openTrain">Train</button>
+        <button type="button" class="btn primary" data-action="startRace">Race again</button>
+      </div>`;
+  }
+
+  return head + `
+    <div class="card race-ready">
+      <div class="runner-stats">${statBars(m)}</div>
+      <p class="race-form">${icon('flame', 16)} Today's form: ${m.formDone} of ${m.formTotal} habits done
+        <b>+${formPct}% stamina</b></p>
+    </div>
+    <p class="race-note muted">Laps are 400 m. Races give no coins: habits stay the only way to earn.</p>
+    <button type="button" class="btn primary block" data-action="startRace">${icon('bolt', 20)} Start race</button>`;
+}
+
+function hud() {
+  return `
+    <div class="race-hud">
+      <span data-race-lap>Lap 1</span>
+      <b data-race-dist>0 m</b>
+      <span data-race-time>0:00.0</span>
+      <span class="race-stamina" role="progressbar" aria-label="Stamina" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+        <i data-race-stamina style="width:100%"></i>
+      </span>
+    </div>`;
+}
+
+// ---------------------------------------------------------------------------
+// Training sheet
+// ---------------------------------------------------------------------------
+
+export function train(ctx) {
+  const m = runnerModel(ctx.s.data, ctx.s.completed);
+  const next = m.nextStage
+    ? `${m.nextStage.left} more point${m.nextStage.left === 1 ? '' : 's'} to the ${esc(m.nextStage.name)} body`
+    : 'Your runner has the most defined body';
+  const sliders = m.stats.map(s => `
+    <div class="train-row">
+      <label class="train-label" for="train-${s.key}">
+        <span>${s.name}<small>${esc(s.note)}</small></span>
+        <b data-train-val="${s.key}">${s.value}</b>
+      </label>
+      <input id="train-${s.key}" class="slider" type="range" name="${s.key}" min="${STAT_MIN}" max="${STAT_MAX}" step="1"
+        value="${s.value}" data-action="trainInput" data-on="input">
+    </div>`).join('');
+
+  return `
+    <h2 class="sheet-title">Train your runner</h2>
+    <form class="train-form" data-action="saveTraining" data-points="${m.points}">
+      <div class="card train-points">
+        <p><b data-train-free>${m.free}</b> of ${m.points} training points free</p>
+        <p class="muted">${next}</p>
+      </div>
+      ${sliders}
+      <p class="field-hint">You earn points from habits you check off, focus blocks, full days and streaks.
+        Adding points is always fine. Moving points out of a stat works once a day.</p>
+      <p class="field-hint preview-note">Preview: these point numbers are a first draft and may change.</p>
+      <button type="submit" class="btn primary block">Save</button>
+    </form>`;
+}
+
+// ---------------------------------------------------------------------------
+// Shop > Locker
+// ---------------------------------------------------------------------------
+
+export function locker(ctx) {
+  const d = ctx.s.data;
+  const m = runnerModel(d, ctx.s.completed);
+  const level = playerModel(d).level;
+  const tiles = lookModel(d).map(l => {
+    const worn = l.id === m.look;
+    const button = worn
+      ? `<span class="pill-btn solid" aria-current="true">${icon('check', 16)} Wearing</span>`
+      : l.unlocked
+        ? `<button type="button" class="pill-btn" data-action="equipLook" data-look="${l.id}">Wear</button>`
+        : `<span class="pill-btn locked">${icon('lock', 14)} ${esc(l.how)}</span>`;
+    return `
+      <div class="card look-tile${l.unlocked ? '' : ' is-locked'}${worn ? ' is-worn' : ''}">
+        <div class="look-art"><span class="look-sprite" style="${spriteStyle(l.id, m.stage, 0)}" aria-hidden="true"></span></div>
+        <p class="look-name">${esc(l.name)}</p>
+        <p class="look-note muted">${esc(l.note)}</p>
+        ${button}
+      </div>`;
+  }).join('');
+
+  return `
+    <section class="card runner-card" aria-label="Your runner">
+      <div class="runner-view">
+        ${scene('locker', m, 'Your ' + m.lookName + ' runner')}
+        <span class="runner-tag">${esc(m.lookName)} · ${esc(m.stageName)}</span>
+        <span class="runner-pb">Level ${level}</span>
+      </div>
+    </section>
+    <h2 class="section-title shop-heading">Runners</h2>
+    <p class="muted locker-intro">New looks unlock as you level up. Your body gets more defined as you train.</p>
+    <div class="look-grid">${tiles}</div>
+    <h2 class="section-title shop-heading">Kits, shoes and trails</h2>
+    <div class="card locker-soon">
+      <p class="card-title">Coming next</p>
+      <p class="muted">Gear you buy with habit coins goes here. It opens once the prices are set.</p>
+    </div>`;
+}
+
+// ---------------------------------------------------------------------------
+// Actions
+// ---------------------------------------------------------------------------
+
+/** Read the four sliders of the training form. */
+function formBuild(form) {
+  const build = {};
+  for (const key of STAT_KEYS) build[key] = Number(form.elements[key]?.value) || STAT_MIN;
+  return build;
+}
+
+export const actions = {
+  openRace(_el, _event, api) {
+    resetRace();
+    api.openSheet('race');
+  },
+
+  startRace(_el, _event, api) {
+    resetRace();
+    startRace(api);
+  },
+
+  skipRace(_el, _event, api) {
+    skipRace(api);
+  },
+
+  openTrain(_el, _event, api) {
+    api.openSheet('train');
+  },
+
+  /** Slider moved: keep the build inside the free points and update the numbers (no re-render). */
+  trainInput(el) {
+    const form = el.form;
+    if (!form) return;
+    const points = Number(form.dataset.points) || 0;
+    const build = formBuild(form);
+    const over = buildCost(build) - points;
+    if (over > 0) el.value = String(Math.max(STAT_MIN, Number(el.value) - over));
+    const fixed = formBuild(form);
+    for (const key of STAT_KEYS) {
+      const out = form.querySelector(`[data-train-val="${key}"]`);
+      if (out) out.textContent = String(fixed[key]);
+    }
+    const free = form.querySelector('[data-train-free]');
+    if (free) free.textContent = String(Math.max(0, points - buildCost(fixed)));
+  },
+
+  saveTraining(form, _event, api) {
+    const s = api.store.get();
+    const runner = normalizeRunner(s.data.runner);
+    const points = trainingPoints(s.data, s.completed);
+    const today = localDateKey();
+    const check = checkBuild(formBuild(form), runner.build, points, today, runner.lastRespec);
+    if (!check.ok) {
+      api.toast(check.reason);
+      return;
+    }
+    runner.build = check.build;
+    if (check.respec) runner.lastRespec = today;
+    s.data.runner = runner;
+    api.store.set(s);
+    api.save();
+    api.closeSheet();
+    api.toast('Training saved');
+  },
+
+  equipLook(el, _event, api) {
+    const s = api.store.get();
+    const look = lookModel(s.data).find(l => l.id === el.dataset.look);
+    if (!look || !look.unlocked) return;
+    s.data.runner = normalizeRunner(s.data.runner);
+    s.data.runner.look = look.id;
+    api.store.set(s);
+    api.save();
+    api.render();
+    api.toast(look.name + ' look on');
+  }
+};

@@ -83,6 +83,8 @@ import * as profileScreen from './screens/profile.js';
 import * as habitSheets from './sheets/habit.js';
 import * as focusSheets from './sheets/focus.js';
 import * as notesSheets from './sheets/notes.js';
+import * as runnerSheets from './sheets/runner.js';
+import {mountScenes} from './runner/scene.js';
 
 // ---------------------------------------------------------------------------
 // State
@@ -96,7 +98,8 @@ export const ui = {
   sheet: null,           // key of `sheets`, or null when no sheet is open
   sheetData: null,       // data passed to openSheet(name, data)
   filter: 'All',         // Today routine chip filter (routine name or 'All')
-  collapsed: new Set()   // routine names whose group is collapsed on Today
+  collapsed: new Set(),  // routine names whose group is collapsed on Today
+  shopTab: 'Locker'      // Shop segment: 'Locker' (runner looks) or 'Rewards'
 };
 
 let authSession = null;
@@ -111,11 +114,14 @@ const appRoot = document.getElementById('app');
 // Registries
 // ---------------------------------------------------------------------------
 
-/** Bottom tabs, in order. Profile shows the player's initial instead of an icon. */
+/**
+ * Bottom tabs, in order. Today sits in the middle as a raised home button
+ * (Tiaan's choice, 2026-12-18). Profile shows the player's initial instead of an icon.
+ */
 const TABS = [
-  {name: 'Today', icon: 'today'},
   {name: 'Progress', icon: 'progress'},
   {name: 'Quests', icon: 'quests'},
+  {name: 'Today', icon: 'home', home: true},
   {name: 'Shop', icon: 'shop'},
   {name: 'Profile', icon: 'user'}
 ];
@@ -133,7 +139,9 @@ const sheets = {
   editHabit: habitSheets.editHabit,
   routine: habitSheets.routine,
   focus: focusSheets.focus,
-  notes: notesSheets.notes
+  notes: notesSheets.notes,
+  race: runnerSheets.race,
+  train: runnerSheets.train
 };
 
 /** Sheets that open at (almost) full screen height instead of fitting their content. */
@@ -175,7 +183,7 @@ function mergeActions(...sources) {
 const actions = mergeActions(
   coreActions,
   todayScreen.actions, progressScreen.actions, questsScreen.actions, shopScreen.actions, profileScreen.actions,
-  habitSheets.actions, focusSheets.actions, notesSheets.actions
+  habitSheets.actions, focusSheets.actions, notesSheets.actions, runnerSheets.actions
 );
 
 // ---------------------------------------------------------------------------
@@ -209,6 +217,7 @@ export function render() {
   document.body.classList.toggle('sheet-open', !!ui.sheet);
   labelSheet();
   restoreView(kept, {opening, sameSheet});
+  mountScenes(); // start / keep the runner animation on any stadium canvas now on the page
 }
 
 function fab() {
@@ -221,10 +230,10 @@ function fab() {
 function tabBar(data) {
   const items = TABS.map(tab => {
     const active = tab.name === ui.tab;
-    const glyph = tab.name === 'Profile' ? avatar(data.profile?.name) : icon(tab.icon, 24);
+    const glyph = tab.name === 'Profile' ? avatar(data.profile?.name) : icon(tab.icon, tab.home ? 26 : 24);
     const badge = tab.name === 'Shop' ? `<span class="badge coin">${esc(data.coins ?? 0)}</span>` : '';
     return `
-      <button type="button" class="tab${active ? ' active' : ''}" data-action="setTab" data-tab="${tab.name}"${active ? ' aria-current="page"' : ''}>
+      <button type="button" class="tab${tab.home ? ' home' : ''}${active ? ' active' : ''}" data-action="setTab" data-tab="${tab.name}"${active ? ' aria-current="page"' : ''}>
         <span class="tab-glyph">${glyph}${badge}</span>
         <span class="tab-label">${tab.name}</span>
       </button>`;

@@ -5,6 +5,10 @@ import {
 } from '../services/game.js';
 import {localDateKey} from '../utils/date.js';
 import {isoWeek} from './helpers.js';
+import {
+  STAT_KEYS, STAT_INFO, STAT_MAX, LOOKS, BODY_STAGES, normalizeRunner, trainingPoints,
+  fitBuild, buildCost, bodyStage, activeLook
+} from '../services/runner.js';
 
 const DAILY_TARGET = 3;
 const WEEKLY_XP_TARGET = 100;
@@ -83,4 +87,31 @@ export function achievementModel(data) {
     unlocked: achievementUnlocked(data, a.id),
     claimed: data.achievementRewards.includes(a.id)
   }));
+}
+
+/**
+ * Track runner card / sheets: training points, the build raced with, body
+ * stage, look and records. `form` is the share of today's habits done (0..1).
+ */
+export function runnerModel(data, completed, dateKey = localDateKey()) {
+  const runner = normalizeRunner(data.runner);
+  const points = trainingPoints(data, completed);
+  const build = fitBuild(runner.build, points);
+  const used = buildCost(build);
+  const stage = bodyStage(points);
+  const nextStage = BODY_STAGES[stage + 1] || null;
+  const look = activeLook({...data, runner});
+  const tasks = Object.values(data.routines || {}).flat();
+  const doneToday = tasks.filter(t => completed[dateKey + '_' + t.id]).length;
+  return {
+    points, used, free: Math.max(0, points - used),
+    build,
+    stats: STAT_KEYS.map(key => ({key, name: STAT_INFO[key].name, note: STAT_INFO[key].note, value: build[key], pct: pct(build[key], STAT_MAX)})),
+    stage, stageName: BODY_STAGES[stage].name,
+    nextStage: nextStage ? {name: nextStage.name, points: nextStage.points, left: nextStage.points - points} : null,
+    look, lookName: (LOOKS.find(l => l.id === look) || LOOKS[0]).name,
+    best: runner.best, races: runner.races,
+    form: tasks.length ? doneToday / tasks.length : 0,
+    formDone: doneToday, formTotal: tasks.length
+  };
 }

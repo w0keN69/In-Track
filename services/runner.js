@@ -39,13 +39,17 @@ export const LOOKS = [
   {id: 'blaze', name: 'Blaze', level: 20, streak: 30, note: 'Gold kit, fiery hair and a flame trail.'}
 ];
 
-/** Body stages, softest first. The sprite sheets hold one row per stage. */
+/**
+ * Body stages, softest first, by training points earned. The sprite sheets
+ * hold one row per stage. A full day is about 9 points (7 habits + 2), so:
+ * Moving ~3 days, Fit ~11 days, Athletic ~4 weeks, Defined ~8 weeks.
+ */
 export const BODY_STAGES = [
   {name: 'Starter', points: 0},
-  {name: 'Moving', points: 10},
-  {name: 'Fit', points: 30},
-  {name: 'Athletic', points: 60},
-  {name: 'Defined', points: 100}
+  {name: 'Moving', points: 30},
+  {name: 'Fit', points: 100},
+  {name: 'Athletic', points: 250},
+  {name: 'Defined', points: 500}
 ];
 
 // ---------------------------------------------------------------------------

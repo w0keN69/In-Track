@@ -47,9 +47,12 @@ test('trainingPoints: checks, focus blocks, full days and streak milestones', ()
 
 test('bodyStage thresholds', () => {
   assert.equal(bodyStage(0), 0);
-  assert.equal(bodyStage(9), 0);
-  assert.equal(bodyStage(10), 1);
-  assert.equal(bodyStage(60), 3);
+  assert.equal(bodyStage(29), 0);
+  assert.equal(bodyStage(30), 1);
+  assert.equal(bodyStage(100), 2);
+  assert.equal(bodyStage(250), 3);
+  assert.equal(bodyStage(499), 3);
+  assert.equal(bodyStage(500), 4);
   assert.equal(bodyStage(5000), 4);
 });
 

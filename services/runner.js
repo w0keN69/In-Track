@@ -33,10 +33,10 @@ export const STAT_INFO = {
 
 /** Runner looks, in unlock order. `streak` is an alternative way in (best streak in days). */
 export const LOOKS = [
-  {id: 'rookie', name: 'Rookie', level: 1, note: 'Grey tee and shorts. Everyone starts here.'},
+  {id: 'rookie', name: 'Rookie', level: 1, note: 'Your own look and kit. Everyone starts here.'},
   {id: 'club', name: 'Club', level: 5, note: 'Club kit in Ember red with a headband.'},
   {id: 'pro', name: 'Pro', level: 10, note: 'Racing vest, spikes and speed streaks.'},
-  {id: 'blaze', name: 'Blaze', level: 20, streak: 30, note: 'Gold kit, fiery hair and a flame trail.'}
+  {id: 'blaze', name: 'Blaze', level: 20, streak: 30, note: 'Gold kit, headband and a flame trail.'}
 ];
 
 /**

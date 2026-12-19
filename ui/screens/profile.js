@@ -1,4 +1,8 @@
-// Profile screen: name, cloud account, migration, backup and reset.
+// Profile screen: name and runner on the main page, plus a Settings list
+// whose rows open their own sub-pages inside the Profile tab:
+//   Theme · Cloud account · Cloud migration · Backup & data.
+// Which sub-page is showing lives in ui.profilePage ('' = the main page).
+// It is in-memory only; app.js resets it when you leave the Profile tab.
 //
 // Module contract (full version at the top of ui/app.js):
 //   render(ctx) -> HTML string for the whole screen, starting with its header.
@@ -14,6 +18,8 @@
 //   importBackup  restore a JSON backup (file input, on change)
 //   resetAll      wipe all local data (asks first)
 //   setTheme      switch the colour theme (button)   data-theme: theme id
+//   openSettings  show one settings sub-page (button)  data-page: a SETTINGS_PAGES id
+//   closeSettings back from a sub-page to the main Profile page
 
 import {esc, formatDateTime, cloudErrorMessage} from '../helpers.js';
 import {icon} from '../icons.js';
@@ -30,16 +36,32 @@ import {characterThumb} from '../runner/avatar.js';
 // Rendering
 // ---------------------------------------------------------------------------
 
+/**
+ * The settings sub-pages, in the order they are listed on Profile.
+ * Each one: id (data-page value), title, icon name and a short description
+ * shown under the sub-page title.
+ */
+export const SETTINGS_PAGES = [
+  {id: 'theme', title: 'Theme', icon: 'palette', about: 'Pick how In Track looks on this device.'},
+  {id: 'cloud', title: 'Cloud account', icon: 'cloud', about: 'Sign in to keep your progress in the cloud.'},
+  {id: 'migration', title: 'Cloud migration', icon: 'sync', about: "Move this device's data into your account."},
+  {id: 'backup', title: 'Backup & data', icon: 'backup', about: 'Export, restore or reset your progress.'}
+];
+
+/** Look up a settings page by id; unknown ids give undefined (the main page shows). */
+export function findSettingsPage(id) {
+  return SETTINGS_PAGES.find(p => p.id === id);
+}
+
 export function render(ctx) {
   const d = ctx.s.data;
+  const page = findSettingsPage(ctx.ui.profilePage);
+  if (page) return settingsPage(page, ctx);
   return [
     header(),
     heroCard(d, ctx.auth),
-    themeSection(),
     profileSection(d),
-    cloudSection(ctx.auth, ctx.saveStatus),
-    migrationSection(ctx.auth),
-    backupSection()
+    settingsList(ctx.auth)
   ].join('');
 }
 
@@ -48,9 +70,64 @@ function header() {
     <header class="header">
       <div>
         <h1 class="title">Profile</h1>
-        <p class="subtitle">Your name, account and data.</p>
+        <p class="subtitle">Your name, runner and settings.</p>
       </div>
     </header>`;
+}
+
+/** Short status line under each settings row, so you can see the state without opening it. */
+function settingsSummary(id, auth) {
+  if (id === 'theme') {
+    const current = getTheme();
+    return THEMES.find(t => t.id === current)?.name || 'Default';
+  }
+  if (id === 'cloud') {
+    if (auth) return 'Signed in · ' + (auth.user?.email || '');
+    return isCloudConfigured() ? 'Not signed in' : 'Not set up · data stays on this device';
+  }
+  if (id === 'migration') return auth ? 'Move local data to your account' : 'Sign in first';
+  return 'Export, import or reset';
+}
+
+/** The Settings group on the main Profile page: one tappable row per sub-page. */
+function settingsList(auth) {
+  const rows = SETTINGS_PAGES.map(p => `
+        <button type="button" class="row settings-row" data-action="openSettings" data-page="${esc(p.id)}">
+          <span class="settings-icon" aria-hidden="true">${icon(p.icon, 20)}</span>
+          <span class="row-main">
+            <span class="row-title">${esc(p.title)}</span>
+            <span class="row-sub">${esc(settingsSummary(p.id, auth))}</span>
+          </span>
+          <span class="row-end" aria-hidden="true">${icon('chevron', 16)}</span>
+        </button>`).join('');
+  return `
+    <section>
+      <h2 class="group-title">Settings</h2>
+      <div class="card flush settings-list">${rows}
+      </div>
+    </section>`;
+}
+
+/** One settings sub-page: a back button and title, then that page's content. */
+function settingsPage(page, ctx) {
+  const bodies = {
+    theme: () => themeSection(),
+    cloud: () => cloudSection(ctx.auth, ctx.saveStatus),
+    migration: () => migrationSection(ctx.auth),
+    backup: () => backupSection()
+  };
+  return `
+    <header class="header settings-header">
+      <button type="button" id="settingsBack" class="icon-btn plain" data-action="closeSettings" aria-label="Back to Profile">
+        ${icon('back', 22)}
+      </button>
+      <div class="settings-heading">
+        <p class="settings-crumb">Settings</p>
+        <h1 class="title">${esc(page.title)}</h1>
+        <p class="subtitle">${esc(page.about)}</p>
+      </div>
+    </header>
+    ${bodies[page.id]()}`;
 }
 
 /** Top card: avatar (initial or user icon), name, level and local/cloud status. */
@@ -85,8 +162,7 @@ function themeSection() {
           <span class="theme-note">${esc(t.note)}</span>
         </button>`).join('');
   return `
-    <section>
-      <h2 class="group-title">Theme</h2>
+    <section aria-label="Theme">
       <div class="theme-grid">${options}
       </div>
     </section>`;
@@ -166,8 +242,7 @@ function cloudSection(auth, saveStatus) {
       </div>`;
   }
   return `
-    <section>
-      <h2 class="group-title">Cloud account</h2>
+    <section aria-label="Cloud account">
       ${body}
     </section>`;
 }
@@ -178,8 +253,7 @@ function migrationSection(auth) {
        <button type="button" class="btn primary block" data-action="migrate">Migrate local data to cloud</button>`
     : '<p class="muted profile-text">Sign in to move your local In Track data into the cloud.</p>';
   return `
-    <section>
-      <h2 class="group-title">Cloud migration</h2>
+    <section aria-label="Cloud migration">
       <div class="card form">${body}</div>
     </section>`;
 }
@@ -187,8 +261,7 @@ function migrationSection(auth) {
 /** Export, Import (a label wrapping a hidden file input) and Reset. */
 function backupSection() {
   return `
-    <section>
-      <h2 class="group-title">Backup &amp; data</h2>
+    <section aria-label="Backup and data">
       <div class="card form">
         <p class="muted profile-text">Export your In Track progress before changing devices, or restore a previous backup.</p>
         <button type="button" class="btn primary block" data-action="exportBackup">Export backup</button>
@@ -255,7 +328,8 @@ export const actions = {
     const form = new FormData(el.form);
     const email = String(form.get('email') || '').trim();
     const password = String(form.get('password') || '');
-    const name = document.getElementById('profileName')?.value.trim() || '';
+    // The name field is on the main Profile page, not on this sub-page, so use the saved name.
+    const name = document.getElementById('profileName')?.value.trim() || api.store.get().data.profile?.name || '';
     if (!email || password.length < 6) return api.toast('Use an email and a password of at least 6 characters');
     authLoading = true;
     try {
@@ -342,6 +416,30 @@ export const actions = {
     };
     reader.readAsText(file);
     el.value = '';  // lets the same file be picked again
+  },
+
+  /** Open one settings sub-page and put keyboard focus on its Back button. */
+  openSettings(el, _event, api) {
+    const page = findSettingsPage(el.dataset.page);
+    if (!page) return;
+    api.ui.profilePage = page.id;
+    api.render();
+    window.scrollTo(0, 0);
+    document.getElementById('settingsBack')?.focus({preventScroll: true});
+  },
+
+  /** Back to the main Profile page, with focus on the row you came from. */
+  closeSettings(_el, _event, api) {
+    const from = api.ui.profilePage;
+    api.ui.profilePage = '';
+    api.render();
+    const row = document.querySelector(`.settings-row[data-page="${CSS.escape(from || '')}"]`);
+    if (row) {
+      row.focus({preventScroll: true});
+      row.scrollIntoView({block: 'center'});
+    } else {
+      window.scrollTo(0, 0);
+    }
   },
 
   /** Apply the chosen theme straight away and remember it on this device. */

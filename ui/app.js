@@ -9,7 +9,7 @@
 // RENDERING
 //   Every change re-renders the whole app into #app from:
 //     store.get()  -> {data, completed}   saved user data (core/store.js)
-//     ui           -> {tab, sheet, sheetData, filter, collapsed}   in-memory, never saved
+//     ui           -> {tab, sheet, sheetData, filter, collapsed, shopTab, profilePage}   in-memory, never saved
 //     authSession  -> Supabase session, or null when signed out
 //   Render functions are pure: ctx in, HTML string out. No DOM access, no
 //   state changes. Pass every user or cloud string through esc() from
@@ -102,7 +102,8 @@ export const ui = {
   sheetData: null,       // data passed to openSheet(name, data)
   filter: ALL_FILTER,    // Today routine chip filter: a routine name, or ALL_FILTER ('') for all
   collapsed: new Set(),  // routine names whose group is collapsed on Today
-  shopTab: 'Locker'      // Shop segment: 'Locker' (runner looks) or 'Rewards'
+  shopTab: 'Locker',     // Shop segment: 'Locker' (runner looks) or 'Rewards'
+  profilePage: ''        // Profile settings sub-page ('theme', 'cloud', 'migration', 'backup'), '' = main page
 };
 
 let authSession = null;
@@ -157,11 +158,19 @@ const coreActions = {
     const tab = el.dataset.tab;
     if (!screens[tab]) return;
     if (tab === ui.tab) {
+      // Tapping Profile again on a settings sub-page goes back to the main Profile page.
+      if (tab === 'Profile' && ui.profilePage) {
+        ui.profilePage = '';
+        render();
+        window.scrollTo(0, 0);
+        return;
+      }
       // Tapping the current tab again scrolls back to the top.
       window.scrollTo({top: 0, behavior: 'smooth'});
       return;
     }
     ui.tab = tab;
+    ui.profilePage = ''; // coming back to Profile later starts on its main page
     render();
     window.scrollTo(0, 0);
   },

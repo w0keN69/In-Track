@@ -1830,6 +1830,36 @@ select.field {
 }
 .status-dot.off { background: var(--ring); }
 
+/* Settings list on Profile: a tinted icon tile, title + status, chevron. */
+.settings-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+/* Keep the hairline divider aligned with the text, not under the icon tile. */
+.settings-list .row + .row::before { left: 66px; }
+.settings-row .row-title,
+.settings-row .row-sub { display: block; }
+.settings-row .row-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Settings sub-page header: Back button beside a small "Settings" label and the page title. */
+.settings-header { justify-content: flex-start; align-items: flex-start; }
+.settings-header .icon-btn { margin-top: 2px; }
+.settings-heading { min-width: 0; }
+.settings-crumb {
+  margin-bottom: 2px;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
 /* The Import label is a .btn wrapping a hidden file input. */
 .profile-import { cursor: pointer; justify-content: center; text-align: center; }
 

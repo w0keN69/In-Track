@@ -23,7 +23,7 @@ import {runnerModel, playerModel} from '../viewModel.js';
 import {esc} from '../helpers.js';
 import {icon} from '../icons.js';
 import {
-  STAT_KEYS, STAT_MIN, STAT_MAX, lookModel, checkBuild, normalizeRunner, buildCost,
+  STAT_KEYS, STAT_MIN, STAT_MAX, lookModel, rankModel, checkBuild, normalizeRunner, buildCost,
   formatDistance, formatRaceTime, trainingPoints
 } from '../../services/runner.js';
 import {raceState, resetRace, startRace, skipRace} from '../runner/race.js';
@@ -61,8 +61,8 @@ export function runnerCard(ctx) {
   return `
     <section class="card runner-card" aria-label="Your runner">
       <div class="runner-view">
-        ${scene('today', m, 'Your ' + m.lookName + ' runner jogging on the track')}
-        <span class="runner-tag">${esc(m.lookName)} · ${esc(m.stageName)}</span>
+        ${scene('today', m, 'Your runner in the ' + m.lookName + ' kit, jogging on the track')}
+        <span class="runner-tag">${esc(m.rankName)} · ${esc(m.stageName)}</span>
         <span class="runner-pb">${icon('flag', 14)} ${esc(pb)}</span>
       </div>
       <div class="runner-stats">${statBars(m)}</div>
@@ -180,33 +180,62 @@ export function locker(ctx) {
   const d = ctx.s.data;
   const m = runnerModel(d, ctx.s.completed);
   const level = playerModel(d).level;
-  const tiles = lookModel(d).map(l => {
-    const worn = l.id === m.look;
+  const rank = rankModel(d);
+
+  // Rank ladder: one tile per rank, lowest first. Reached ranks can be worn.
+  const tiles = rank.ranks.map((r, i) => {
+    const worn = r.id === m.look;
+    const isCurrent = i === rank.index;
     const button = worn
       ? `<span class="pill-btn solid" aria-current="true">${icon('check', 16)} Wearing</span>`
-      : l.unlocked
-        ? `<button type="button" class="pill-btn" data-action="equipLook" data-look="${l.id}">Wear</button>`
-        : `<span class="pill-btn locked">${icon('lock', 14)} ${esc(l.how)}</span>`;
+      : r.unlocked
+        ? `<button type="button" class="pill-btn" data-action="equipLook" data-look="${r.id}">Wear kit</button>`
+        : `<span class="pill-btn locked">${icon('lock', 14)} ${esc(r.how)}</span>`;
+    const tag = isCurrent ? '<span class="rank-tag current">Your rank</span>'
+      : r.unlocked ? '<span class="rank-tag">Reached</span>' : '';
     return `
-      <div class="card look-tile${l.unlocked ? '' : ' is-locked'}${worn ? ' is-worn' : ''}">
-        <div class="look-art"><span class="look-sprite" style="${spriteStyle(l.id, m.stage, 0)}" aria-hidden="true"></span></div>
-        <p class="look-name">${esc(l.name)}</p>
-        <p class="look-note muted">${esc(l.note)}</p>
+      <div class="card look-tile${r.unlocked ? '' : ' is-locked'}${worn ? ' is-worn' : ''}">
+        <div class="look-art">
+          <span class="look-sprite" style="${spriteStyle(r.id, m.stage, 0)}" aria-hidden="true"></span>
+          <span class="rank-num">Rank ${r.number}</span>
+        </div>
+        <p class="look-name">${esc(r.name)}</p>
+        ${tag}
+        <p class="look-note muted">${esc(r.note)}</p>
         ${button}
       </div>`;
   }).join('');
 
+  // Highlight card: current rank and the road to the next one.
+  const n = rank.next;
+  const nextLine = !n
+    ? 'Top rank reached. You are an Iron Man Runner.'
+    : n.levelsLeft === 0
+      ? `${esc(n.name)} is ready.`
+      : `${n.levelsLeft === 1 ? '1 more level' : n.levelsLeft + ' more levels'} to ${esc(n.name)} at Level ${n.level + n.levelsLeft}`
+        + (n.streak ? `, or reach a ${n.streak} day streak (best so far ${n.bestStreak})` : '') + '.';
+  const pctDone = n ? n.pct : 100;
+  const progress = `
+    <section class="card gradient rank-card" aria-label="Your runner rank">
+      <p class="rank-kicker">Rank ${rank.current.number} of ${rank.total}</p>
+      <p class="rank-title">${esc(rank.current.name)}</p>
+      <div class="bar" role="progressbar" aria-label="Progress to the next rank"
+        aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pctDone}"><i style="width:${pctDone}%"></i></div>
+      <p class="rank-next">${nextLine}</p>
+    </section>`;
+
   return `
     <section class="card runner-card" aria-label="Your runner">
       <div class="runner-view">
-        ${scene('locker', m, 'Your ' + m.lookName + ' runner')}
-        <span class="runner-tag">${esc(m.lookName)} · ${esc(m.stageName)}</span>
+        ${scene('locker', m, 'Your runner in the ' + m.lookName + ' kit')}
+        <span class="runner-tag">${esc(m.rankName)} · ${esc(m.stageName)}</span>
         <span class="runner-pb">Level ${level}</span>
       </div>
       <button type="button" class="btn block" data-action="openCreator">${icon('edit', 18)} Edit your runner</button>
     </section>
-    <h2 class="section-title shop-heading">Runners</h2>
-    <p class="muted locker-intro">New looks unlock as you level up and put their kit on your runner. Your body gets more defined as you train.</p>
+    <h2 class="section-title shop-heading">Runner rank</h2>
+    <p class="muted locker-intro">Rank up as you level, from Rookie to Iron Man. Every rank unlocks its kit for your runner. Your body gets more defined as you train.</p>
+    ${progress}
     <div class="look-grid">${tiles}</div>
     <h2 class="section-title shop-heading">Kits, shoes and trails</h2>
     <div class="card locker-soon">
@@ -290,6 +319,6 @@ export const actions = {
     api.store.set(s);
     api.save();
     api.render();
-    api.toast(look.name + ' look on');
+    api.toast(look.name + ' kit on');
   }
 };

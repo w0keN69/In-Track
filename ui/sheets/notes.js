@@ -20,7 +20,7 @@
 // Note ids travel in esc()-ed data-* attributes and are compared as strings.
 // Pin and edit changes persist through api.save(), which also syncs cloud notes.
 
-import {esc, cloudErrorMessage} from '../helpers.js';
+import {esc, cloudErrorMessage, newId} from '../helpers.js';
 import {icon} from '../icons.js';
 import {formatDate, localDateKey} from '../../utils/date.js';
 import {saveCloudNote, deleteCloudNote} from '../../services/cloudSync.js';
@@ -107,9 +107,12 @@ function editCard(n) {
 
 const findNote = (data, id) => (data.notes || []).find(x => String(x.id) === String(id));
 
+// True while a new note is being saved, so a double tap on "Add" can't save it twice.
+let addingNote = false;
+
 export const actions = {
   async addNote(el, event, api) {
-    const d = api.store.get().data;
+    if (addingNote) return;
     const form = new FormData(el);
     const title = String(form.get('title') || '').trim();
     const body = String(form.get('body') || '').trim();
@@ -117,16 +120,19 @@ export const actions = {
       api.toast('Write something first');
       return;
     }
-    const note = {id: 'n_' + Date.now(), title: title || 'Untitled', body, date: localDateKey(), pinned: false};
+    const note = {id: newId('n'), title: title || 'Untitled', body, date: localDateKey(), pinned: false};
+    addingNote = true;
     try {
       const auth = api.getAuth();
       if (auth) await saveCloudNote(auth, note);
-      d.notes.unshift(note);
+      api.store.get().data.notes.unshift(note);
       api.save();
       api.render();
       api.toast('Note added');
     } catch (e) {
       api.toast(cloudErrorMessage(e, 'Could not save note', navigator.onLine));
+    } finally {
+      addingNote = false;
     }
   },
 
@@ -164,12 +170,12 @@ export const actions = {
   },
 
   async deleteNote(el, event, api) {
-    const d = api.store.get().data;
     const id = el.dataset.id;
     if (!confirm('Delete this note?')) return;
     try {
       const auth = api.getAuth();
       if (auth) await deleteCloudNote(auth, id);
+      const d = api.store.get().data;
       d.notes = d.notes.filter(x => String(x.id) !== String(id));
       if (api.ui.sheetData && String(api.ui.sheetData.editId) === String(id)) api.ui.sheetData = null;
       api.save();

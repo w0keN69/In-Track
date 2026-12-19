@@ -27,7 +27,7 @@
 
 import {completeCloudFocus} from '../services/cloudRewards.js';
 import {localDateKey} from '../utils/date.js';
-import {cloudErrorMessage} from './helpers.js';
+import {cloudErrorMessage, newId} from './helpers.js';
 
 const DEFAULT_QUICK_SECONDS = 25 * 60;
 
@@ -153,15 +153,17 @@ async function completePhase() {
   pause();
   const {api} = hooks;
   if (mode === 'Focus') {
-    const d = api.store.get().data;
     try {
       let reward = {xp_gain: 15, coin_gain: 5};
       const auth = api.getAuth();
       if (auth) reward = await completeCloudFocus(plan?.cloudId || null, Math.round(total / 60), round);
+      // Read the data only now: the store may have been replaced (e.g. a cloud
+      // reload) while the request above was running.
+      const d = api.store.get().data;
       d.xp += Number(reward.xp_gain) || 0;
       d.coins += Number(reward.coin_gain) || 0;
       d.focusSessions.push({
-        id: String(reward.id || 'fs_' + Date.now()),
+        id: String(reward.id || newId('fs')),
         minutes: Math.round(total / 60),
         date: localDateKey(),
         xp: Number(reward.xp_gain) || 15,

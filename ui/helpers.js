@@ -68,3 +68,39 @@ export function isoWeekYear(date) {
   d.setUTCDate(d.getUTCDate() + 4 - day); // the Thursday of this ISO week lies in the ISO year
   return d.getUTCFullYear();
 }
+
+/** Count and noun with the right ending: plural(1, 'day') -> "1 day", plural(3, 'day') -> "3 days". */
+export function plural(count, singular, pluralForm = singular + 's') {
+  const n = Number(count) || 0;
+  return n + ' ' + (n === 1 ? singular : pluralForm);
+}
+
+/**
+ * Value of the "All" routine chip on Today. Empty, because a routine name can
+ * never be empty, so it cannot clash with a routine (even one called "All").
+ */
+export const ALL_FILTER = '';
+
+/**
+ * Why a new routine name can't be used, or '' when it is fine.
+ * "All" (any case) would look like the All filter chip; "__proto__" would
+ * break the routines object.
+ */
+export function routineNameProblem(name, existingNames = []) {
+  const clean = String(name || '').trim();
+  if (!clean || clean === '__proto__') return 'Enter a routine name';
+  if (clean.toLowerCase() === 'all') return '"All" is taken by the filter. Pick another name';
+  if (existingNames.some(n => n.toLowerCase() === clean.toLowerCase())) return 'Routine already exists';
+  return '';
+}
+
+let lastIdTime = 0;
+
+/**
+ * New local id like "t_1734591234567". Same shape as before, but two ids made
+ * in the same millisecond (a fast double tap) still come out different.
+ */
+export function newId(prefix, now = Date.now()) {
+  lastIdTime = Math.max(now, lastIdTime + 1);
+  return prefix + '_' + lastIdTime;
+}

@@ -30,7 +30,7 @@
 
 import {XP} from '../../services/game.js';
 import {localDateKey} from '../../utils/date.js';
-import {esc} from '../helpers.js';
+import {esc, ALL_FILTER, newId, routineNameProblem} from '../helpers.js';
 import {icon} from '../icons.js';
 import {TEMPLATES, TEMPLATE_TABS} from '../templates.js';
 
@@ -87,7 +87,7 @@ function addState(sheetData) {
 /** Make a new or moved habit visible on Today: open its group and follow it with the chip filter. */
 function revealRoutine(ui, routine) {
   ui.collapsed.delete(routine);
-  if (ui.filter !== 'All' && ui.filter !== routine) ui.filter = routine;
+  if (ui.filter !== ALL_FILTER && ui.filter !== routine) ui.filter = routine;
 }
 
 // ---------------------------------------------------------------------------
@@ -314,7 +314,7 @@ export const actions = {
     if (!routineName) return api.toast('Add a routine first');
     data.selectedRoutine = routineName;
     data.routines[routineName].push({
-      id: 't_' + Date.now(), name: template.name, priority: template.priority, difficulty: template.difficulty
+      id: newId('t'), name: template.name, priority: template.priority, difficulty: template.difficulty
     });
     api.save();
     revealRoutine(api.ui, routineName);
@@ -329,7 +329,7 @@ export const actions = {
     if (!habit.routine) return api.toast('Add a routine first');
     data.selectedRoutine = habit.routine;
     data.routines[habit.routine].push({
-      id: 't_' + Date.now(), name: habit.name, priority: habit.priority, difficulty: habit.difficulty
+      id: newId('t'), name: habit.name, priority: habit.priority, difficulty: habit.difficulty
     });
     api.save();
     revealRoutine(api.ui, habit.routine);
@@ -391,13 +391,15 @@ export const actions = {
     api.toast('Task deleted');
   },
 
-  /** Rules from the old settings panel: non-empty, no duplicates; the new routine becomes the selected one. */
+  /**
+   * Non-empty, not "All" (the filter chip's name), no duplicates (any letter
+   * case); the new routine becomes the selected one. See routineNameProblem().
+   */
   addRoutine(form, _event, api) {
     const data = api.store.get().data;
     const name = String(new FormData(form).get('name') || '').trim();
-    // '__proto__' would replace the routines object's prototype instead of adding a key.
-    if (!name || name === '__proto__') return api.toast('Enter a routine name');
-    if (hasRoutine(data, name)) return api.toast('Routine already exists');
+    const problem = routineNameProblem(name, Object.keys(data.routines));
+    if (problem) return api.toast(problem);
     data.routines[name] = [];
     data.selectedRoutine = name;
     api.save();
@@ -418,7 +420,7 @@ export const actions = {
 
     delete data.routines[name];
     if (!hasRoutine(data, data.selectedRoutine)) data.selectedRoutine = Object.keys(data.routines)[0];
-    if (api.ui.filter === name) api.ui.filter = 'All';
+    if (api.ui.filter === name) api.ui.filter = ALL_FILTER;
     api.ui.collapsed.delete(name);
     api.save();
     api.render();

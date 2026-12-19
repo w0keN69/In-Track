@@ -293,7 +293,11 @@ button:disabled { cursor: default; }
   background: radial-gradient(closest-side, rgba(245, 166, 35, .35), rgba(245, 166, 35, 0));
   pointer-events: none;
 }
-.card.gradient .muted { color: rgba(255, 255, 255, .8); }
+.card.gradient .muted {
+  /* Near-white plus a faint shadow: stays 4.5:1+ even over the amber glow corner. */
+  color: rgba(255, 255, 255, .94);
+  text-shadow: 0 1px 2px rgba(13, 5, 5, .45);
+}
 
 /* --- Chips -------------------------------------------------------------- */
 
@@ -2217,7 +2221,7 @@ html[data-theme="blaze"] {
   --accent-ink: #F5A623;
 }
 html[data-theme="blaze"] :is(.card.gradient, .btn.primary, .chip.active, .fab, .pill-btn.solid, .note-pin.on, .check.done) { color: var(--base); }
-html[data-theme="blaze"] .card.gradient .muted { color: rgba(13, 5, 5, .75); }
+html[data-theme="blaze"] .card.gradient .muted { color: rgba(13, 5, 5, .9); text-shadow: none; }  /* 4.5:1+ on the red end too */
 html[data-theme="blaze"] .card.gradient .bar { background: rgba(13, 5, 5, .18); }
 html[data-theme="blaze"] .card.gradient .bar > i { background: var(--base); box-shadow: none; }
 html[data-theme="blaze"] .card.gradient .bonus-icon { background: rgba(13, 5, 5, .14); }
@@ -2241,7 +2245,7 @@ html[data-theme="noir"] {
   --accent-fill: #D42A0C;      /* white text 5:1 */
   --accent-soft: rgba(232, 56, 13, .12);
   --card-edge: none;
-  --gradient: linear-gradient(135deg, #8B0F0A 0%, #C8280E 55%, #E8380D 100%);
+  --gradient: linear-gradient(135deg, #8B0F0A 0%, #B8200B 55%, #C8280E 100%);  /* stops at #C8280E so white text stays 4.5:1+ */
 }
 html[data-theme="noir"] :is(.check.done, .btn.primary) { box-shadow: none; }
 html[data-theme="noir"] .tile { background: var(--card-2); }

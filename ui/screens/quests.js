@@ -37,10 +37,15 @@ function header(week) {
     </header>`;
 }
 
-/** Two large cards in a horizontal scroller: daily and weekly. */
+/**
+ * Two large cards in a horizontal scroller: daily and weekly. The scroller can
+ * take keyboard focus so arrow keys scroll it; the hidden heading keeps the
+ * heading levels in order (h1 title, h2 section, h3 card) for screen readers.
+ */
 function questScroller(q) {
   return `
-    <div class="quest-scroller" role="list">
+    <h2 class="visually-hidden">This week's quests</h2>
+    <div class="quest-scroller" role="list" tabindex="0" aria-label="Quests">
       ${questCard('daily', '🎯', 'Daily quest', 'Complete 3 habits', `${q.daily.done} of ${q.daily.target} habits`, q.daily.pct)}
       ${questCard('weekly', '⚡', 'Weekly quest', 'Earn 100 XP', `${q.weekly.xp} of ${q.weekly.target} XP this week`, q.weekly.pct)}
     </div>`;
@@ -49,7 +54,7 @@ function questScroller(q) {
 /** Colourful emoji top with a LIVE badge, then title, progress meta and bar. */
 function questCard(kind, emoji, label, title, meta, pct) {
   return `
-    <article class="quest-card ${kind}" role="listitem">
+    <div class="quest-card ${kind}" role="listitem">
       <div class="quest-art">
         <span class="live">Live</span>
         <span class="quest-emoji" aria-hidden="true">${emoji}</span>
@@ -61,7 +66,7 @@ function questCard(kind, emoji, label, title, meta, pct) {
         <div class="bar" role="progressbar" aria-label="${esc(title)}"
           aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>
       </div>
-    </article>`;
+    </div>`;
 }
 
 /** Claimed (reward granted), Ready (unlocked, reward pending) or locked (grey). */

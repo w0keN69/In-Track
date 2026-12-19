@@ -24,7 +24,7 @@
 //
 // Also exports startFocusTicker(api): app.js calls it once at startup.
 
-import {esc} from '../helpers.js';
+import {esc, plural, newId} from '../helpers.js';
 import {icon} from '../icons.js';
 import {formatDate} from '../../utils/date.js';
 import {
@@ -134,7 +134,7 @@ function presetList(presets) {
     <div class="row">
       <div class="row-main">
         <div class="row-title">${esc(p.name)}</div>
-        <div class="row-sub">${esc(p.work)} min focus · ${esc(p.break)} min break · ${esc(p.rounds)} rounds</div>
+        <div class="row-sub">${esc(p.work)} min focus · ${esc(p.break)} min break · ${esc(plural(p.rounds, 'round'))}</div>
       </div>
       <div class="row-end">
         <button type="button" class="pill-btn solid" data-action="startPreset" data-id="${esc(p.id)}">Start</button>
@@ -276,7 +276,7 @@ export const actions = {
       return;
     }
     api.store.get().data.focusPresets.push({
-      id: 'fp_' + Date.now(),
+      id: newId('fp'),
       name,
       work: Math.round(work),
       break: Math.round(brk),

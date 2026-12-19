@@ -7,12 +7,12 @@
 //
 // Actions defined here:
 //   toggleTask   check / uncheck a habit       data-id, data-cloud-id
-//   setFilter    routine chip filter           data-filter (routine name or 'All')
+//   setFilter    routine chip filter           data-filter (routine name, or '' for All)
 //   toggleGroup  collapse / expand a routine   data-routine
 // The add / edit / routine sheets and their actions live in ui/sheets/habit.js.
 
 import {todayModel, playerModel} from '../viewModel.js';
-import {esc, cloudErrorMessage} from '../helpers.js';
+import {esc, cloudErrorMessage, ALL_FILTER} from '../helpers.js';
 import {icon} from '../icons.js';
 import {toggleTask as gameToggle, allTasks, XP, DAILY_BONUS} from '../../services/game.js';
 import {completeCloudTask} from '../../services/cloudGame.js';
@@ -87,7 +87,7 @@ function chips(model) {
   // Index-based ids let app.js keep keyboard focus on the chip across the re-render.
   const items = model.chips.map((chip, index) => `
     <button type="button" id="chip-${index}" class="chip${chip.active ? ' active' : ''}" data-action="setFilter"
-      data-filter="${esc(chip.name)}" aria-pressed="${chip.active}">
+      data-filter="${esc(chip.value)}" aria-pressed="${chip.active}">
       ${esc(chip.name)} <span class="count">${chip.count}</span>
     </button>`).join('');
   return `
@@ -207,7 +207,6 @@ export const actions = {
    */
   async toggleTask(el, _event, api) {
     const id = el.dataset.id;
-    const s = api.store.get();
     const auth = api.getAuth();
 
     if (auth) {
@@ -216,7 +215,8 @@ export const actions = {
       try {
         const result = await completeCloudTask(el.dataset.cloudId || id, localDateKey());
         const cloud = await loadCloudState(auth);
-        api.store.set({data: {...s.data, ...cloud.data}, completed: cloud.completed});
+        // Merge into the data as it is NOW: other changes may have been saved while we waited.
+        api.store.set({data: {...api.store.get().data, ...cloud.data}, completed: cloud.completed});
         await saveState(api.store.get().data, api.store.get().completed);
         api.render();
         if (result.completed) popCheck(id);
@@ -231,6 +231,7 @@ export const actions = {
       return;
     }
 
+    const s = api.store.get();
     // Older or hand-edited saves may hold a difficulty game.js does not know;
     // XP[undefined] would add NaN to xp, so repair it to 'easy' first (saved below).
     const task = allTasks(s.data).find(t => String(t.id) === String(id));
@@ -245,7 +246,7 @@ export const actions = {
   },
 
   setFilter(el, _event, api) {
-    api.ui.filter = el.dataset.filter || 'All';
+    api.ui.filter = el.dataset.filter || ALL_FILTER;
     api.render();
   },
 

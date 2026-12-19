@@ -36,7 +36,7 @@ test('todayModel counts, chips and filter',()=>{
   const d=sample(),done={'2026-12-15_a':true},k='2026-12-15';
   const m=todayModel(d,done,'All',k);
   assert.equal(m.total,3);assert.equal(m.done,1);assert.equal(m.allDone,false);
-  assert.deepEqual(m.chips[0],{name:'All',count:3,active:true});
+  assert.deepEqual(m.chips[0],{name:'All',value:'',count:3,active:true});
   assert.equal(m.chips.find(c=>c.name==='Work / Study').count,1);
   assert.equal(m.groups.length,2);
   assert.equal(m.groups[0].done,1);assert.equal(m.groups[0].tasks[0].done,true);

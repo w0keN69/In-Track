@@ -4,7 +4,7 @@ import {
   achievementUnlocked, dailyQuestProgress, weeklyQuestProgress
 } from '../services/game.js';
 import {localDateKey} from '../utils/date.js';
-import {isoWeek} from './helpers.js';
+import {isoWeek, ALL_FILTER} from './helpers.js';
 import {
   STAT_KEYS, STAT_INFO, STAT_MAX, LOOKS, BODY_STAGES, normalizeRunner, trainingPoints,
   fitBuild, buildCost, bodyStage, activeLook
@@ -24,10 +24,15 @@ export function playerModel(data) {
   return {level, xp: data.xp, xpInLevel, xpNeeded, pct: pct(xpInLevel, xpNeeded), streak: data.streak, coins: data.coins};
 }
 
-/** Today screen: counts, filter chips and routine groups. Unknown filter falls back to 'All'. */
-export function todayModel(data, completed, filter = 'All', dateKey = localDateKey()) {
+/**
+ * Today screen: counts, filter chips and routine groups.
+ * `filter` is a routine name, or ALL_FILTER ('') for every routine; an unknown
+ * name falls back to all. Each chip carries `value`, the filter it sets, so a
+ * routine that happens to be called "All" still filters to itself.
+ */
+export function todayModel(data, completed, filter = ALL_FILTER, dateKey = localDateKey()) {
   const names = Object.keys(data.routines);
-  const active = names.includes(filter) ? filter : 'All';
+  const active = filter !== ALL_FILTER && names.includes(filter) ? filter : ALL_FILTER;
 
   const groups = names.map(name => {
     const tasks = data.routines[name].map(t => {
@@ -44,14 +49,14 @@ export function todayModel(data, completed, filter = 'All', dateKey = localDateK
 
   const total = groups.reduce((n, g) => n + g.total, 0);
   const done = groups.reduce((n, g) => n + g.done, 0);
-  const chips = [{name: 'All', count: total, active: active === 'All'}]
-    .concat(groups.map(g => ({name: g.name, count: g.total, active: g.name === active})));
+  const chips = [{name: 'All', value: ALL_FILTER, count: total, active: active === ALL_FILTER}]
+    .concat(groups.map(g => ({name: g.name, value: g.name, count: g.total, active: g.name === active})));
 
   return {
     total, done, allDone: total > 0 && done === total,
     bonusClaimed: data.lastDailyBonusDate === dateKey,
     chips,
-    groups: active === 'All' ? groups : groups.filter(g => g.name === active)
+    groups: active === ALL_FILTER ? groups : groups.filter(g => g.name === active)
   };
 }
 

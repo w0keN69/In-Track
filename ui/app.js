@@ -71,7 +71,7 @@ import {loadState, saveState, persistStorage, enqueueSync, clearSyncQueue} from 
 import {refreshDailyState} from '../services/game.js';
 import {getSession, isCloudConfigured, onAuthStateChange} from '../services/auth.js';
 import {loadCloudState, syncLocalContent} from '../services/cloudSync.js';
-import {esc} from './helpers.js';
+import {esc, ALL_FILTER} from './helpers.js';
 import {icon} from './icons.js';
 import {applyTheme, getTheme} from './theme.js';
 
@@ -100,7 +100,7 @@ export const ui = {
   tab: 'Today',          // key of `screens`
   sheet: null,           // key of `sheets`, or null when no sheet is open
   sheetData: null,       // data passed to openSheet(name, data)
-  filter: 'All',         // Today routine chip filter (routine name or 'All')
+  filter: ALL_FILTER,    // Today routine chip filter: a routine name, or ALL_FILTER ('') for all
   collapsed: new Set(),  // routine names whose group is collapsed on Today
   shopTab: 'Locker'      // Shop segment: 'Locker' (runner looks) or 'Rewards'
 };
@@ -110,6 +110,7 @@ let saveStatus = 'Saved';
 let saveTimer = null;
 let toastTimer = null;
 let renderedSheet = null; // sheet name currently in the DOM, to animate only on first open
+let sheetOpener = null;   // how to find the button that opened the sheet, to give focus back on close
 
 const appRoot = document.getElementById('app');
 
@@ -318,9 +319,32 @@ export function openSheet(name, data = null) {
     console.warn('Unknown sheet:', name);
     return;
   }
+  if (!ui.sheet) sheetOpener = describeOpener(document.activeElement);
   ui.sheet = name;
   ui.sheetData = data;
   render();
+}
+
+/**
+ * Remember the button that opened a sheet by its data-* attributes (the
+ * element itself is replaced on every render), so closeSheet() can put
+ * keyboard focus back on it instead of losing it at the top of the page.
+ */
+function describeOpener(el) {
+  if (!el || !el.dataset || !el.dataset.action || !appRoot.contains(el)) return null;
+  if (el.id) return '#' + CSS.escape(el.id);
+  // The first class tells apart buttons with the same action (the + button vs. a routine's "Add").
+  const kind = el.classList[0] ? '.' + CSS.escape(el.classList[0]) : '';
+  const keys = ['action', 'id', 'sheet', 'routine'].filter(key => el.dataset[key] !== undefined);
+  return kind + keys.map(key => `[data-${key}="${CSS.escape(el.dataset[key])}"]`).join('');
+}
+
+function restoreOpenerFocus() {
+  const selector = sheetOpener;
+  sheetOpener = null;
+  if (!selector) return;
+  const el = appRoot.querySelector(selector);
+  if (el && !el.closest('[inert]')) el.focus({preventScroll: true});
 }
 
 export function closeSheet() {
@@ -330,6 +354,7 @@ export function closeSheet() {
   ui.sheetData = null;
   render();
   if (layer) playLeaving(layer);
+  restoreOpenerFocus();
 }
 
 /**
@@ -380,24 +405,45 @@ function setSaveStatus(text) {
 export function save() {
   clearTimeout(saveTimer);
   setSaveStatus('Saving…');
-  saveTimer = setTimeout(async () => {
-    const snapshot = store.get();
-    await saveState(snapshot.data, snapshot.completed);
-    if (!authSession) {
-      setSaveStatus('Saved');
-      return;
-    }
-    try {
-      await syncLocalContent(authSession, snapshot.data);
-      await clearSyncQueue();
-      setSaveStatus('Synced');
-    } catch (error) {
-      console.error('Cloud content sync failed', error);
-      await enqueueSync({type: 'content', version: snapshot.data.version});
-      setSaveStatus('Offline');
-    }
-  }, 150);
+  saveTimer = setTimeout(writeSave, 150);
 }
+
+/** The save itself, run by the debounce timer or straight away by flushSave(). */
+async function writeSave() {
+  saveTimer = null;
+  const snapshot = store.get();
+  await saveState(snapshot.data, snapshot.completed);
+  if (!authSession) {
+    setSaveStatus('Saved');
+    return;
+  }
+  try {
+    await syncLocalContent(authSession, snapshot.data);
+    await clearSyncQueue();
+    setSaveStatus('Synced');
+  } catch (error) {
+    console.error('Cloud content sync failed', error);
+    await enqueueSync({type: 'content', version: snapshot.data.version});
+    setSaveStatus('Offline');
+  }
+}
+
+/**
+ * Save now if a save is still waiting on the debounce timer. Called when the
+ * app is hidden or closed, so a change made in the last moment before leaving
+ * (a check-off, then straight to the home screen) is not lost. The local copy
+ * (localStorage) is written synchronously inside saveState, before any await.
+ */
+function flushSave() {
+  if (!saveTimer) return;
+  clearTimeout(saveTimer);
+  writeSave();
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') flushSave();
+});
+window.addEventListener('pagehide', flushSave);
 
 // ---------------------------------------------------------------------------
 // Event dispatch
@@ -423,6 +469,14 @@ const api = {
 
 const GENERIC_ERROR = 'In Track encountered an error. Your saved data is unchanged.';
 
+/**
+ * Async actions still running, keyed by action name + target id (e.g.
+ * "redeem:r_123"). A second tap on the same button while its request is
+ * still out is ignored, so a slow cloud call can't be sent twice. Taps on
+ * other buttons, and quick actions that finish at once, are never held up.
+ */
+const running = new Set();
+
 function runAction(el, event) {
   const name = el.dataset.action;
   const action = actions[name];
@@ -430,13 +484,18 @@ function runAction(el, event) {
     console.warn('No action named "' + name + '"');
     return;
   }
+  const key = name + ':' + (el.dataset.id || '');
+  if (running.has(key)) return;
   const fail = error => {
     console.error('Action "' + name + '" failed', error);
     toast(GENERIC_ERROR);
   };
   try {
     const result = action(el, event, api);
-    if (result && typeof result.then === 'function') result.catch(fail);
+    if (result && typeof result.then === 'function') {
+      running.add(key);
+      result.catch(fail).finally(() => running.delete(key));
+    }
   } catch (error) {
     fail(error);
   }

@@ -14,7 +14,7 @@
 // Also exports startRewardTicker(api): app.js calls it once at startup. It owns
 // the single 1s interval that counts active reward timers down.
 
-import {esc, formatDateTime, formatRemaining, cloudErrorMessage} from '../helpers.js';
+import {esc, formatDateTime, formatRemaining, cloudErrorMessage, plural, newId} from '../helpers.js';
 import {icon} from '../icons.js';
 import {redeemCloudReward} from '../../services/cloudRewards.js';
 import {localDateKey} from '../../utils/date.js';
@@ -100,7 +100,7 @@ function rewardList(d) {
       <div class="row reward-row">
         <div class="row-main">
           <div class="row-title">${esc(r.name)}</div>
-          <div class="row-sub">${esc(r.cost)} coins${r.timeLimit ? ' · ' + esc(r.timeLimit) + ' min' : ''}</div>
+          <div class="row-sub">${esc(plural(r.cost, 'coin'))}${r.timeLimit ? ' · ' + esc(r.timeLimit) + ' min' : ''}</div>
         </div>
         <div class="reward-actions">
           <button type="button" class="pill-btn${affordable ? ' solid' : ''}" data-action="redeem"
@@ -224,6 +224,8 @@ export const actions = {
       pendingCloud.add(id);
       try {
         const result = await redeemCloudReward(r.cloudId || id);
+        // Write into the data as it is now, not the copy read before the request.
+        const d = api.store.get().data;
         d.coins = Math.max(0, d.coins - (Number(result.cost) || r.cost));
         d.rewardHistory.push({
           id: String(result.id),
@@ -259,7 +261,7 @@ export const actions = {
     const timeLimit = Number(r.timeLimit) || 0;
     d.coins -= r.cost;
     d.rewardHistory.push({
-      id: 'rh_' + now,
+      id: newId('rh', now),
       name: r.name,
       cost: r.cost,
       timeLimit: r.timeLimit || null,
@@ -268,7 +270,7 @@ export const actions = {
     });
     if (timeLimit > 0) {
       d.activeRewards.push({
-        id: 'ar_' + now,
+        id: newId('ar', now),
         name: r.name,
         cost: r.cost,
         timeLimit,
@@ -289,7 +291,7 @@ export const actions = {
     const cost = Number(form.get('cost'));
     const timeLimit = Number(form.get('time')) || null;
     if (!name || !(cost >= 1)) return api.toast('Enter a reward name and valid cost');
-    d.rewards.push({id: 'r_' + Date.now(), name, cost: Math.round(cost), timeLimit});
+    d.rewards.push({id: newId('r'), name, cost: Math.round(cost), timeLimit});
     api.save();
     api.render();
     api.toast('Reward added');

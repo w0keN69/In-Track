@@ -8,7 +8,7 @@
 // old history() in the old UI.
 
 import {weekBars} from '../viewModel.js';
-import {esc} from '../helpers.js';
+import {esc, plural} from '../helpers.js';
 import {formatDate} from '../../utils/date.js';
 
 const num = value => Number(value) || 0;
@@ -41,7 +41,7 @@ function tiles(st) {
     ['Days completed', st.days],
     ['Habits done', st.habits],
     ['XP earned', st.xp],
-    ['Longest streak', st.longest + ' days'],
+    ['Longest streak', plural(st.longest, 'day')],
     ['Focus sessions', st.focusCount],
     ['Focus minutes', st.focusMinutes]
   ];
@@ -92,7 +92,7 @@ function dayRow(h) {
         <div class="row-title">${esc(formatDate(h.date))}</div>
         <div class="row-sub">${num(h.done)}/${num(h.total)} habits · ${num(h.streak)} day streak</div>
       </div>
-      <div class="row-end day-reward">${num(h.xpEarned)} XP · ${num(h.coinsEarned)} coins</div>
+      <div class="row-end day-reward">${num(h.xpEarned)} XP · ${plural(num(h.coinsEarned), 'coin')}</div>
     </div>`;
 }
 

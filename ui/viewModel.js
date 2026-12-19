@@ -7,7 +7,7 @@ import {localDateKey} from '../utils/date.js';
 import {isoWeek, ALL_FILTER} from './helpers.js';
 import {
   STAT_KEYS, STAT_INFO, STAT_MAX, LOOKS, BODY_STAGES, normalizeRunner, trainingPoints,
-  fitBuild, buildCost, bodyStage, activeLook
+  fitBuild, buildCost, bodyStage, activeLook, rankModel
 } from '../services/runner.js';
 
 const DAILY_TARGET = 3;
@@ -115,6 +115,7 @@ export function runnerModel(data, completed, dateKey = localDateKey()) {
     stage, stageName: BODY_STAGES[stage].name,
     nextStage: nextStage ? {name: nextStage.name, points: nextStage.points, left: nextStage.points - points} : null,
     look, lookName: (LOOKS.find(l => l.id === look) || LOOKS[0]).name,
+    rankName: rankModel(data).current.name,   // progression title (highest rank reached)
     best: runner.best, races: runner.races,
     form: tasks.length ? doneToday / tasks.length : 0,
     formDone: doneToday, formTotal: tasks.length

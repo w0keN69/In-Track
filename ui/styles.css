@@ -2477,3 +2477,40 @@ html[data-theme="noir"] .card.gradient::after { display: none; }
   box-shadow: 0 0 0 3px var(--card);
   color: #fff;
 }
+
+/* --- Runner rank (Shop > Locker) ---------------------------------------- */
+
+/* Gradient card: current rank, bar to the next rank. */
+.rank-card { margin-bottom: 10px; }
+.rank-kicker {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  opacity: .85;
+}
+.rank-title { margin: 2px 0 10px; font-size: 22px; font-weight: 900; }
+.rank-next { margin-top: 8px; font-size: 14px; }
+
+/* "Rank 2" label in the corner of each ladder tile's art. */
+.rank-num {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  background: rgba(0, 0, 0, .55);
+  color: #F5F0EB;
+  font-size: 11px;
+  font-weight: 800;
+}
+.rank-tag {
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  background: var(--track);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+}
+.rank-tag.current { background: var(--accent-fill); color: #fff; }
+html[data-theme="blaze"] .rank-tag.current { color: var(--base); }

@@ -65,6 +65,7 @@ const PATHS = {
   gear: '<path d="M10.26 5.01 10.59 2.61h2.82l.33 2.4 1.97.82 1.93-1.47 2 2-1.47 1.93.82 1.97 2.4.33v2.82l-2.4.33-.82 1.97 1.47 1.93-2 2-1.93-1.47-1.97.82-.33 2.4h-2.82l-.33-2.4-1.97-.82-1.93 1.47-2-2 1.47-1.93-.82-1.97-2.4-.33v-2.82l2.4-.33.82-1.97-1.47-1.93 2-2 1.93 1.47z"/><circle cx="12" cy="12" r="3"/>',
 
   // Head and shoulders (Profile tab before a name is set).
+  dice: '<rect x="4" y="4" width="16" height="16" rx="3.5"/><circle cx="9" cy="9" r="1.2" fill="currentColor"/><circle cx="15" cy="15" r="1.2" fill="currentColor"/><circle cx="15" cy="9" r="1.2" fill="currentColor"/><circle cx="9" cy="15" r="1.2" fill="currentColor"/>',
   user: '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20.5c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/>'
 };
 

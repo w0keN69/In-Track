@@ -24,6 +24,7 @@ import {signUp, signIn, signOut, isCloudConfigured} from '../../services/auth.js
 import {inspectCloud, migrateLocalState} from '../../services/migration.js';
 import {saveCloudProfile} from '../../services/cloudSync.js';
 import {THEMES, getTheme, applyTheme} from '../theme.js';
+import {characterThumb} from '../runner/avatar.js';
 
 // ---------------------------------------------------------------------------
 // Rendering
@@ -56,10 +57,15 @@ function header() {
 function heroCard(d, auth) {
   const name = (d.profile?.name || '').trim();
   const p = playerModel(d);
+  // Your runner's face (blank until the runner art has loaded, then the letter shows meanwhile)
+  const face = d.runner?.avatar ? characterThumb(d.runner.avatar, {crop: 'head', stage: 2}) : '';
   const email = auth?.user?.email || '';
   return `
     <section class="card profile-hero" aria-label="Your profile">
-      <div class="profile-avatar" aria-hidden="true">${name ? esc(Array.from(name)[0].toUpperCase()) : icon('user', 34)}</div>
+      <button type="button" class="profile-avatar${face ? ' has-runner' : ''}" data-action="openCreator" aria-label="Edit your runner">
+        ${face ? `<img src="${face}" alt="" draggable="false">` : name ? esc(Array.from(name)[0].toUpperCase()) : icon('user', 34)}
+        <span class="profile-avatar-edit" aria-hidden="true">${icon('edit', 14)}</span>
+      </button>
       <div class="profile-hero-text">
         <h2 class="profile-name">${name ? esc(name) : 'Your In Track profile'}</h2>
         <p class="profile-level">Level ${esc(p.level)} · ${esc(p.xp)} XP</p>

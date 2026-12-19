@@ -13,7 +13,7 @@
 // The race sheet's scene ("race") takes speed from ui/runner/race.js; other
 // scenes show the runner jogging.
 
-import {SPRITE, sheetImage} from './sprites.js';
+import {SPRITE, runnerSource} from './sprites.js';
 import {currentRaceSample, raceTick} from './race.js';
 
 export const SCENE_W = 256;
@@ -37,7 +37,8 @@ export function mountScenes() {
   // Draw every scene once, also those behind an open sheet, so none shows up empty.
   for (const canvas of document.querySelectorAll('canvas[data-runner-scene]')) {
     // Redraw once the sprite sheet arrives (matters for still / reduced-motion scenes).
-    sheetImage(canvas.dataset.look, () => drawCanvas(canvas, performance.now(), 0));
+    const stage = Number(canvas.dataset.stage) || 0;
+    runnerSource(canvas.dataset.look, stage, {usePreview: canvas.dataset.preview === '1', onReady: () => drawCanvas(canvas, performance.now(), 0)});
     drawCanvas(canvas, performance.now(), 0);
   }
   // Only scenes that can be seen keep moving.
@@ -95,6 +96,7 @@ function drawCanvas(canvas, now, dt) {
     tick: st.tick,
     frame: st.frame,
     look: canvas.dataset.look || 'rookie',
+    usePreview: canvas.dataset.preview === '1',
     stage: Math.max(0, Math.min(SPRITE.STAGES - 1, Number(canvas.dataset.stage) || 0)),
     moving: speed > 0.2
   });
@@ -215,7 +217,7 @@ function disc(g, cx, cy, r, col) {
 }
 
 /** Draw one frame of the whole scene. */
-function drawScene(g, {scroll, tick, frame, look, stage, moving}) {
+function drawScene(g, {scroll, tick, frame, look, usePreview, stage, moving}) {
   if (!layers) layers = buildLayers();
   g.imageSmoothingEnabled = false;
 
@@ -267,9 +269,9 @@ function drawScene(g, {scroll, tick, frame, look, stage, moving}) {
   }
 
   // The runner (shadow and trail are part of the sprite), then dust from the back foot.
-  const img = sheetImage(look);
-  if (img.complete && img.naturalWidth) {
-    g.drawImage(img, frame * SPRITE.FRAME_W, stage * SPRITE.FRAME_H, SPRITE.FRAME_W, SPRITE.FRAME_H,
+  const src = runnerSource(look, stage, {usePreview});
+  if (src.ready) {
+    g.drawImage(src.img, src.sx + frame * SPRITE.FRAME_W, src.sy, SPRITE.FRAME_W, SPRITE.FRAME_H,
       RUNNER_X, RUNNER_Y, SPRITE.FRAME_W, SPRITE.FRAME_H);
   }
   if (moving) {

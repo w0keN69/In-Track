@@ -1,6 +1,6 @@
 // In Track service worker.
 // Bump CACHE (and the ?v= in index.html) whenever any asset below changes.
-const CACHE = 'in-track-v31';
+const CACHE = 'in-track-v34';
 
 // Every file the app loads at runtime (app shell + ES modules).
 const ASSETS = [
@@ -18,6 +18,24 @@ const ASSETS = [
   './public/runner/club.png',
   './public/runner/pro.png',
   './public/runner/blaze.png',
+  './public/runner/parts/parts.json',
+  './public/runner/parts/armFar.png',
+  './public/runner/parts/armNear.png',
+  './public/runner/parts/legFar.png',
+  './public/runner/parts/legFarStripe.png',
+  './public/runner/parts/legFarShoeStripe.png',
+  './public/runner/parts/legFarSpikes.png',
+  './public/runner/parts/legNear.png',
+  './public/runner/parts/legNearStripe.png',
+  './public/runner/parts/legNearShoeStripe.png',
+  './public/runner/parts/legNearSpikes.png',
+  './public/runner/parts/torso.png',
+  './public/runner/parts/torsoStripe.png',
+  './public/runner/parts/torsoBib.png',
+  './public/runner/parts/waist.png',
+  './public/runner/parts/head.png',
+  './public/runner/parts/hair.png',
+  './public/runner/parts/headwear.png',
   './public/intro/tile.webp',
   './public/intro/ring.png',
   './public/intro/dot.png',
@@ -27,6 +45,7 @@ const ASSETS = [
   './data/defaults.js',
   './utils/date.js',
   './services/auth.js',
+  './services/avatar.js',
   './services/cloudGame.js',
   './services/cloudHistory.js',
   './services/cloudRewards.js',
@@ -45,6 +64,7 @@ const ASSETS = [
   './ui/templates.js',
   './ui/theme.js',
   './ui/viewModel.js',
+  './ui/runner/avatar.js',
   './ui/runner/race.js',
   './ui/runner/scene.js',
   './ui/runner/sprites.js',
@@ -53,6 +73,7 @@ const ASSETS = [
   './ui/screens/quests.js',
   './ui/screens/shop.js',
   './ui/screens/today.js',
+  './ui/sheets/creator.js',
   './ui/sheets/focus.js',
   './ui/sheets/habit.js',
   './ui/sheets/notes.js',

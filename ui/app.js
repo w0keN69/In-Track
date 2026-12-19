@@ -84,7 +84,10 @@ import * as habitSheets from './sheets/habit.js';
 import * as focusSheets from './sheets/focus.js';
 import * as notesSheets from './sheets/notes.js';
 import * as runnerSheets from './sheets/runner.js';
+import * as creatorSheets from './sheets/creator.js';
 import {mountScenes} from './runner/scene.js';
+import {setCharacter, setPreview} from './runner/sprites.js';
+import {loadParts} from './runner/avatar.js';
 
 // ---------------------------------------------------------------------------
 // State
@@ -142,11 +145,12 @@ const sheets = {
   focus: focusSheets.focus,
   notes: notesSheets.notes,
   race: runnerSheets.race,
-  train: runnerSheets.train
+  train: runnerSheets.train,
+  creator: creatorSheets.creator
 };
 
 /** Sheets that open at (almost) full screen height instead of fitting their content. */
-const FULL_HEIGHT_SHEETS = new Set(['focus', 'notes']);
+const FULL_HEIGHT_SHEETS = new Set(['focus', 'notes', 'creator']);
 
 const coreActions = {
   setTab(el) {
@@ -184,7 +188,8 @@ function mergeActions(...sources) {
 const actions = mergeActions(
   coreActions,
   todayScreen.actions, progressScreen.actions, questsScreen.actions, shopScreen.actions, profileScreen.actions,
-  habitSheets.actions, focusSheets.actions, notesSheets.actions, runnerSheets.actions
+  habitSheets.actions, focusSheets.actions, notesSheets.actions, runnerSheets.actions,
+  creatorSheets.actions
 );
 
 // ---------------------------------------------------------------------------
@@ -200,6 +205,9 @@ export function render() {
   if (!screens[ui.tab]) ui.tab = 'Today';
 
   const ctx = {s: store.get(), ui, auth: authSession, saveStatus};
+  // The runner drawn everywhere is the saved character; the creator shows its draft instead.
+  setCharacter(ctx.s.data.runner?.avatar || null);
+  if (ui.sheet !== 'creator') setPreview(null);
   const kept = captureView();
   // Animate only when a sheet appears where none was open; re-renders and
   // switching from one sheet to another keep the panel still.
@@ -550,6 +558,13 @@ async function init() {
   }
   render();
   await persistStorage();
+
+  // Runner character: load its art, then redraw so the Locker and Profile show it.
+  // New players (no character yet) get the character creator first.
+  loadParts().then(ok => { if (ok && !isEditing()) render(); });
+  if (!store.get().data.runner?.avatar && !ui.sheet) {
+    openSheet('creator', creatorSheets.creatorData(store.get().data, true));
+  }
 
   if (isCloudConfigured()) {
     try {

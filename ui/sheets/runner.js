@@ -203,9 +203,10 @@ export function locker(ctx) {
         <span class="runner-tag">${esc(m.lookName)} · ${esc(m.stageName)}</span>
         <span class="runner-pb">Level ${level}</span>
       </div>
+      <button type="button" class="btn block" data-action="openCreator">${icon('edit', 18)} Edit your runner</button>
     </section>
     <h2 class="section-title shop-heading">Runners</h2>
-    <p class="muted locker-intro">New looks unlock as you level up. Your body gets more defined as you train.</p>
+    <p class="muted locker-intro">New looks unlock as you level up and put their kit on your runner. Your body gets more defined as you train.</p>
     <div class="look-grid">${tiles}</div>
     <h2 class="section-title shop-heading">Kits, shoes and trails</h2>
     <div class="card locker-soon">

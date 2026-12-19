@@ -2273,3 +2273,207 @@ html[data-theme="noir"] .card.gradient::after { display: none; }
   pointer-events: none;
 }
 .intro.intro-out { opacity: 0; }
+
+/* --- Character creator (ui/sheets/creator.js) ---------------------------- */
+
+.creator-intro { margin-top: -8px; font-size: var(--fs-md); }
+/* Preview, body-stage chips and section tabs stay at the top while the options scroll,
+   so every change is visible straight away. The preview shrinks on short screens. */
+.creator-top {
+  position: sticky;
+  top: -14px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 calc(var(--gutter) * -1);
+  padding: 4px var(--gutter) 8px;
+  background: var(--sheet-bg);
+  box-shadow: 0 10px 14px -12px rgba(0, 0, 0, .8);
+}
+.creator-view {
+  flex: none;
+  width: min(100%, calc(25vh * 16 / 9));
+  width: min(100%, calc(25dvh * 16 / 9));
+  margin: 0 auto;
+}
+.creator-stages {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.creator-stages .chips { flex: 1; min-width: 0; margin: 0; padding: 2px 0; }
+.creator-stages .chip { height: 30px; padding: 0 11px; font-size: var(--fs-sm); }
+.creator-label {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  letter-spacing: .02em;
+  color: var(--muted);
+}
+.creator-tabs { padding-top: 0; padding-bottom: 0; }
+.creator-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.creator-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Picture tiles: 4 across on a phone, 5 on wider screens */
+.creator-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
+  gap: 8px;
+}
+.creator-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px 4px 7px;
+  border-radius: var(--r-sm);
+  background: var(--card);
+  box-shadow: var(--card-edge);
+  color: var(--text);
+}
+.creator-tile.active {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.creator-art {
+  display: block;
+  width: 56px;
+  height: 56px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: linear-gradient(#5A0C08 0 70%, #B8320F 70%);
+}
+.creator-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+.creator-art.body { background: linear-gradient(#5A0C08 0 86%, #B8320F 86%); }
+.creator-tile-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Colour swatches; the last one opens the device colour picker */
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.swatch {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: inset 0 0 0 1px rgba(245, 240, 235, .18);
+  color: var(--text);
+}
+.swatch.active { box-shadow: 0 0 0 2px var(--sheet-bg), 0 0 0 4px var(--accent); }
+.swatch.custom {
+  background: conic-gradient(#E8380D, #F5A623, #3BA55C, #2F6BF0, #7A3FB8, #D9468F, #E8380D);
+  cursor: pointer;
+}
+.swatch.custom.active { background: var(--c); }
+.swatch.custom svg { filter: drop-shadow(0 0 2px rgba(0, 0, 0, .8)); }
+.swatch.custom input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.swatch.custom:focus-within { outline: 2px solid var(--focus); outline-offset: 3px; }
+
+/* On/off switch */
+.creator-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.switch {
+  position: relative;
+  flex: none;
+  width: 46px;
+  height: 28px;
+  border-radius: var(--r-pill);
+  background: var(--track);
+  box-shadow: inset 0 0 0 1px var(--field-line);
+  transition: background .15s;
+}
+.switch i {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--text);
+  transition: transform .15s;
+}
+.switch.on { background: var(--accent-fill); box-shadow: none; }
+.switch.on i { transform: translateX(18px); }
+
+/* Random / Reset / Save stay at the bottom of the sheet */
+.creator-bar {
+  position: sticky;
+  bottom: calc(-24px - var(--safe-bottom));
+  z-index: 2;
+  display: flex;
+  gap: 8px;
+  margin: 4px calc(var(--gutter) * -1) calc(-24px - var(--safe-bottom));
+  padding: 10px var(--gutter) calc(12px + var(--safe-bottom));
+  background: var(--sheet-bg);
+  box-shadow: 0 -10px 18px -10px rgba(0, 0, 0, .7);
+}
+.creator-bar .btn { flex: none; padding-left: 14px; padding-right: 14px; }
+.creator-bar .btn.primary { flex: 1; }
+@media (max-width: 359px) {
+  .creator-bar .btn { padding-left: 10px; padding-right: 10px; }
+  .creator-bar .btn.ghost { display: none; }   /* Reset is also in reach by Random; keeps Save wide at 320px */
+}
+
+/* Profile: your runner's face in the avatar circle */
+.profile-avatar { position: relative; }
+.profile-avatar.has-runner { overflow: visible; background: linear-gradient(#5A0C08 0 70%, #B8320F 70%); }
+.profile-avatar.has-runner img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+.profile-avatar-edit {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--accent-fill);
+  box-shadow: 0 0 0 3px var(--card);
+  color: #fff;
+}

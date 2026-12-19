@@ -15,6 +15,7 @@
 
 import {levelFromXp} from './game.js';
 import {localDateKey} from '../utils/date.js';
+import {normalizeAvatar} from './avatar.js';
 
 // ---------------------------------------------------------------------------
 // Stats and looks
@@ -33,10 +34,10 @@ export const STAT_INFO = {
 
 /** Runner looks, in unlock order. `streak` is an alternative way in (best streak in days). */
 export const LOOKS = [
-  {id: 'rookie', name: 'Rookie', level: 1, note: 'Grey tee and shorts. Everyone starts here.'},
+  {id: 'rookie', name: 'Rookie', level: 1, note: 'Your own look and kit. Everyone starts here.'},
   {id: 'club', name: 'Club', level: 5, note: 'Club kit in Ember red with a headband.'},
   {id: 'pro', name: 'Pro', level: 10, note: 'Racing vest, spikes and speed streaks.'},
-  {id: 'blaze', name: 'Blaze', level: 20, streak: 30, note: 'Gold kit, fiery hair and a flame trail.'}
+  {id: 'blaze', name: 'Blaze', level: 20, streak: 30, note: 'Gold kit, headband and a flame trail.'}
 ];
 
 /**
@@ -63,7 +64,8 @@ export function defaultRunner() {
     build: {speed: 1, stamina: 1, strength: 1, endurance: 1},
     lastRespec: null,        // local date key of the last day a stat was lowered
     best: null,              // {distance, bestLap, time, date} of the longest race
-    races: []                // last RACE_LOG races, newest first
+    races: [],               // last RACE_LOG races, newest first
+    avatar: null             // the player's own character (services/avatar.js); null until made in the creator
   };
 }
 
@@ -81,6 +83,7 @@ export function normalizeRunner(raw) {
   r.lastRespec = typeof raw.lastRespec === 'string' ? raw.lastRespec : null;
   r.best = raw.best && typeof raw.best === 'object' ? cleanRace(raw.best) : null;
   r.races = Array.isArray(raw.races) ? raw.races.filter(x => x && typeof x === 'object').slice(0, RACE_LOG).map(cleanRace) : [];
+  r.avatar = raw.avatar && typeof raw.avatar === 'object' ? normalizeAvatar(raw.avatar) : null;
   return r;
 }
 

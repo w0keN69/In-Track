@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  defaultRunner, normalizeRunner, trainingPoints, bodyStage, lookModel, activeLook,
+  defaultRunner, normalizeRunner, trainingPoints, bodyStage, lookModel, rankModel, activeLook, LOOKS,
   buildCost, fitBuild, checkBuild, simulateRace, sampleAt, recordRace, formatRaceTime, formatDistance, LAP_M
 } from '../services/runner.js';
 import {runnerModel} from '../ui/viewModel.js';
@@ -67,6 +67,37 @@ test('looks unlock by level, Blaze also by a 30 day streak', () => {
   // a chosen look that is not unlocked falls back to Rookie
   assert.equal(activeLook({...at(1), runner: {look: 'pro'}}), 'rookie');
   assert.equal(activeLook({...at(10), runner: {look: 'pro'}}), 'pro');
+});
+
+test('ranks: Rookie, Club, Marathon, Iron Man Runner, ids kept for saved data', () => {
+  assert.deepEqual(LOOKS.map(l => l.name), ['Rookie Runner', 'Club Runner', 'Marathon Runner', 'Iron Man Runner']);
+  assert.deepEqual(LOOKS.map(l => l.id), ['rookie', 'club', 'pro', 'blaze']);
+});
+
+test('rankModel gives the current rank and progress to the next', () => {
+  const at = (level, extraXp = 0, streak = 0) => ({xp: xpAtLevel(level) + extraXp, streak, history: []});
+  let r = rankModel(at(1));
+  assert.equal(r.current.name, 'Rookie Runner');
+  assert.equal(r.current.number, 1);
+  assert.equal(r.total, 4);
+  assert.equal(r.next.name, 'Club Runner');
+  assert.equal(r.next.levelsLeft, 4);
+  assert.equal(r.next.pct, 0);
+  // halfway (by XP) from level 5 to level 10
+  const half = (xpAtLevel(10) - xpAtLevel(5)) / 2;
+  r = rankModel({xp: xpAtLevel(5) + half, streak: 0, history: []});
+  assert.equal(r.current.name, 'Club Runner');
+  assert.equal(r.next.name, 'Marathon Runner');
+  assert.equal(r.next.pct, 50);
+  // Iron Man: level 20, or a 30 day streak counts as progress too
+  r = rankModel(at(10, 0, 15));
+  assert.equal(r.next.name, 'Iron Man Runner');
+  assert.equal(r.next.pct, 50);
+  r = rankModel(at(20));
+  assert.equal(r.current.name, 'Iron Man Runner');
+  assert.equal(r.next, null);
+  // a 30 day streak alone jumps to Iron Man
+  assert.equal(rankModel({...at(1), history: [{streak: 30}]}).current.name, 'Iron Man Runner');
 });
 
 test('fitBuild trims the highest stats when points drop', () => {

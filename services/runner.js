@@ -2,7 +2,8 @@
 //
 // What lives here:
 //   - the runner's saved shape (defaultRunner / normalizeRunner)
-//   - looks (Rookie, Club, Pro, Blaze) and when they unlock
+//   - runner ranks (Rookie, Club, Marathon, Iron Man Runner), when they
+//     unlock and how close the next one is
 //   - training points and body stage
 //   - the stat build and its limits
 //   - the race simulation: stats in, distance / laps / lap times out
@@ -13,7 +14,7 @@
 // are not stored, so changing the numbers below never loses anything.
 // Training point numbers approved by Tiaan on 2026-12-18.
 
-import {levelFromXp} from './game.js';
+import {levelFromXp, xpAtLevel} from './game.js';
 import {localDateKey} from '../utils/date.js';
 import {normalizeAvatar} from './avatar.js';
 
@@ -32,12 +33,17 @@ export const STAT_INFO = {
   endurance: {name: 'Endurance', note: 'How slowly stamina drains'}
 };
 
-/** Runner looks, in unlock order. `streak` is an alternative way in (best streak in days). */
+/**
+ * Runner ranks, lowest first. Each rank is the player's progression title and
+ * unlocks that rank's kit. `streak` is an alternative way in (best streak in days).
+ * The ids are the old look ids (rookie/club/pro/blaze): they are what saved
+ * data and the sprite sheets use, so they must not change. Only names changed.
+ */
 export const LOOKS = [
-  {id: 'rookie', name: 'Rookie', level: 1, note: 'Your own look and kit. Everyone starts here.'},
-  {id: 'club', name: 'Club', level: 5, note: 'Club kit in Ember red with a headband.'},
-  {id: 'pro', name: 'Pro', level: 10, note: 'Racing vest, spikes and speed streaks.'},
-  {id: 'blaze', name: 'Blaze', level: 20, streak: 30, note: 'Gold kit, headband and a flame trail.'}
+  {id: 'rookie', name: 'Rookie Runner', short: 'Rookie', level: 1, note: 'Your own look and kit. Everyone starts here.'},
+  {id: 'club', name: 'Club Runner', short: 'Club', level: 5, note: 'Club kit in Ember red with a headband.'},
+  {id: 'pro', name: 'Marathon Runner', short: 'Marathon', level: 10, note: 'Racing vest, spikes and speed streaks.'},
+  {id: 'blaze', name: 'Iron Man Runner', short: 'Iron Man', level: 20, streak: 30, note: 'Gold kit, headband and a flame trail.'}
 ];
 
 /**
@@ -139,6 +145,36 @@ export function lookModel(data) {
       : 'Level ' + l.level + (l.streak ? ' or a ' + l.streak + ' day streak' : '');
     return {...l, unlocked: !!unlocked, how};
   });
+}
+
+/**
+ * The player's rank: the highest rank reached, and how close the next one is.
+ * Progress to the next rank is the XP earned since the current rank's level,
+ * out of the XP that rank needs. For a rank with a streak route too, whichever
+ * route is further along counts (so a long streak shows up).
+ */
+export function rankModel(data) {
+  const ranks = lookModel(data).map((r, i) => ({...r, number: i + 1}));
+  let index = 0;
+  ranks.forEach((r, i) => { if (r.unlocked) index = i; });
+  const current = ranks[index];
+  const nextRank = ranks[index + 1] || null;
+  let next = null;
+  if (nextRank) {
+    const xp = data.xp || 0;
+    const level = levelFromXp(xp);
+    const start = xpAtLevel(current.level);
+    const byLevel = (xp - start) / Math.max(1, xpAtLevel(nextRank.level) - start);
+    const streak = bestStreak(data);
+    const byStreak = nextRank.streak ? streak / nextRank.streak : 0;
+    next = {
+      ...nextRank,
+      level, levelsLeft: Math.max(0, nextRank.level - level),
+      streak: nextRank.streak || null, bestStreak: streak,
+      pct: Math.round(Math.max(0, Math.min(1, Math.max(byLevel, byStreak))) * 100)
+    };
+  }
+  return {ranks, current, index, total: ranks.length, next};
 }
 
 /** The look to draw: the chosen one if it is still unlocked, else Rookie. */

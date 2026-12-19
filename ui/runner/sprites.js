@@ -1,4 +1,10 @@
-// Runner sprite sheets. To swap in new art, replace the PNG files in
+// Runner sprites.
+//
+// The runner is now the player's own character (ui/runner/avatar.js builds it
+// from recolourable layers). The PNG sheets below are the fallback, shown
+// until those layers have loaded or if they fail to load.
+//
+// Fallback sheets. To swap in new art, replace the PNG files in
 // public/runner/ (same layout) or point SHEETS at new files, then add them to
 // ASSETS in sw.js and bump the cache.
 //
@@ -8,6 +14,8 @@
 //   each cell is FRAME_W x FRAME_H with a transparent background. The runner
 //   faces right; the left PAD pixels of the cell are room for a trail (Pro, Blaze).
 //   The feet touch the ground on row GROUND_Y of the cell.
+
+import {characterStrip, characterStripUrl, whenPartsReady} from './avatar.js';
 
 export const SPRITE = {
   FRAME_W: 140,
@@ -28,6 +36,31 @@ export const SHEETS = {
 
 const cache = new Map();
 
+// The saved character (set by app.js on every render) and the creator's
+// unsaved draft (scenes marked data-preview="1" show the draft).
+let character = null;
+let preview = null;
+
+export function setCharacter(avatar) { character = avatar || null; }
+export function setPreview(avatar) { preview = avatar || null; }
+
+/**
+ * What to draw for one runner: {img, sx, sy} where (sx, sy) is the top-left
+ * of frame 0 in img; frame k is at sx + k * FRAME_W. `ready` is false until
+ * img can be drawn. `onReady` runs once when a still-loading picture arrives.
+ */
+export function runnerSource(look, stage = 0, {usePreview = false, onReady} = {}) {
+  const who = usePreview ? (preview || character) : character;
+  if (who) {
+    const strip = characterStrip(who, look, stage);
+    if (strip) return {img: strip, sx: 0, sy: 0, ready: true};
+    if (onReady) whenPartsReady(onReady);
+  }
+  const img = sheetImage(look, onReady);
+  const s = Math.max(0, Math.min(SPRITE.STAGES - 1, stage));
+  return {img, sx: 0, sy: s * SPRITE.FRAME_H, ready: !!(img.complete && img.naturalWidth)};
+}
+
 /**
  * The Image for a look (Rookie if the look is unknown). Starts loading on first
  * use; `onReady` runs once it has loaded (used to redraw still scenes).
@@ -47,7 +80,9 @@ export function sheetImage(look, onReady) {
 
 /** CSS for a <span> that shows frame `frame` of a look and stage as a background (Locker tiles). */
 export function spriteStyle(look, stage = 0, frame = 0) {
-  const src = SHEETS[look] || SHEETS.rookie;
   const s = Math.max(0, Math.min(SPRITE.STAGES - 1, stage));
+  const own = character ? characterStripUrl(character, look, s) : '';
+  if (own) return `background-image:url('${own}');background-position:-${frame * SPRITE.FRAME_W}px 0`;
+  const src = SHEETS[look] || SHEETS.rookie;
   return `background-image:url('${src}');background-position:-${frame * SPRITE.FRAME_W}px -${s * SPRITE.FRAME_H}px`;
 }

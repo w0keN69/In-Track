@@ -10,6 +10,7 @@
 // Actions defined here:
 //   openRace     open the race sheet (back to the start screen)
 //   startRace    work out and play a race
+//   sprint       sprint button during a race           (data-on="press")
 //   skipRace     jump to the results
 //   openTrain    open the training sheet
 //   trainInput   live update while a slider moves     (data-on="input")
@@ -26,7 +27,8 @@ import {
   STAT_KEYS, STAT_MIN, STAT_MAX, lookModel, rankModel, checkBuild, normalizeRunner, buildCost,
   formatDistance, formatRaceTime, trainingPoints
 } from '../../services/runner.js';
-import {raceState, resetRace, startRace, skipRace} from '../runner/race.js';
+import {SPRINTS, RATINGS, meterZones} from '../../services/sprint.js';
+import {raceState, resetRace, startRace, skipRace, tapSprint} from '../runner/race.js';
 import {spriteStyle} from '../runner/sprites.js';
 import {SCENE_W, SCENE_H} from '../runner/scene.js';
 import {localDateKey} from '../../utils/date.js';
@@ -82,51 +84,70 @@ export function runnerCard(ctx) {
 export function race(ctx) {
   const m = runnerModel(ctx.s.data, ctx.s.completed);
   const r = raceState();
-  const formPct = Math.round(m.form * 10);
+  const running = r.status === 'running';
+  const best = r.prevBest ? formatDistance(r.prevBest.distance) : '';
   const head = `
     <h2 class="sheet-title">Race</h2>
     <div class="runner-view big">
-      ${scene('race', m, 'Race view: your runner on the track')}
-      ${r.status === 'running' ? hud() : ''}
+      ${scene('race', m, 'Race view: your runner on the track' + (r.rival ? ', next to a see-through copy of your best race' : ''))}
+      ${running && r.rival ? '<span class="runner-tag" data-race-gap>Level with your best</span>' : ''}
+      ${!running && r.rival ? `<span class="runner-pb">${icon('flag', 14)} Best ${esc(best)}</span>` : ''}
+      <span class="race-callout" data-race-callout role="status"></span>
     </div>`;
 
-  if (r.status === 'running') {
-    return head + `
-      <p class="race-note muted">Your runner goes until their stamina runs out.</p>
-      <button type="button" class="btn block" data-action="skipRace">Skip to results</button>`;
+  if (running) {
+    return head + hud() + sprintBox(r) + `
+      <button type="button" class="btn block race-skip" data-action="skipRace">Skip to results</button>`;
   }
 
-  if (r.status === 'done' && r.result) {
-    const res = r.result;
-    const prev = r.prevBest ? formatDistance(r.prevBest.distance) : 'none';
-    return head + `
+  if (r.status === 'done' && r.result) return head + raceResult(r, best);
+
+  const formPct = Math.round(m.form * 10);
+  // Start button above the stats, so it is on screen without scrolling on small phones.
+  return head + `
+    <p class="race-note muted">${r.rival ? `Your rival is your own best race: ${esc(best)}.` : 'Your first race sets the distance to beat.'}
+      You get ${SPRINTS} sprints. Tap when the marker is in the gold.</p>
+    <button type="button" class="btn primary block" data-action="startRace">${icon('bolt', 20)} Start race</button>
+    <div class="card race-ready">
+      <div class="runner-stats">${statBars(m)}</div>
+      <p class="race-form">${icon('flame', 16)} Today's form: ${m.formDone} of ${m.formTotal} habits done
+        <b>+${formPct}% stamina</b></p>
+    </div>`;
+}
+
+function raceResult(r, best) {
+  const res = r.result;
+  const diff = r.prevBest ? res.distance - r.prevBest.distance : 0;
+  const versus = !r.prevBest ? 'This is now the race to beat.'
+    : diff > 0 ? `${formatDistance(diff)} further than your old best of ${best}`
+      : diff < 0 ? `${formatDistance(-diff)} short of your best (${best})`
+        : `Level with your best (${best})`;
+  const gained = res.distance - r.plain;
+  const sprints = r.sprints.length
+    ? `${r.sprints.map(x => `<span class="sprint-chip" data-rating="${x.rating}">${RATINGS[x.rating].name}</span>`).join('')}
+       <span class="muted">+${esc(formatDistance(gained))} from sprints</span>`
+    : '<span class="muted">No sprints used</span>';
+  return `
       <section class="card gradient race-result" aria-live="polite">
         ${r.isBest ? '<span class="live pb-badge">New personal best</span>' : ''}
         <p class="muted race-eyebrow">Distance</p>
         <p class="race-distance">${esc(formatDistance(res.distance))}</p>
+        <p class="race-versus">${esc(versus)}</p>
+        <div class="race-sprints">${sprints}</div>
         <div class="race-totals">
           <div><span class="muted">Time</span><b>${esc(formatRaceTime(res.time))}</b></div>
           <div><span class="muted">Laps</span><b>${res.laps}</b></div>
           <div><span class="muted">Best lap</span><b>${esc(formatRaceTime(res.bestLap))}</b></div>
         </div>
-        <p class="muted race-prev">${r.isBest ? 'Previous best: ' + esc(prev) : 'Personal best: ' + esc(formatDistance(m.best?.distance || 0))}</p>
       </section>
+      <p class="race-note muted">Races give no coins: habits stay the only way to earn.</p>
       <div class="btn-row">
         <button type="button" class="btn" data-action="openTrain">Train</button>
         <button type="button" class="btn primary" data-action="startRace">Race again</button>
       </div>`;
-  }
-
-  return head + `
-    <div class="card race-ready">
-      <div class="runner-stats">${statBars(m)}</div>
-      <p class="race-form">${icon('flame', 16)} Today's form: ${m.formDone} of ${m.formTotal} habits done
-        <b>+${formPct}% stamina</b></p>
-    </div>
-    <p class="race-note muted">Laps are 400 m. Races give no coins: habits stay the only way to earn.</p>
-    <button type="button" class="btn primary block" data-action="startRace">${icon('bolt', 20)} Start race</button>`;
 }
 
+/** Live numbers under the picture (ui/runner/race.js keeps them up to date). */
 function hud() {
   return `
     <div class="race-hud">
@@ -136,6 +157,27 @@ function hud() {
       <span class="race-stamina" role="progressbar" aria-label="Stamina" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
         <i data-race-stamina style="width:100%"></i>
       </span>
+    </div>`;
+}
+
+/** Sprint meter and button. The whole box is one big button, so it is easy to hit. */
+function sprintBox(r) {
+  const {perfect, good} = meterZones();
+  const zone = (name, z) => `<i class="sprint-zone ${name}" style="left:${z.left}%;width:${z.width}%"></i>`;
+  const dots = Array.from({length: SPRINTS}, (_, i) =>
+    `<i class="sprint-dot" data-sprint-dot data-rating="${r.sprints[i]?.rating || ''}"></i>`).join('');
+  return `
+    <div class="sprint-box" data-sprint-box data-state="wait">
+      <button type="button" class="sprint-btn" data-action="sprint" data-on="press" aria-disabled="true">
+        <span class="sprint-meter" aria-hidden="true">
+          ${zone('good', good)}${zone('perfect', perfect)}
+          <span class="sprint-marker" data-sprint-marker></span>
+        </span>
+        <span class="sprint-row">
+          <span class="sprint-label">${icon('bolt', 20)} <span data-sprint-label>Get ready</span></span>
+          <span class="sprint-dots" aria-hidden="true">${dots}</span>
+        </span>
+      </button>
     </div>`;
 }
 
@@ -257,13 +299,20 @@ function formBuild(form) {
 
 export const actions = {
   openRace(_el, _event, api) {
-    resetRace();
+    resetRace(api);
     api.openSheet('race');
   },
 
   startRace(_el, _event, api) {
-    resetRace();
     startRace(api);
+  },
+
+  /** Runs on press, not release, so the timing is fair. */
+  sprint(_el, event, api) {
+    // event.timeStamp is when the finger touched; very old browsers use another clock there.
+    const now = performance.now();
+    const touched = event.timeStamp;
+    tapSprint(api, touched > now - 250 && touched <= now ? touched : now);
   },
 
   skipRace(_el, _event, api) {

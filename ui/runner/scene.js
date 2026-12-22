@@ -21,8 +21,8 @@
 // CSS transform on the canvas, so the pixels stay crisp and it costs no drawing.
 
 import {SPRITE, runnerSource} from './sprites.js';
-import {currentRaceSample, raceElapsed, raceTick} from './race.js';
-import {sprintLevel, cameraFor, ease, addDust, stepDust, speedLines} from './effects.js';
+import {currentRaceSample, currentRival, currentSprint, raceElapsed, raceTick} from './race.js';
+import {sprintLevel, cameraFor, rivalOffset, ease, addDust, stepDust, speedLines} from './effects.js';
 
 export const SCENE_W = 256;
 export const SCENE_H = 144;
@@ -37,13 +37,16 @@ const IDLE_SPEED = 4.5;                                // m/s for the jogging pr
 const LANDING = [0, 3], LAND_X = 100;
 const PUSH_OFF = [2, 5], PUSH_X = 66;
 
-const scenes = new Map();   // scene name -> {scroll, frameClock, frame, tick, level, puffs}
+const RIVAL_LIFT = 13;       // the rival runs one lane further away, so their feet are higher up
+const START_GAP = 46;        // how far beside you the rival waits before the start
+
+const scenes = new Map();   // scene name -> {scroll, frameClock, frame, tick, level, puffs, rivalClock, rivalX}
 let layers = null;          // pre-drawn static pieces (built once)
 let running = false;
 let lastTime = 0;
 
-// Low-end phones (html.lite, set in index.html) get fewer dust puffs and speed lines.
-const lite = document.documentElement.classList.contains('lite');
+// Low-end phones (html.lite, set in index.html) get fewer dust puffs and speed lines, and no zoom.
+const isLite = () => document.documentElement.classList.contains('lite');
 
 const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -112,7 +115,7 @@ function drawCanvas(canvas, now, dt) {
   if (!ctx) return;
   let st = scenes.get(name);
   if (!st) {
-    st = {scroll: 0, frameClock: 0, frame: 1, tick: 0, level: 0, puffs: []};
+    st = {scroll: 0, frameClock: 0, frame: 1, tick: 0, level: 0, puffs: [], rivalClock: 3, rivalX: null};
     scenes.set(name, st);
   }
 
@@ -124,9 +127,10 @@ function drawCanvas(canvas, now, dt) {
   st.tick += dt;
 
   // Sprint camera (race only): eased, so it glides in and out.
-  if (race) st.level = ease(st.level, sprintLevel({elapsed: raceElapsed(now), v: race.v, st: race.st}), dt);
+  if (race) st.level = ease(st.level, sprintLevel({elapsed: raceElapsed(now), v: race.v, st: race.st, sprint: currentSprint(now)}), dt);
   const camera = cameraFor(st.level);
-  if (race) zoomCanvas(canvas, camera.zoom);
+  const lite = isLite();
+  if (race && !lite) zoomCanvas(canvas, camera.zoom);
 
   // Run cycle: faster legs at higher speed; standing still shows both feet under the body.
   const before = st.frame;
@@ -135,6 +139,15 @@ function drawCanvas(canvas, now, dt) {
     st.frame = Math.floor(st.frameClock) % SPRITE.FRAMES;
   } else {
     st.frame = 1;
+  }
+
+  // The rival has their own leg clock, half a cycle off so the two are easy to tell apart.
+  const rival = race ? currentRival(now) : null;
+  if (rival) {
+    st.rivalClock += rival.v > 0.2 ? dt * (4 + rival.v * 1.3) : 0;
+    // On the start line they stand beside you, then glide to their real place.
+    const target = rival.waiting ? START_GAP : rivalOffset(rival.gap, rival.distance);
+    st.rivalX = st.rivalX === null || rival.waiting || reduceMotion() ? target : ease(st.rivalX, target, dt, 6);
   }
 
   // Dust when a foot pushes off or lands (only on the first draw of that frame).
@@ -157,6 +170,12 @@ function drawCanvas(canvas, now, dt) {
     stage: Math.max(0, Math.min(SPRITE.STAGES - 1, Number(canvas.dataset.stage) || 0)),
     lead: camera.lead,
     puffs: st.puffs,
+    rival: rival && {
+      look: rival.look,
+      stage: rival.stage,
+      frame: rival.v > 0.2 ? Math.floor(st.rivalClock) % SPRITE.FRAMES : 1,
+      x: Math.round(RUNNER_X + camera.lead + st.rivalX)
+    },
     lines: race && dt > 0 ? speedLines(st.level, st.scroll, SCENE_W, lite ? 4 : 9) : [],
     cheer: !!race && moving
   });
@@ -396,8 +415,26 @@ function disc(g, cx, cy, r, col) {
   }
 }
 
+/** The runner's frames washed in pale gold, for the rival. Made once per picture and stage. */
+const ghosts = new WeakMap();
+function ghostStrip(src) {
+  let rows = ghosts.get(src.img);
+  if (!rows) ghosts.set(src.img, rows = new Map());
+  let c = rows.get(src.sy);
+  if (c) return c;
+  const w = SPRITE.FRAME_W * SPRITE.FRAMES;
+  c = makeCanvas(w, SPRITE.FRAME_H);
+  const k = c.getContext('2d');
+  k.drawImage(src.img, src.sx, src.sy, w, SPRITE.FRAME_H, 0, 0, w, SPRITE.FRAME_H);
+  k.globalCompositeOperation = 'source-atop';
+  k.fillStyle = 'rgba(255, 233, 176, .6)';
+  k.fillRect(0, 0, w, SPRITE.FRAME_H);
+  rows.set(src.sy, c);
+  return c;
+}
+
 /** Draw one frame of the whole scene, far to near. */
-function drawScene(g, {scroll, tick, frame, look, usePreview, stage, lead, puffs, lines, cheer}) {
+function drawScene(g, {scroll, tick, frame, look, usePreview, stage, lead, puffs, rival, lines, cheer}) {
   if (!layers) layers = buildLayers();
   g.imageSmoothingEnabled = false;
 
@@ -432,6 +469,17 @@ function drawScene(g, {scroll, tick, frame, look, usePreview, stage, lead, puffs
   g.globalAlpha = 0.55;
   for (const l of lines) px(g, l.x, l.y, '#FFE9B0', l.w, 1);
   g.globalAlpha = 1;
+
+  // The rival (your best race), see-through, one lane further away.
+  if (rival && rival.x > -SPRITE.FRAME_W && rival.x < SCENE_W) {
+    const them = runnerSource(rival.look, rival.stage);
+    if (them.ready) {
+      g.globalAlpha = 0.62;
+      g.drawImage(ghostStrip(them), rival.frame * SPRITE.FRAME_W, 0, SPRITE.FRAME_W, SPRITE.FRAME_H,
+        rival.x, RUNNER_Y - RIVAL_LIFT, SPRITE.FRAME_W, SPRITE.FRAME_H);
+      g.globalAlpha = 1;
+    }
+  }
 
   // The runner with their shadow (the trail is part of the sprite).
   const src = runnerSource(look, stage, {usePreview});

@@ -1,14 +1,17 @@
 // Stadium scene effects: sprint camera, dust and speed lines (ui/runner/effects.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {sprintLevel, cameraFor, ease, addDust, stepDust, speedLines, MAX_ZOOM} from '../ui/runner/effects.js';
+import {sprintLevel, cameraFor, ease, addDust, stepDust, speedLines, rivalOffset, MAX_ZOOM} from '../ui/runner/effects.js';
 
 test('sprintLevel: burst at the start, cruise, final push, then falling back', () => {
   assert.equal(sprintLevel({elapsed: 0, v: 0, st: 1}), 0);          // standing on the line
-  assert.equal(sprintLevel({elapsed: 1, v: 5, st: 0.98}), 1);       // start burst
+  const burst = sprintLevel({elapsed: 1, v: 5, st: 0.98});           // start burst
   const cruise = sprintLevel({elapsed: 10, v: 6, st: 0.6});
   assert.ok(cruise > 0 && cruise < 0.5);
-  assert.equal(sprintLevel({elapsed: 20, v: 6, st: 0.05}), 1);      // final push
+  assert.ok(burst > cruise);
+  assert.equal(sprintLevel({elapsed: 20, v: 6, st: 0.05}), burst);  // final push
+  assert.equal(sprintLevel({elapsed: 10, v: 6, st: 0.6, sprint: 1}), 1);   // a perfect sprint is the biggest
+  assert.ok(sprintLevel({elapsed: 10, v: 6, st: 0.6, sprint: 0.3}) >= burst);
   assert.equal(sprintLevel({elapsed: 23, v: 3, st: 0}), -1);        // stamina gone
 });
 
@@ -46,4 +49,11 @@ test('speedLines: none while cruising, more when sprinting', () => {
   assert.equal(speedLines(sprintLevel({elapsed: 10, v: 6, st: 0.6}), 100, 256).length, 0);
   assert.ok(speedLines(1, 100, 256).length > speedLines(0.6, 100, 256).length);
   assert.equal(speedLines(1, 100, 256, 4).length, 4);
+});
+
+test('rivalOffset: side by side when level, out of the picture when far apart', () => {
+  assert.equal(rivalOffset(0, 500), 0);
+  assert.ok(rivalOffset(5, 500) > 0 && rivalOffset(5, 500) < 60);
+  assert.equal(rivalOffset(-5, 500), -rivalOffset(5, 500));
+  assert.ok(rivalOffset(400, 500) >= 149);
 });

@@ -53,6 +53,7 @@ const ASSETS = [
   './services/game.js',
   './services/migration.js',
   './services/runner.js',
+  './services/sprint.js',
   './services/storage.js',
   './ui/app.js',
   './ui/focus.js',

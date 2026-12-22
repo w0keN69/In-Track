@@ -11,23 +11,27 @@ const clamp01 = n => Math.max(0, Math.min(1, n));
 
 const START_BURST_S = 2.5;     // real seconds of sprint camera after the start
 const FINAL_PUSH_ST = 0.15;    // the last 15% of stamina is the final push
-const CRUISE = 0.3;            // how "sprinty" the middle of the race looks
+const CRUISE = 0.25;           // how "sprinty" the middle of the race looks
+const BURST = 0.65;            // the start and the final push; the player's own sprints go up to 1
 
 export const MAX_ZOOM = 1.14;
 const LEAD_PX = 12;            // how far the runner surges ahead in the picture
 
 /**
  * How hard the runner looks to be sprinting:
- *   1 at the start burst and the final push, CRUISE in between,
- *   0 standing still, -1 when stamina is gone and they fall back.
- * `elapsed` is real seconds since the start, `v` speed, `st` stamina left (0..1).
+ *   up to 1 in a sprint the player tapped, BURST at the start and the final
+ *   push, CRUISE in between, 0 standing still, -1 when stamina is gone and
+ *   they fall back.
+ * `elapsed` is real seconds since the start, `v` speed, `st` stamina left
+ * (0..1) and `sprint` how strong the player's sprint is right now (0..1).
  */
-export function sprintLevel({elapsed = 0, v = 0, st = 1}) {
+export function sprintLevel({elapsed = 0, v = 0, st = 1, sprint = 0}) {
   if (v < 0.2) return 0;
+  if (sprint > 0) return Math.max(BURST, 0.6 + 0.4 * sprint);
   if (st <= 0) return -1;
   const start = clamp01((START_BURST_S - elapsed) / 0.5);          // fades out over half a second
   const push = clamp01((FINAL_PUSH_ST - st) / (FINAL_PUSH_ST / 3));
-  return CRUISE + (1 - CRUISE) * Math.max(start, push);
+  return CRUISE + (BURST - CRUISE) * Math.max(start, push);
 }
 
 /** Zoom and forward shift of the runner for an (eased) sprint level. */
@@ -41,6 +45,14 @@ export function cameraFor(level) {
 /** Move `from` towards `to` smoothly; the same speed on slow and fast phones. */
 export function ease(from, to, dt, rate = 3) {
   return to + (from - to) * Math.exp(-rate * dt);
+}
+
+/**
+ * Where to draw the rival, in pixels ahead of (or behind) the runner, for a gap
+ * in metres. Close gaps show clearly; big ones slide them out of the picture.
+ */
+export function rivalOffset(gap, distance) {
+  return Math.round(150 * Math.tanh(gap / Math.max(6, distance * 0.04)));
 }
 
 // ---------------------------------------------------------------------------

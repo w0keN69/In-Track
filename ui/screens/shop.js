@@ -17,7 +17,7 @@
 import {esc, formatDateTime, formatRemaining, cloudErrorMessage, plural, newId} from '../helpers.js';
 import {icon} from '../icons.js';
 import {redeemCloudReward} from '../../services/cloudRewards.js';
-import {linkedUser, signedOutHere} from '../../services/offline.js';
+import {linkedUser, noteRedeem, signedOutHere} from '../../services/offline.js';
 import {localDateKey} from '../../utils/date.js';
 import {locker} from '../sheets/runner.js';
 
@@ -264,8 +264,10 @@ export const actions = {
     const now = Date.now();
     const timeLimit = Number(r.timeLimit) || 0;
     d.coins -= r.cost;
+    const historyId = newId('rh', now);
+    if (linkedUser()) noteRedeem({id: historyId, rewardId: r.cloudId || id}); // the account pays at the next sign-in
     d.rewardHistory.push({
-      id: newId('rh', now),
+      id: historyId,
       name: r.name,
       cost: r.cost,
       timeLimit: r.timeLimit || null,

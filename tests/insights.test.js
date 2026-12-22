@@ -82,7 +82,7 @@ test('milestones show the last one reached and the next one', () => {
 test('nextGoal picks the closest goal', () => {
   const yesterday = addDays(TODAY, -1);
   const data = base({streak: 6, lastComplete: yesterday, xp: 0});
-  assert.match(nextGoal(data, checks(TODAY + '_a', TODAY + '_b'), TODAY).text, /^1 left for day 7: \+50 coins$/);
+  assert.match(nextGoal(data, checks(TODAY + '_a', TODAY + '_b'), TODAY).text, /^1 left for day 7: \+55 coins$/);
   assert.equal(nextGoal({...data, xp: 95}, {}, TODAY).text, '5 XP to Level 2');
   const doneToday = {...data, streak: 6, lastComplete: TODAY, lastDailyBonusDate: TODAY};
   assert.equal(nextGoal(doneToday, checks(TODAY + '_a', TODAY + '_b', TODAY + '_c_1'), TODAY).text, 'Tomorrow: day 7 of your streak, +25 extra coins');

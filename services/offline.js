@@ -7,6 +7,8 @@
 //   checks        {'2026-12-22_m1': true|false}  check-offs the cloud has not confirmed
 //   focus         [{id, minutes, round, presetId, before}]  finished focus blocks the
 //                 cloud has not confirmed; `before` is set once sending was tried
+//   redeems       [{id, rewardId, before}]  rewards bought while signed out: the account
+//                 still has to pay for them (`before` as with focus)
 //   achievements  [id]  achievements reached without the cloud
 //
 // Changed habits, routines, rewards and notes are not listed here: they are found
@@ -15,7 +17,7 @@
 // functions by services/cloudLink.js, never written as numbers.
 
 const KEY = 'inTrackOffline';
-const empty = () => ({linked: null, signedOut: false, checks: {}, focus: [], achievements: []});
+const empty = () => ({linked: null, signedOut: false, checks: {}, focus: [], redeems: [], achievements: []});
 
 let memory = null; // used as well when localStorage is not available
 
@@ -30,6 +32,7 @@ function read() {
         signedOut: !!saved.signedOut,
         checks: saved.checks && typeof saved.checks === 'object' ? saved.checks : {},
         focus: Array.isArray(saved.focus) ? saved.focus.filter(b => b && typeof b === 'object') : [],
+        redeems: Array.isArray(saved.redeems) ? saved.redeems.filter(r => r && typeof r === 'object') : [],
         achievements: Array.isArray(saved.achievements) ? saved.achievements : []
       };
     }
@@ -96,6 +99,24 @@ export function noteFocusTry(id, before) {
   write();
 }
 
+export function noteRedeem(redeem) {
+  read().redeems.push(redeem);
+  write();
+}
+
+/** About to pay for a reward: remember which redemption was the account's newest until now. */
+export function noteRedeemTry(id, before) {
+  const redeem = read().redeems.find(r => r.id === id);
+  if (redeem) redeem.before = before;
+  write();
+}
+
+export function settleRedeem(id) {
+  const notes = read();
+  notes.redeems = notes.redeems.filter(r => r.id !== id);
+  write();
+}
+
 /** Focus blocks and achievements up to now were moved to the account together with the XP they gave. */
 export function settleMigrated(focusIds) {
   const notes = read();
@@ -116,8 +137,8 @@ export function settleAchievements() {
   write();
 }
 
-/** True when a check-off or focus block is waiting for the cloud. */
+/** True when a check-off, focus block or bought reward is waiting for the cloud. */
 export function hasOfflineWork() {
   const notes = read();
-  return Object.keys(notes.checks).length > 0 || notes.focus.length > 0;
+  return Object.keys(notes.checks).length > 0 || notes.focus.length > 0 || notes.redeems.length > 0;
 }

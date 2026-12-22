@@ -744,6 +744,7 @@ select.field {
 /* Level badge | level + XP bar | streak and coins stacked on the right. */
 .player-strip {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   padding: 12px 14px;
@@ -2743,8 +2744,9 @@ html[data-theme="blaze"] .rank-tag.current { color: var(--base); }
   line-height: 1.35;
 }
 .next-goal .icon { flex: none; margin-top: 2px; color: var(--accent-ink); }
-.next-goal.quiet { margin-top: 4px; color: var(--muted); }
-.next-goal.quiet .icon { color: inherit; }
+/* About the streak: its own line across the whole card */
+.streak-note { flex: 1 0 100%; justify-content: center; margin-top: 0; padding-top: 10px; border-top: 1px solid var(--line); color: var(--muted); }
+.streak-note .icon { color: inherit; }
 
 /* Quest reward line */
 .quest-reward { display: flex; align-items: center; gap: 6px; font-size: var(--fs-sm); font-weight: 700; }
@@ -2768,6 +2770,7 @@ html[data-theme="blaze"] .rank-tag.current { color: var(--base); }
 .day-toggle input:checked + span { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent-ink); color: var(--text); }
 .day-toggle input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 1px; }
 
+.share-week { margin-top: 14px; }
 .day-off { display: flex; flex-direction: column; gap: 4px; }
 .later-group .habit { opacity: .8; }
 

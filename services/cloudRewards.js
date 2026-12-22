@@ -43,6 +43,9 @@ export async function redeemCloudReward(rewardId){
     throw error;
   }
 }
+/** Id of the account's newest redemption ('none' without any), and paying for one reward without the guard above. */
+export async function latestRedemptionId(){return (await latestRedemption())?.id||'none';}
+export async function payCloudReward(rewardId){return rpc('redeem_reward',{p_reward_id:await cloudRewardId(rewardId)});}
 export function completeCloudFocus(presetId,minutes,round=1){return rpc('complete_focus_session',{p_preset_id:presetId||null,p_minutes:minutes,p_round:round});}
 /** Id of the account's newest focus session ('none' without any). */
 export async function latestFocusSession(){

@@ -1,6 +1,6 @@
 // Profile screen: name and runner on the main page, plus a Settings list
 // whose rows open their own sub-pages inside the Profile tab:
-//   Theme · Cloud account · Cloud migration · Backup & data.
+//   Theme · Daily reminder · Cloud account · Cloud migration · Backup & data.
 // Which sub-page is showing lives in ui.profilePage ('' = the main page).
 // It is in-memory only; app.js resets it when you leave the Profile tab.
 //
@@ -13,6 +13,8 @@
 //   signIn        sign in with email + password (form) fields: authEmail, authPassword
 //   signUp        create an account (button in the sign-in form)
 //   signOut       sign out
+//   saveReminder  switch the daily reminder on, or change its time (form)   field: reminderTime
+//   stopReminder  switch it off on this phone
 //   migrate       move local data to the cloud account
 //   exportBackup  download a JSON backup
 //   importBackup  restore a JSON backup (file input, on change)
@@ -30,6 +32,8 @@ import {signUp, signIn, signOut, isCloudConfigured} from '../../services/auth.js
 import {offlineNotes, settleMigrated} from '../../services/offline.js';
 import {inspectCloud, migrateLocalState} from '../../services/migration.js';
 import {saveCloudProfile} from '../../services/cloudSync.js';
+import {loadReminder, reminderSupport, saveReminder, stopReminder} from '../../services/reminder.js';
+import {hasNewRules} from '../../services/schedule.js';
 import {THEMES, getTheme, applyTheme} from '../theme.js';
 import {characterThumb} from '../runner/avatar.js';
 
@@ -44,6 +48,7 @@ import {characterThumb} from '../runner/avatar.js';
  */
 export const SETTINGS_PAGES = [
   {id: 'theme', title: 'Theme', icon: 'palette', about: 'Pick how In Track looks on this device.'},
+  {id: 'reminder', title: 'Daily reminder', icon: 'bell', about: 'A notification when a habit is still open.'},
   {id: 'cloud', title: 'Cloud account', icon: 'cloud', about: 'Sign in to keep your progress in the cloud.'},
   {id: 'migration', title: 'Cloud migration', icon: 'sync', about: "Move this device's data into your account."},
   {id: 'backup', title: 'Backup & data', icon: 'backup', about: 'Export, restore or reset your progress.'}
@@ -86,6 +91,7 @@ function settingsSummary(id, auth) {
     if (auth) return 'Signed in · ' + (auth.user?.email || '');
     return isCloudConfigured() ? 'Not signed in' : 'Not set up · data stays on this device';
   }
+  if (id === 'reminder') return !auth ? 'Sign in first' : reminder.status !== 'ready' ? 'A nudge when a habit is still open' : reminder.on ? 'Every day at ' + reminder.time : 'Off';
   if (id === 'migration') return auth ? 'Move local data to your account' : 'Sign in first';
   return 'Export, import or reset';
 }
@@ -113,7 +119,8 @@ function settingsList(auth) {
 function settingsPage(page, ctx) {
   const bodies = {
     theme: () => themeSection(),
-    cloud: () => cloudSection(ctx.auth, ctx.saveStatus),
+    reminder: () => reminderSection(ctx.auth),
+    cloud: () => cloudSection(ctx.auth, ctx.saveStatus) + (ctx.auth && !hasNewRules(ctx.s.data) ? waitingStep() : ''),
     migration: () => migrationSection(ctx.auth),
     backup: () => backupSection()
   };
@@ -248,6 +255,50 @@ function cloudSection(auth, saveStatus) {
     </section>`;
 }
 
+/** Signed in to a database without the new rules (services/schedule.js). */
+function waitingStep() {
+  return `
+    <section class="card form" aria-label="Database step">
+      <p class="muted profile-text"><b>One database step is waiting.</b> Rest days, days per habit, the comeback bonus and coins for quests
+        start once the file <b>2026-12-22_rest_days_and_quests.sql</b> has been run in Supabase. Until then your account keeps the earlier rules.</p>
+    </section>`;
+}
+
+// What is known about the reminder. Asked from the account each time the page opens.
+let reminder = {status: 'idle', time: '', on: false, note: ''};
+
+async function refreshReminder(api) {
+  reminder = {...reminder, status: 'loading', note: ''};
+  try {
+    reminder = {status: 'ready', note: '', ...await loadReminder()};
+  } catch (error) {
+    reminder = {...reminder, status: 'failed', note: cloudErrorMessage(error, 'Could not load the reminder', navigator.onLine)};
+  }
+  if (api.ui.tab === 'Profile' && !api.isEditing()) api.render();
+}
+
+function reminderSection(auth) {
+  const wrap = body => `
+    <section aria-label="Daily reminder">
+      <div class="card form">${body}</div>
+    </section>`;
+  if (!auth) return wrap('<p class="muted profile-text">The reminder is sent by your cloud account. Sign in first.</p>');
+  if (reminder.status === 'idle' || reminder.status === 'loading') return wrap('<p class="muted profile-text">Loading…</p>');
+  const problem = reminder.note || reminderSupport();
+  if (problem) return wrap(`<p class="muted profile-text">${esc(problem)}</p>`);
+  return `
+    <form class="card form" data-action="saveReminder" novalidate>
+      <div>
+        <label class="field-label" for="reminderTime">Time</label>
+        <input class="field" id="reminderTime" name="time" type="time" value="${esc(reminder.time || '18:00')}">
+      </div>
+      <p class="muted profile-text">You get one notification a day, and only when a habit planned for today is still open.
+        On Android you can tap Done in the notification itself.</p>
+      <button type="submit" class="btn primary block">${reminder.on ? 'Change time' : 'Switch on for this phone'}</button>
+      ${reminder.on ? '<button type="button" class="btn block" data-action="stopReminder">Switch off</button>' : ''}
+    </form>`;
+}
+
 function migrationSection(auth) {
   const body = auth
     ? `<p class="muted profile-text">Move this device's local routines, tasks, rewards, notes and focus presets into your signed-in account. Your XP, coins, streak and completion history are preserved for the protected migration step.</p>
@@ -359,9 +410,36 @@ export const actions = {
     }
   },
 
+  async saveReminder(form, _event, api) {
+    const time = String(new FormData(form).get('time') || '');
+    if (!/^\d{2}:\d{2}$/.test(time)) return api.toast('Pick a time first');
+    try {
+      await saveReminder(time);
+      reminder = {status: 'ready', time, on: true, note: ''};
+      api.render();
+      api.toast('Reminder on: every day at ' + time);
+    } catch (error) {
+      api.toast(cloudErrorMessage(error, 'Could not switch the reminder on', navigator.onLine));
+    }
+  },
+
+  async stopReminder(_el, _event, api) {
+    try {
+      await stopReminder();
+      reminder = {...reminder, on: false};
+      api.render();
+      api.toast('Reminder off on this phone');
+    } catch (error) {
+      api.toast(cloudErrorMessage(error, 'Could not switch the reminder off', navigator.onLine));
+    }
+  },
+
   async signOut(_el, _event, api) {
     try {
       await api.cloud.settle();
+      // The reminder belongs to the account. When this fails, signing out still goes on.
+      await stopReminder().catch(error => console.warn('Reminder not switched off', error));
+      reminder = {status: 'idle', time: '', on: false, note: ''};
       const result = await signOut();
       if (result.error) throw result.error;
       api.setAuth(null);
@@ -449,6 +527,7 @@ export const actions = {
     api.render();
     window.scrollTo(0, 0);
     document.getElementById('settingsBack')?.focus({preventScroll: true});
+    if (page.id === 'reminder' && api.getAuth()) refreshReminder(api);
   },
 
   /** Back to the main Profile page, with focus on the row you came from. */

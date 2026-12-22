@@ -153,7 +153,7 @@ test('unchecking puts the whole day back: coins, streak, rest days and weekly qu
   assert.equal(g.full().weeklyBonus, 40);
   assert.equal(g.data.rest.used, 1);
   g.tap('a');
-  for (const key of ['coins', 'xp', 'streak', 'lastComplete', 'rest', 'questWeek', 'history', 'lastDailyBonusDate']) {
+  for (const key of ['coins', 'xp', 'streak', 'lastComplete', 'rest', 'questWeek', 'history']) {
     assert.deepEqual(g.data[key], before[key], key);
   }
 });

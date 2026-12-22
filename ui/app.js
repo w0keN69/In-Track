@@ -72,7 +72,7 @@
 
 import {createStore} from '../core/store.js';
 import {loadState, saveState, persistStorage} from '../services/storage.js';
-import {refreshDailyState} from '../services/game.js';
+import {allTasks, refreshDailyState} from '../services/game.js';
 import {dueTasks} from '../services/schedule.js';
 import {getSession, hasSavedSession, isCloudConfigured, onAuthStateChange} from '../services/auth.js';
 import {closeDay, connectCloud} from '../services/cloudLink.js';
@@ -115,7 +115,7 @@ export const ui = {
   showLater: false,      // Today: the habits planned for other days are unfolded
   welcomeBack: null,     // comeback() card kept on Today after the first check-off, until the player leaves the tab
   shopTab: 'Locker',     // Shop segment: 'Locker' (runner looks) or 'Rewards'
-  profilePage: ''        // Profile settings sub-page ('theme', 'cloud', 'migration', 'backup'), '' = main page
+  profilePage: ''        // Profile settings sub-page ('theme', 'reminder', 'cloud', 'migration', 'backup'), '' = main page
 };
 
 let authSession = null;
@@ -784,10 +784,28 @@ function signalReady() {
   try { window.dispatchEvent(new Event('intrack:ready')); } catch (e) { /* the intro also gives up waiting on its own */ }
 }
 
+/**
+ * "Done" on the daily reminder: tick that habit, once. Signed in, this waits for the
+ * account first, because the habit may have been ticked on another device already.
+ */
+function tickFromReminder(id) {
+  const {data, completed} = store.get();
+  if (!allTasks(data).some(t => String(t.id) === id)) return toast('That habit is not there any more');
+  if (completed[localDateKey() + '_' + id]) return toast('Already done today');
+  if (ui.sheet) closeSheet();
+  ui.tab = 'Today';
+  render();
+  actions.toggleTask({dataset: {id}}, null, api);
+}
+const reminderDone = new URLSearchParams(location.search).get('done'); // handled at the end of init()
+navigator.serviceWorker?.addEventListener('message', event => {
+  if (event.data?.done) reconnect().then(() => tickFromReminder(String(event.data.done)));
+});
+
 /** Long-press shortcuts on the app icon (manifest.webmanifest) open the app with ?go=add, focus or race. */
 function openShortcut() {
   const go = new URLSearchParams(location.search).get('go');
-  if (!go) return;
+  if (!go && !reminderDone) return;
   history.replaceState(null, '', location.pathname); // so a reload doesn't open it again
   if (ui.sheet) return; // a new player makes their runner first
   if (go === 'race') actions.openRace(null, null, api);
@@ -829,6 +847,7 @@ async function init() {
       + ' You can carry on: everything is saved on this device.');
   }
   renderUnlessTyping();
+  if (reminderDone) tickFromReminder(reminderDone);
 }
 
 shopScreen.startRewardTicker(api); // one 1s interval for reward countdowns

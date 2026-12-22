@@ -57,6 +57,7 @@ const ASSETS = [
   './services/insights.js',
   './services/migration.js',
   './services/offline.js',
+  './services/reminder.js',
   './services/runner.js',
   './services/schedule.js',
   './services/sprint.js',
@@ -68,6 +69,7 @@ const ASSETS = [
   './ui/icons.js',
   './ui/intro.js',
   './ui/introTimeline.js',
+  './ui/share.js',
   './ui/styles.css',
   './ui/templates.js',
   './ui/theme.js',
@@ -99,6 +101,33 @@ self.addEventListener('install', event => {
       .then(cache => cache.addAll(ASSETS.map(url => new Request(url, { cache: 'reload' }))))
       .then(() => self.skipWaiting())
   );
+});
+
+// Daily reminder: the message comes from supabase/functions/remind as {title, body, habit}.
+self.addEventListener('push', event => {
+  let message = {};
+  try { message = event.data.json(); } catch { /* empty or unreadable: the general text below */ }
+  event.waitUntil(self.registration.showNotification(message.title || 'Your habits are waiting', {
+    body: message.body || 'Start with one.',
+    icon: 'public/icons/icon-192.png',
+    tag: 'daily-reminder', // a new reminder replaces the old one
+    data: {habit: message.habit || ''},
+    // Shown on Android. An iPhone only opens the app.
+    actions: message.habit ? [{action: 'done', title: 'Done'}, {action: 'open', title: 'Open app'}] : []
+  }));
+});
+
+// "Done" ticks the habit in the app itself, because only the app is signed in. An app that
+// is already open gets a message; otherwise it is opened with ?done=<habit>.
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const habit = event.action === 'done' ? event.notification.data?.habit : '';
+  event.waitUntil((async () => {
+    const [open] = await self.clients.matchAll({type: 'window', includeUncontrolled: true});
+    if (!open) return self.clients.openWindow('./' + (habit ? '?done=' + encodeURIComponent(habit) : ''));
+    if (habit) open.postMessage({done: habit});
+    return open.focus();
+  })());
 });
 
 // Activate: drop caches from older versions and take control of open pages.

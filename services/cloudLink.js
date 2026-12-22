@@ -2,6 +2,7 @@
 //
 //   connectCloud()        app start / sign-in / back online: send what is waiting, then load
 //   sendFocusBlocks()     finished focus blocks, each paid once
+//   sendRedeems()         rewards bought while signed out, paid by the account
 //   toggleCloudTask()     one check-off through the cloud's own complete_task function
 //   payAchievements()     claim newly reached achievements through unlock_achievement
 //   mergeCloud() and friends  pure functions that combine the two sides (unit-tested)
@@ -17,11 +18,14 @@
 import {ACHIEVEMENTS, achievementUnlocked, isFullDay, refreshDailyState} from './game.js';
 import {dueTasks} from './schedule.js';
 import {completeCloudTask} from './cloudGame.js';
-import {completeCloudFocus, latestFocusSession, unlockCloudAchievement} from './cloudRewards.js';
+import {
+  completeCloudFocus, latestFocusSession, latestRedemptionId, payCloudReward, unlockCloudAchievement
+} from './cloudRewards.js';
 import {loadCloudState, loadPlayerState} from './cloudSync.js';
 import {contentChanged, syncContent} from './contentSync.js';
 import {
-  offlineNotes, linkedUser, linkUser, noteCheck, noteFocusTry, settleCheck, settleFocus, settleAchievements
+  offlineNotes, linkedUser, linkUser, noteCheck, noteFocusTry, noteRedeemTry, settleCheck, settleFocus,
+  settleRedeem, settleAchievements
 } from './offline.js';
 import {localDateKey} from '../utils/date.js';
 
@@ -151,6 +155,29 @@ async function payFocus({presetId, minutes, round}) {
 }
 
 /**
+ * Rewards bought while signed out were paid with this device's copy of the coins, so the
+ * account pays for them now. Sent once each, with the same guard as focus blocks. When the
+ * account says no (too few coins, or the reward is gone), it is left at that: the reward was
+ * already enjoyed. Returns true when something was sent.
+ */
+async function sendRedeems() {
+  const {redeems} = offlineNotes();
+  for (const redeem of redeems) {
+    const newest = await latestRedemptionId();
+    if (redeem.before === undefined || redeem.before === newest) {
+      noteRedeemTry(redeem.id, newest);
+      try {
+        await payCloudReward(redeem.rewardId);
+      } catch (error) {
+        if (!/not enough coins|not found|still syncing/i.test(String(error?.message))) throw error;
+      }
+    }
+    settleRedeem(redeem.id);
+  }
+  return redeems.length > 0;
+}
+
+/**
  * Bring this device and the account together. `store` is the app's store: it is
  * read and changed while this runs, because the player can carry on meanwhile.
  * Returns {ready: true}, or {ready: false} when the account is empty but this
@@ -191,7 +218,8 @@ export async function connectCloud(session, store) {
   for (let round = 0; round < 4; round++) {
     const checksSent = await replayChecks(cloud);
     const focusSent = (await sendFocusBlocks()).size > 0;
-    if (!checksSent && !focusSent) break;
+    const redeemsSent = await sendRedeems(); // after the coins those earned
+    if (!checksSent && !focusSent && !redeemsSent) break;
     if (contentChanged(store.get().data, userId)) await syncContent(session, store);
     cloud = await loadCloudState(session);
   }

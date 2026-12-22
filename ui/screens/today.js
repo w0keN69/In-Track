@@ -150,12 +150,12 @@ function playerStrip(p, goal) {
         <div class="bar" role="progressbar" aria-label="XP towards level ${p.level + 1}"
           aria-valuemin="0" aria-valuemax="${p.xpNeeded}" aria-valuenow="${p.xpInLevel}"><i style="width:${p.pct}%"></i></div>
         ${goal ? `<p class="next-goal">${icon('flag', 14)}<span>${esc(goal.text)}</span></p>` : ''}
-        ${note ? `<p class="next-goal quiet">${icon(p.streak ? 'shield' : 'flame', 14)}<span>${esc(note)}</span></p>` : ''}
       </div>
       <div class="player-stats">
         ${p.streak || !p.best ? `<span class="player-stat streak">${icon('flame', 16)}<b>${p.streak}</b><span class="visually-hidden"> day streak</span></span>` : ''}
         <span class="player-stat coins">${icon('coin', 16)}<b>${p.coins}</b><span class="visually-hidden"> coins</span></span>
       </div>
+      ${note ? `<p class="next-goal streak-note">${icon(p.streak ? 'shield' : 'flame', 14)}<span>${esc(note)}</span></p>` : ''}
     </section>`;
 }
 

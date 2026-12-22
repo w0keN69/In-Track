@@ -32,6 +32,7 @@ import {raceState, resetRace, startRace, skipRace, tapSprint, celebrateFinish} f
 import {spriteStyle} from '../runner/sprites.js';
 import {SCENE_W, SCENE_H} from '../runner/scene.js';
 import {localDateKey} from '../../utils/date.js';
+import {sharePicture} from '../share.js';
 
 // ---------------------------------------------------------------------------
 // Shared pieces
@@ -145,6 +146,7 @@ function raceResult(r, best, m) {
       </section>
       ${raceTipLine(m)}
       <p class="race-note muted">Races give no coins. You earn those with habits and focus blocks.</p>
+      <button type="button" class="btn block" data-action="shareRace">${icon('share', 20)} Share this race</button>
       <div class="btn-row sheet-cta">
         <button type="button" class="btn" data-action="openTrain">Train</button>
         <button type="button" class="btn primary" data-action="startRace">Race again</button>
@@ -339,6 +341,17 @@ export const actions = {
     const now = performance.now();
     const touched = event.timeStamp;
     tapSprint(api, touched > now - 250 && touched <= now ? touched : now);
+  },
+
+  shareRace(_el, _event, api) {
+    const r = raceState();
+    if (r.status !== 'done' || !r.result) return undefined;
+    const s = api.store.get(), m = runnerModel(s.data, s.completed);
+    const distance = formatDistance(r.result.distance);
+    return sharePicture({
+      name: 'in-track-race', look: m.look, stage: m.stage, label: r.isBest ? 'New personal best' : 'My race', big: distance,
+      facts: [['Time', formatRaceTime(r.result.time)], ['Laps', String(r.result.laps)], ['Rank', m.rankName]]
+    }, api);
   },
 
   skipRace(_el, _event, api) {

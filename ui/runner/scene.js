@@ -64,6 +64,16 @@ const isLite = () => document.documentElement.classList.contains('lite');
 
 const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
+/** One still picture of a runner on the track, as a canvas of its own (for sharing). */
+export function sceneStill(look, stage) {
+  const canvas = document.createElement('canvas');
+  canvas.width = SCENE_W;
+  canvas.height = SCENE_H;
+  Object.assign(canvas.dataset, {runnerScene: 'still', look, stage: String(stage)});
+  drawCanvas(canvas, performance.now(), 0);
+  return canvas;
+}
+
 /** Call after every render: draws still scenes now and starts the loop if needed. */
 export function mountScenes() {
   watchVisibility();

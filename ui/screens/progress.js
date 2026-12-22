@@ -5,10 +5,11 @@
 //   render(ctx) -> HTML string for the whole screen, starting with its header.
 //   actions     -> {name(el, event, api)} handlers merged into the app registry.
 //
-// Read-only screen: no actions. Every number comes from services/insights.js,
+// Actions: shareWeek, a picture of this week to share. Every number comes from services/insights.js,
 // which counts check-offs, so days that were only partly done show up too.
 
-import {weekBars} from '../viewModel.js';
+import {runnerModel, weekBars} from '../viewModel.js';
+import {sharePicture} from '../share.js';
 import {esc, plural} from '../helpers.js';
 import {icon} from '../icons.js';
 import {formatDate} from '../../utils/date.js';
@@ -70,6 +71,7 @@ function chart(log) {
       <h2 class="card-title">This week</h2>
       <div class="week-bars">${columns}</div>
       ${versusLastWeek(weekCompare(log))}
+      <button type="button" class="btn block share-week" data-action="shareWeek">${icon('share', 20)} Share my week</button>
     </section>`;
 }
 
@@ -154,4 +156,19 @@ function dayRow(d) {
     </div>`;
 }
 
-export const actions = {};
+export const actions = {
+  /** This week as a picture: habits done, full days, streak and the seven days. */
+  shareWeek(_el, _event, api) {
+    const {data, completed} = api.store.get();
+    const log = dayLog(data, completed), {now} = weekCompare(log), m = runnerModel(data, completed);
+    return sharePicture({
+      name: 'in-track-week', look: m.look, stage: m.stage, label: 'My week', big: plural(now.habits, 'habit') + ' done',
+      facts: [
+        ['Full days', String(now.fullDays)],
+        data.streak ? ['Streak', plural(data.streak, 'day')] : ['Best streak', plural(bestStreak(data), 'day')],
+        ['XP earned', String(now.xp)]
+      ],
+      days: monthGrid(log, undefined, 1)
+    }, api);
+  }
+};

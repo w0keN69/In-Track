@@ -7,6 +7,11 @@
   "background_color": "#0D0505",
   "theme_color": "#0D0505",
   "description": "A focused productivity app for routines, quests, XP, rewards and streaks.",
+  "shortcuts": [
+    { "name": "Add a habit", "short_name": "Add", "url": "./?go=add", "icons": [{ "src": "public/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Start focus", "short_name": "Focus", "url": "./?go=focus", "icons": [{ "src": "public/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Race", "short_name": "Race", "url": "./?go=race", "icons": [{ "src": "public/icons/icon-192.png", "sizes": "192x192" }] }
+  ],
   "icons": [
     {
       "src": "public/icons/icon-192.png",

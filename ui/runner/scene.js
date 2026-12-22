@@ -40,6 +40,15 @@ const PUSH_OFF = [2, 5], PUSH_X = 66;
 const RIVAL_LIFT = 13;       // the rival runs one lane further away, so their feet are higher up
 const START_GAP = 46;        // how far beside you the rival waits before the start
 
+const CHEER_MS = 1300;       // how long the runner speeds up after a habit is checked
+const CHEER_SPEED = 9;       // m/s while cheering
+let cheerUntil = 0;
+
+/** A habit was checked: the runner on Today sprints for a moment. */
+export function cheerRunner() {
+  cheerUntil = performance.now() + CHEER_MS;
+}
+
 const scenes = new Map();   // scene name -> {scroll, frameClock, frame, tick, level, puffs, rivalClock, rivalX}
 let layers = null;          // pre-drawn static pieces (built once)
 let running = false;
@@ -54,6 +63,16 @@ const LITE_PREVIEW_GAP = 30;   // ms between two drawings
 const isLite = () => document.documentElement.classList.contains('lite');
 
 const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+/** One still picture of a runner on the track, as a canvas of its own (for sharing). */
+export function sceneStill(look, stage) {
+  const canvas = document.createElement('canvas');
+  canvas.width = SCENE_W;
+  canvas.height = SCENE_H;
+  Object.assign(canvas.dataset, {runnerScene: 'still', look, stage: String(stage)});
+  drawCanvas(canvas, performance.now(), 0);
+  return canvas;
+}
 
 /** Call after every render: draws still scenes now and starts the loop if needed. */
 export function mountScenes() {
@@ -130,7 +149,7 @@ function drawCanvas(canvas, now, dt) {
   }
 
   const race = name === 'race' ? currentRaceSample(now) : null;
-  const speed = race ? race.v : IDLE_SPEED;
+  const speed = race ? race.v : now < cheerUntil || name === 'moment' ? CHEER_SPEED : IDLE_SPEED;
   const moving = speed > 0.2;
   const moved = speed * PX_PER_METRE * dt;
   st.scroll += moved;

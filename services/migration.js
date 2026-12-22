@@ -4,6 +4,8 @@
 // trusted server-side gameplay/import RPCs are available.
 
 import {getClient} from './auth.js';
+import {loadAccountRules} from './cloudSync.js';
+import {cleanDays} from './schedule.js';
 
 function requireUser(session){
   const user=session?.user;
@@ -29,7 +31,16 @@ export async function inspectCloud(session){
   for(const table of tables)counts[table]=await countRows(client,table);
   const {data:migration,error}=await client.from('user_migrations').select('status,source_version,updated_at').maybeSingle();
   if(error)throw error;
-  return {counts,migration,empty:tables.every(t=>counts[t]===0)};
+  let empty=tables.every(t=>counts[t]===0);
+  if(!empty&&!migration){
+    // Habits may have been copied to the account without any progress (older versions
+    // did that right after signing in). With no XP and no check-offs there is nothing
+    // to overwrite: moving the device's data in only adds to it.
+    const {data:player,error:playerError}=await client.rpc('get_player_state');
+    if(playerError)throw playerError;
+    empty=!(Number(player?.xp)>0)&&!(Number(player?.coins)>0)&&await countRows(client,'task_completions')===0;
+  }
+  return {counts,migration,empty};
 }
 
 async function upsertTable(client,table,rows){
@@ -55,6 +66,7 @@ export async function migrateLocalContent(session,localData){
   if(routineError)throw routineError;
   const routineMap=new Map((cloudRoutines||[]).map(r=>[r.local_id,r.id]));
 
+  const storesDays=await loadAccountRules()>=2; // the column for planned weekdays
   const taskRows=[];
   routines.forEach(([name,tasks],routineIndex)=>{
     const routineId=routineMap.get(routineLocalId(name,routineIndex));
@@ -64,7 +76,7 @@ export async function migrateLocalContent(session,localData){
         priority:task.priority||'medium',difficulty:task.difficulty||'easy',
         xp_reward:task.difficulty==='hard'?20:task.difficulty==='medium'?10:5,
         coin_reward:task.difficulty==='hard'?10:task.difficulty==='medium'?5:2,
-        sort_order:index,archived:false
+        sort_order:index,archived:false,...(storesDays?{days:cleanDays(task.days)}:{})
       });
     });
   });

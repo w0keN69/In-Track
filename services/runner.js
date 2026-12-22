@@ -15,7 +15,7 @@
 // are not stored, so changing the numbers below never loses anything.
 // Training point numbers approved by Tiaan on 2026-12-18.
 
-import {levelFromXp, xpAtLevel} from './game.js';
+import {levelFromXp, xpAtLevel, isFullDay} from './game.js';
 import {localDateKey} from '../utils/date.js';
 import {normalizeAvatar} from './avatar.js';
 import {sprintBoost, cleanSprints} from './sprint.js';
@@ -127,10 +127,10 @@ function cleanRun(x) {
 // Progress -> training points, body stage, looks
 // ---------------------------------------------------------------------------
 
-/** Highest streak ever seen: today's streak or any day in history. */
+/** Highest streak ever seen: today's streak, any day in history, or the best the cloud remembers. */
 export function bestStreak(data) {
   const fromHistory = (data.history || []).reduce((m, h) => Math.max(m, Number(h.streak) || 0), 0);
-  return Math.max(Number(data.streak) || 0, fromHistory);
+  return Math.max(Number(data.streak) || 0, Number(data.bestStreak) || 0, fromHistory);
 }
 
 /**
@@ -142,7 +142,7 @@ export function bestStreak(data) {
 export function trainingPoints(data, completed) {
   const checks = Object.keys(completed || {}).filter(k => completed[k]).length;
   const focus = (data.focusSessions || []).length;
-  const history = data.history || [];
+  const history = (data.history || []).filter(isFullDay);
   const fullDays = history.length * 2;
   const streakBonus = history.reduce((sum, h) => sum + ({3: 1, 7: 2, 14: 3, 30: 5}[Number(h.streak)] || 0), 0);
   return checks + focus + fullDays + streakBonus;
@@ -334,6 +334,27 @@ export function simulateRace(build, form = 0, sprints = []) {
     topSpeed: round(p.topSpeed, 2),
     samples
   };
+}
+
+/**
+ * What would add the most distance to a race run with this build and form:
+ *   {kind: 'form', metres}          finishing today's open habits
+ *   {kind: 'points', metres, stat}  spending the `free` training points on one stat
+ *   {kind: 'next', metres, stat}    the best stat for the next point earned
+ * or null when nothing would (everything done and every stat full).
+ */
+export function raceTip(build, form, free = 0) {
+  const now = simulateRace(build, form).distance;
+  const options = [];
+  if (form < 1) options.push({kind: 'form', metres: simulateRace(build, 1).distance - now});
+  const spend = free > 0 ? free : 1;
+  for (const stat of STAT_KEYS) {
+    const value = Math.min(STAT_MAX, clampStat(build[stat]) + spend);
+    if (value === clampStat(build[stat])) continue;
+    options.push({kind: free > 0 ? 'points' : 'next', stat, metres: simulateRace({...build, [stat]: value}, form).distance - now});
+  }
+  const best = options.reduce((a, b) => (!a || b.metres > a.metres ? b : a), null);
+  return best && best.metres > 0 ? best : null;
 }
 
 /** Position, speed and stamina at time t (s), read from the samples (linear between them). */

@@ -46,6 +46,15 @@ const PATHS = {
   // Finish flag on a pole (personal best).
   flag: '<path d="M5.5 21V4"/><path d="M5.5 4h12l-2.5 4 2.5 4h-12"/>',
 
+  // Shield (rest days keeping the streak).
+  shield: '<path d="M12 3.5 5 6v5.5c0 4.3 2.9 7.4 7 9 4.1-1.6 7-4.700 7-9V6z"/>',
+
+  // Bell (daily reminder).
+  bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/>',
+
+  // Arrow out of a tray (share).
+  share: '<path d="M12 14.5v-11M8 7l4-4 4 4"/><path d="M5 12v6.5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V12"/>',
+
   // Lightning bolt (race).
   bolt: '<path d="M13 2.5 5 13.5h6l-1 8 8-11h-6l1-8z"/>',
 

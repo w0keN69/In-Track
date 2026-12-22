@@ -2,19 +2,50 @@
 // No Supabase secrets are stored in the repository.
 // Configure window.INTRACK_SUPABASE_CONFIG before enabling cloud auth.
 
+const REQUEST_TIMEOUT_MS=12000;
+/**
+ * fetch() for the Supabase client, with two guards:
+ * - A request that never answers would hold up everything behind it, so it is stopped.
+ *   The timer runs until the whole answer is in, not only its first part.
+ * - While a sign-in can't be renewed (a short connection drop), the library asks for data
+ *   as a visitor, and the server then answers "nothing there" instead of an error. The app
+ *   never reads data as a visitor, so that counts as "can't be reached".
+ */
+async function guardedFetch(input,options={}){
+  const url=String(input?.url||input), key=window.INTRACK_SUPABASE_CONFIG?.anonKey;
+  if(url.includes('/rest/v1/')&&new Headers(options.headers).get('Authorization')==='Bearer '+key)
+    throw new TypeError('Failed to fetch: the sign-in is not ready.');
+  const stop=new AbortController();
+  const timer=setTimeout(()=>stop.abort(new Error('The request timed out.')),REQUEST_TIMEOUT_MS);
+  options.signal?.addEventListener('abort',()=>stop.abort(options.signal.reason));
+  try{
+    const reply=await fetch(input,{...options,signal:stop.signal});
+    const body=await reply.arrayBuffer();
+    return new Response(body.byteLength?body:null,{status:reply.status,statusText:reply.statusText,headers:reply.headers});
+  }finally{clearTimeout(timer);}
+}
+
 let clientPromise=null;
+let loadTries=0;
 export async function getClient(){
   const cfg=window.INTRACK_SUPABASE_CONFIG;
   if(!cfg?.url||!cfg?.anonKey)return null;
   if(!clientPromise){
-    clientPromise=import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm')
-      .then(({createClient})=>createClient(cfg.url,cfg.anonKey));
+    // Browsers may remember a failed import, so a retry (after starting offline) uses a slightly different address.
+    const url='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'+(loadTries?'?retry='+loadTries:'');
+    loadTries++;
+    clientPromise=import(url).then(({createClient})=>createClient(cfg.url,cfg.anonKey,{global:{fetch:guardedFetch}}));
+    clientPromise.catch(()=>{clientPromise=null;});
   }
   return clientPromise;
 }
 export async function getSession(){
   const client=await getClient(); if(!client)return null;
   const {data,error}=await client.auth.getSession(); if(error)throw error; return data.session||null;
+}
+/** True when this browser holds a saved sign-in, known at once, before the sign-in library has loaded. */
+export function hasSavedSession(){
+  try{return Object.keys(localStorage).some(key=>/^sb-.+-auth-token$/.test(key));}catch{return false;}
 }
 export async function signUp(email,password,displayName=''){
   const client=await getClient(); if(!client)throw new Error('Cloud authentication is not configured yet.');

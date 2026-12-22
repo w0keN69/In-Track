@@ -1,4 +1,5 @@
 import {defaultRunner,normalizeRunner} from '../services/runner.js';
+import {cleanDays} from '../services/schedule.js';
 
 export const STORAGE_KEY='productivityRPG_v2';
 export const STORAGE_VERSION=5;
@@ -12,7 +13,24 @@ export const defaultData={
     Evening:[{id:'e1',name:'Prepare for tomorrow',priority:'medium',difficulty:'medium'},{id:'e2',name:'Quick room reset',priority:'low',difficulty:'easy'}]
   },
   rewards:[{id:'r1',name:'1 hour gaming',cost:100,timeLimit:60},{id:'r2',name:'Movie night',cost:300,timeLimit:120}],
-  history:[],rewardHistory:[],activeRewards:[],notes:[],focusSessions:[],achievementRewards:[],focusPresets:[{id:'study',name:'Study',work:30,break:10,rounds:3}],
+  bestStreak:0,history:[],rewardHistory:[],activeRewards:[],notes:[],focusSessions:[],achievementRewards:[],focusPresets:[{id:'study',name:'Study',work:30,break:10,rounds:3}],
+  // Which game rules count here: 2 the current ones, 1 an account whose database does not have them yet
+  // (services/schedule.js), null not known yet.
+  rules:null,
+  // Rest days used in the week that starts on `week` (a Monday).
+  rest:{week:null,used:0},
+  // A streak that just ended (0: none): the next habit earns the comeback bonus. comebackDay {date,streak} is
+  // the day it was earned, comebacks how often.
+  lostStreak:0,comebackDay:null,comebacks:0,
+  // The day the daily quest was paid, the Monday of the week the weekly quest was paid.
+  questDay:null,questWeek:null,
+  // What finishing today changed, so unchecking a habit can put it back (services/game.js finishDay).
+  dayUndo:null,
+  // One-time cards already dealt with on this device: {comeback: key, recap: Monday's date,
+  // achievementsLinked: true once cloud achievements are tracked (services/cloudLink.js)}.
+  journey:{comeback:null,recap:null,achievementsLinked:false},
+  // Fingerprints of the habits, rewards and notes at the last cloud sync (services/contentSync.js), null before the first.
+  cloudBase:null,
   // Track runner mini game (look, stat build, races). Local to this device for now.
   runner:defaultRunner()
 };
@@ -35,6 +53,25 @@ export function normalizeData(raw){
   d.focusSessions=Array.isArray(raw.focusSessions)?raw.focusSessions:[];
   d.focusPresets=Array.isArray(raw.focusPresets)&&raw.focusPresets.length?raw.focusPresets:d.focusPresets;
   d.achievementRewards=Array.isArray(raw.achievementRewards)?raw.achievementRewards:[];
+  d.bestStreak=Math.max(0,Number(raw.bestStreak)||0);
+  const text=value=>typeof value==='string'?value:null;
+  d.journey={comeback:text(raw.journey?.comeback),recap:text(raw.journey?.recap),achievementsLinked:!!raw.journey?.achievementsLinked};
+  const count=value=>Math.max(0,Math.floor(Number(value))||0), withDate=value=>value&&typeof value==='object'&&typeof value.date==='string'?value:null;
+  const restOf=value=>({week:text(value?.week),used:Math.min(2,count(value?.used))});
+  d.rules=raw.rules===1||raw.rules===2?raw.rules:null;
+  d.rest=restOf(raw.rest);
+  d.lostStreak=count(raw.lostStreak); d.comebacks=count(raw.comebacks);
+  d.comebackDay=withDate(raw.comebackDay)?{date:raw.comebackDay.date,streak:count(raw.comebackDay.streak)}:null;
+  d.questDay=text(raw.questDay); d.questWeek=text(raw.questWeek);
+  const undo=withDate(raw.dayUndo);
+  d.dayUndo=undo?{date:undo.date,streak:count(undo.streak),lastComplete:text(undo.lastComplete),rest:restOf(undo.rest),questWeek:text(undo.questWeek),coins:count(undo.coins)}:null;
+  for(const list of Object.values(d.routines))for(const task of Array.isArray(list)?list:[]){
+    if(!task||typeof task!=='object'||!('days' in task))continue;
+    const days=cleanDays(task.days);
+    if(days)task.days=days;else delete task.days; // planned every day
+  }
+  const base=raw.cloudBase, isMap=value=>!!value&&typeof value==='object'&&!Array.isArray(value);
+  d.cloudBase=isMap(base)&&typeof base.user==='string'&&Array.isArray(base.routines)&&['tasks','rewards','focusPresets','notes'].every(kind=>isMap(base[kind]))?base:null;
   d.runner=normalizeRunner(raw.runner);
   d.selectedRoutine=d.routines[d.selectedRoutine]?d.selectedRoutine:Object.keys(d.routines)[0]||'Morning';
   return d;

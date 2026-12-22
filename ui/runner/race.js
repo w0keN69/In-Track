@@ -21,6 +21,7 @@ import {
 import {SPRINTS, RATINGS, meterPosition, judgeTap, sprintLength, sprintPower} from '../../services/sprint.js';
 import {localDateKey} from '../../utils/date.js';
 import {runnerModel} from '../viewModel.js';
+import {buzz} from '../feedback.js';
 
 const MAX_PLAYBACK_S = 25;
 const SETTLE_S = 1;          // real seconds after the start before the first sprint is ready
@@ -39,6 +40,8 @@ const race = {
   date: null,        // day this race was saved under
   rival: null,       // rivalFor() output, or null before the first race
   passedBest: false,
+  lap: 1,            // lap last called out
+  unseen: false,     // finished while the race sheet was closed: show the result when it opens again
   api: null
 };
 
@@ -81,6 +84,8 @@ export function startRace(api) {
   race.meterFrom = race.startedAt + SETTLE_S * 1000;
   race.speedUp = Math.max(1.5, result.time / MAX_PLAYBACK_S);
   race.passedBest = false;
+  race.lap = 1;
+  race.unseen = false;
   race.api = api;
   api.render();
   callOut('Go!', 'go');
@@ -96,6 +101,7 @@ export function skipRace(api) {
   if (race.status !== 'running') return;
   race.status = 'done';
   api.render();
+  celebrateFinish();
 }
 
 /** The sprint button was pressed at `now` (performance.now() clock). */
@@ -118,6 +124,7 @@ export function tapSprint(api, now) {
     api.save();
   }
   callOut(RATINGS[rating].name + '!', rating);
+  buzz(rating === 'perfect' ? [15, 30, 35] : 15);
   writeSprint(now);
 }
 
@@ -178,13 +185,36 @@ export function raceTick(now) {
     lastNumbers = now;
     writeHud(sample, raceTime(now));
     writeGap(sample, now);
+    const lap = Math.floor(sample.d / LAP_M) + 1;
+    if (lap > race.lap) {
+      race.lap = lap;
+      callOut('Lap ' + lap, 'go');
+    }
   }
   writeSprint(now);
   if (raceTime(now) >= race.result.time) {
     race.status = 'done';
+    race.unseen = !document.querySelector('.sheet[data-sheet="race"]');
     // The race sheet has no text fields, but never re-render under someone typing.
     if (race.api && !race.api.isEditing()) race.api.render();
+    if (!race.unseen) celebrateFinish();
   }
+}
+
+/** The finish: a buzz, and the distance counts up from zero. */
+export function celebrateFinish() {
+  race.unseen = false;
+  buzz(race.isBest ? [40, 50, 40, 50, 120] : 40);
+  const el = document.querySelector('[data-race-total]');
+  if (!el || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  const total = race.result.distance, from = performance.now(), DURATION = 900;
+  const step = now => {
+    if (!el.isConnected) return;   // re-rendered or closed meanwhile
+    const part = Math.max(0, Math.min(1, (now - from) / DURATION));
+    el.textContent = formatDistance(total * (1 - (1 - part) ** 3));
+    if (part < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 }
 
 // ---------------------------------------------------------------------------

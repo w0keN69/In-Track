@@ -17,6 +17,7 @@
 import {esc, formatDateTime, formatRemaining, cloudErrorMessage, plural, newId} from '../helpers.js';
 import {icon} from '../icons.js';
 import {redeemCloudReward} from '../../services/cloudRewards.js';
+import {linkedUser, noteRedeem, signedOutHere} from '../../services/offline.js';
 import {localDateKey} from '../../utils/date.js';
 import {locker} from '../sheets/runner.js';
 
@@ -219,11 +220,14 @@ export const actions = {
     const r = d.rewards.find(x => String(x.id) === id);
     if (!r) return;
 
-    if (api.getAuth()) {
+    // Coins belong to the account: spending them offline would be undone at the next sync.
+    if (linkedUser() && !signedOutHere() && !api.cloud.ready()) return api.toast('Connect to the internet to redeem a reward.');
+    if (api.cloud.ready()) {
       if (pendingCloud.has(id)) return;
       pendingCloud.add(id);
       try {
-        const result = await redeemCloudReward(r.cloudId || id);
+        // In line with the check-offs, so a reply can't overwrite the new coin total.
+        const result = await api.cloud.run(() => redeemCloudReward(r.cloudId || id));
         // Write into the data as it is now, not the copy read before the request.
         const d = api.store.get().data;
         d.coins = Math.max(0, d.coins - (Number(result.cost) || r.cost));
@@ -260,8 +264,10 @@ export const actions = {
     const now = Date.now();
     const timeLimit = Number(r.timeLimit) || 0;
     d.coins -= r.cost;
+    const historyId = newId('rh', now);
+    if (linkedUser()) noteRedeem({id: historyId, rewardId: r.cloudId || id}); // the account pays at the next sign-in
     d.rewardHistory.push({
-      id: newId('rh', now),
+      id: historyId,
       name: r.name,
       cost: r.cost,
       timeLimit: r.timeLimit || null,
@@ -289,8 +295,11 @@ export const actions = {
     const form = new FormData(el);
     const name = String(form.get('name') || '').trim();
     const cost = Number(form.get('cost'));
-    const timeLimit = Number(form.get('time')) || null;
+    const timeLimit = Math.round(Number(form.get('time'))) || null;
     if (!name || !(cost >= 1)) return api.toast('Enter a reward name and valid cost');
+    // The cloud refuses names over 120 characters and negative times, which would block all syncing.
+    if (name.length > 120) return api.toast('Use a shorter name (up to 120 characters)');
+    if (timeLimit !== null && timeLimit < 1) return api.toast('The time limit must be 1 minute or more');
     d.rewards.push({id: newId('r'), name, cost: Math.round(cost), timeLimit});
     api.save();
     api.render();

@@ -10,12 +10,16 @@ export function esc(s) {
 // Browsers word a "could not reach the server at all" error differently:
 // Chrome "Failed to fetch", Safari "Load failed", Firefox "NetworkError when
 // attempting to fetch resource". Supabase passes these through unchanged.
-const NETWORK_ERROR = /failed to fetch|load failed|networkerror|network request failed/i;
+// A request that took too long is stopped by services/auth.js ("timed out").
+const NETWORK_ERROR = /failed to fetch|load failed|networkerror|network request failed|timed out|aborted/i;
 
 export const OFFLINE_MESSAGE = "You're offline. Connect to the internet and try again.";
 export const CLOUD_ASLEEP_MESSAGE =
   'Cloud is asleep. Supabase pauses free projects after about a week without use. ' +
   'Switch it back on in your Supabase dashboard, wait a few minutes, then try again.';
+
+/** True when the server could not be reached at all (offline, or a paused Supabase project). */
+export const isNetworkError = error => NETWORK_ERROR.test(String(error?.message || '')) || /dynamically imported module|importing a module/i.test(String(error?.message || ''));
 
 /**
  * Turn a cloud error into a message a person can act on.

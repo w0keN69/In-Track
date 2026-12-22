@@ -17,7 +17,8 @@
 //   setAddView      templates <-> custom form        data-view ('templates' | 'custom')
 //   pickRoutine     routine select in the add sheet  (select value)
 //   addTemplate     add a template tile's habit      data-template (template name)
-//   addCustom       add from the custom form         <form> fields name, routine, priority, difficulty
+//   addCustom       add from the custom form         <form> fields name, routine, priority, difficulty, days
+//   pickDays        a weekday was switched on or off (updates the hint under the days)
 //   openEdit        open the edit sheet for a habit  data-id
 //   saveEdit        save the edit form               <form data-id> fields as addCustom
 //   deleteTask      delete a habit (confirms)        data-id
@@ -28,7 +29,9 @@
 // esc()-ed data-* attributes and option values, and are read back from
 // el.dataset / el.value. They are never used to build selectors.
 
-import {XP} from '../../services/game.js';
+import {XP, settleToday} from '../../services/game.js';
+import {cleanDays, daysLabel, hasNewRules, isDue} from '../../services/schedule.js';
+import {indexChecks, taskStats, habitCalendar} from '../../services/insights.js';
 import {localDateKey} from '../../utils/date.js';
 import {esc, ALL_FILTER, newId, routineNameProblem} from '../helpers.js';
 import {icon} from '../icons.js';
@@ -126,7 +129,33 @@ const priorityFace = option => `<span class="dot ${option.value}"></span>${optio
 const difficultyFace = option => `${option.label}<small>+${XP[option.value]} XP</small>`;
 
 /**
- * Name, routine, priority and difficulty fields shared by the custom and edit forms.
+ * Seven on/off buttons, Monday first. All on = every day. Not shown while the
+ * account's database can't store them yet (Profile > Cloud account says why).
+ */
+function dayPicker(prefix, data, days) {
+  if (!hasNewRules(data)) return '';
+  const picked = cleanDays(days) || [1, 2, 3, 4, 5, 6, 7];
+  const names = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  return `
+    <fieldset class="fieldset">
+      <legend class="field-label">Days</legend>
+      <div class="day-picker">
+        ${names.map((name, i) => `
+          <label class="day-toggle">
+            <input type="checkbox" id="${prefix}Day${i + 1}" name="days" value="${i + 1}" data-action="pickDays"
+              aria-label="${name}"${picked.includes(i + 1) ? ' checked' : ''}>
+            <span aria-hidden="true">${name[0]}</span>
+          </label>`).join('')}
+      </div>
+      <p class="field-hint" data-days-hint>${daysHint(days)}</p>
+    </fieldset>`;
+}
+
+const daysHint = days => (cleanDays(days)
+  ? daysLabel(days) + '. The other days don\'t count for your full day or streak.' : 'Every day');
+
+/**
+ * Name, routine, days, priority and difficulty fields shared by the custom and edit forms.
  * `prefix` keeps ids unique per form so app.js can restore focus after a re-render.
  */
 function habitFields(prefix, data, values, lockDifficulty = false) {
@@ -140,6 +169,7 @@ function habitFields(prefix, data, values, lockDifficulty = false) {
       <label class="field-label" for="${prefix}Routine">Routine</label>
       <select class="field" id="${prefix}Routine" name="routine">${routineOptions(data, values.routine)}</select>
     </div>
+    ${dayPicker(prefix, data, values.days)}
     ${segmented(prefix + 'Priority', 'priority', 'Priority', PRIORITIES, values.priority, priorityFace)}
     ${segmented(prefix + 'Difficulty', 'difficulty', 'Difficulty', DIFFICULTIES, values.difficulty, difficultyFace,
       lockDifficulty ? {disabled: true, hint: LOCKED_DIFFICULTY_HINT} : {})}`;
@@ -154,7 +184,12 @@ function readHabitForm(form, data, api, fallbackRoutine = null) {
   const fields = new FormData(form);
   const name = String(fields.get('name') || '').trim();
   if (!name) {
-    api.toast('Enter a task name');
+    api.toast('Enter a habit name');
+    return null;
+  }
+  const days = fields.getAll('days').map(Number);
+  if (hasNewRules(data) && !days.length) {
+    api.toast('Pick at least one day');
     return null;
   }
   const picked = String(fields.get('routine'));
@@ -164,8 +199,16 @@ function readHabitForm(form, data, api, fallbackRoutine = null) {
     name,
     routine: hasRoutine(data, picked) ? picked : (fallbackRoutine || targetRoutine(data, null)),
     priority: isPriority(priority) ? priority : 'medium',
-    difficulty: isDifficulty(difficulty) ? difficulty : 'medium'
+    difficulty: isDifficulty(difficulty) ? difficulty : 'medium',
+    days: cleanDays(days)
   };
+}
+
+/** The habit's planned days, left as they are while they can't be picked. No `days` = every day. */
+function applyDays(data, task, days) {
+  if (!hasNewRules(data)) return;
+  if (days) task.days = days;
+  else delete task.days;
 }
 
 // ---------------------------------------------------------------------------
@@ -214,13 +257,33 @@ function customForm(data, routine) {
   return `
     <div>
       <h2 class="sheet-title">Create custom habit</h2>
-      <p class="sheet-sub">A daily check-off in the routine you choose.</p>
+      <p class="sheet-sub">A check-off in the routine you choose.</p>
     </div>
     <form class="form" data-action="addCustom" novalidate>
       ${habitFields('habit', data, {name: '', routine, priority: 'medium', difficulty: 'medium'})}
       <button type="submit" class="btn primary block">Add habit</button>
       <button type="button" class="btn ghost block" data-action="setAddView" data-view="templates">Back to templates</button>
     </form>`;
+}
+
+/** This habit's own record: days in a row, best run, total, and the last five weeks. */
+function habitRecord(data, completed, task) {
+  const {byHabit} = indexChecks(completed), dates = byHabit.get(String(task.id));
+  const st = taskStats(data, task, byHabit);
+  if (!st.total) return '';
+  const cells = habitCalendar(dates).map(c =>
+    `<i class="day-cell${c.done ? ' full' : ''}${c.isToday ? ' today' : ''}${c.future ? ' future' : ''}"></i>`).join('');
+  return `
+    <section class="card habit-record" aria-label="This habit's record">
+      <div class="record-totals">
+        <div><b>${st.chain}</b><span class="muted">in a row</span></div>
+        <div><b>${st.best}</b><span class="muted">best run</span></div>
+        <div><b>${st.total}</b><span class="muted">times done</span></div>
+      </div>
+      <div class="day-grid" role="img" aria-label="Done ${st.last30} of ${st.planned30} times in the last 30 days">
+        ${'MTWTFSS'.split('').map(d => `<span>${d}</span>`).join('')}${cells}
+      </div>
+    </section>`;
 }
 
 export function editHabit(ctx) {
@@ -239,14 +302,16 @@ export function editHabit(ctx) {
   const values = {
     name: task.name,
     routine,
+    days: task.days,
     priority: isPriority(task.priority) ? task.priority : 'medium',
     difficulty: isDifficulty(task.difficulty) ? task.difficulty : 'easy' // same fallback as the Today row
   };
   return `
     <div>
       <h2 class="sheet-title">Edit habit</h2>
-      <p class="sheet-sub">Rename it, change its rewards or move it to another routine.</p>
+      <p class="sheet-sub">Rename it, choose its days or move it to another routine.</p>
     </div>
+    ${habitRecord(data, ctx.s.completed, task)}
     <form class="form" data-action="saveEdit" data-id="${esc(task.id)}" novalidate>
       ${habitFields('edit', data, values, isCompletedToday(ctx.s.completed, task.id))}
       <button type="submit" class="btn primary block">Save changes</button>
@@ -282,6 +347,19 @@ export function routine(ctx) {
 // ---------------------------------------------------------------------------
 // Actions
 // ---------------------------------------------------------------------------
+
+/**
+ * A habit that was deleted, or planned for other days, may have been the last one still
+ * open today: then the day is finished. Returns text for the toast. Signed in, the
+ * cloud decides this.
+ */
+function finishAfterChange(api) {
+  if (api.cloud.ready()) return '';
+  const s = api.store.get();
+  const paid = settleToday(s.data, s.completed);
+  if (!paid) return '';
+  return (paid.dayBonus ? '. Day complete: +' : '. Daily quest done: +') + paid.coinGain + ' coins';
+}
 
 export const actions = {
   /** FAB, empty states: open the add sheet on the templates view. */
@@ -319,7 +397,7 @@ export const actions = {
     api.save();
     revealRoutine(api.ui, routineName);
     api.closeSheet();
-    api.toast('Task added');
+    api.toast('Habit added');
   },
 
   addCustom(form, _event, api) {
@@ -328,13 +406,20 @@ export const actions = {
     if (!habit) return;
     if (!habit.routine) return api.toast('Add a routine first');
     data.selectedRoutine = habit.routine;
-    data.routines[habit.routine].push({
-      id: newId('t'), name: habit.name, priority: habit.priority, difficulty: habit.difficulty
-    });
+    const task = {id: newId('t'), name: habit.name, priority: habit.priority, difficulty: habit.difficulty};
+    applyDays(data, task, habit.days);
+    data.routines[habit.routine].push(task);
     api.save();
     revealRoutine(api.ui, habit.routine);
     api.closeSheet();
-    api.toast('Task added');
+    api.toast(isDue(data, task, localDateKey()) ? 'Habit added' : 'Habit added for ' + daysLabel(task.days));
+  },
+
+  /** No re-render: the form keeps what was typed. */
+  pickDays(el) {
+    const form = el.closest('form');
+    const days = new FormData(form).getAll('days').map(Number);
+    form.querySelector('[data-days-hint]').textContent = days.length ? daysHint(days) : 'Pick at least one day';
   },
 
   openEdit(el, _event, api) {
@@ -369,14 +454,16 @@ export const actions = {
     task.name = habit.name;
     task.priority = habit.priority;
     task.difficulty = habit.difficulty;
+    applyDays(data, task, habit.days);
     if (habit.routine !== from) {
       data.routines[from].splice(index, 1);
       data.routines[habit.routine].push(task);
       revealRoutine(api.ui, habit.routine);
     }
+    const day = finishAfterChange(api);
     api.save();
     api.closeSheet();
-    api.toast('Task updated');
+    api.toast('Habit updated' + day);
   },
 
   deleteTask(el, _event, api) {
@@ -385,10 +472,11 @@ export const actions = {
     if (!found) return;
     if (!confirm('Delete "' + found.task.name + '"?')) return;
     data.routines[found.routine].splice(found.index, 1);
+    const day = finishAfterChange(api);
     api.save();
     if (api.ui.sheet === 'editHabit') api.closeSheet();
     else api.render();
-    api.toast('Task deleted');
+    api.toast('Habit deleted' + day);
   },
 
   /**
@@ -422,8 +510,9 @@ export const actions = {
     if (!hasRoutine(data, data.selectedRoutine)) data.selectedRoutine = Object.keys(data.routines)[0];
     if (api.ui.filter === name) api.ui.filter = ALL_FILTER;
     api.ui.collapsed.delete(name);
+    const day = finishAfterChange(api);
     api.save();
     api.render();
-    api.toast('Routine deleted');
+    api.toast('Routine deleted' + day);
   }
 };

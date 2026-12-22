@@ -4,6 +4,7 @@ import {esc,isoWeek,isoWeekYear,formatRemaining} from '../ui/helpers.js';
 import {playerModel,todayModel,questModel,weekBars,achievementModel} from '../ui/viewModel.js';
 import {defaultData,clone} from '../data/defaults.js';
 import {taskKey} from '../services/game.js';
+import {localDateKey} from '../utils/date.js';
 
 const task=(id,extra={})=>({id,name:'T '+id,priority:'low',difficulty:'easy',...extra});
 const sample=()=>({...clone(defaultData),routines:{Morning:[task('a'),task('b')],'Work / Study':[task('c')]}});
@@ -83,10 +84,27 @@ test('questModel',()=>{
   const d={...sample(),routines:{M:[task('a'),task('b'),task('c'),task('d'),task('e')]}};
   const completed={};
   for(const id of 'abcde')completed[taskKey(id)]=true;
+  d.history=[{date:localDateKey(),done:5,total:5}];
   const q=questModel(d,completed);
-  assert.equal(q.daily.pct,100);assert.equal(q.daily.target,3);assert.equal(q.daily.done,3);
-  assert.equal(q.weekly.target,100);assert.equal(q.weekly.xp,0);assert.equal(q.weekly.pct,0);
+  assert.deepEqual(q.daily,{done:3,target:3,finished:true,pct:100,coins:5,paid:false});
+  assert.deepEqual(q.weekly,{done:1,target:5,finished:false,pct:20,coins:40,paid:false});
   assert.equal(typeof q.week,'number');
+  // An account whose database can't pay quests yet shows the progress, not the coins.
+  assert.equal(questModel({...d,rules:1},completed).daily.coins,0);
+});
+
+test('habits planned for other days wait below and do not count',()=>{
+  const d={...sample(),routines:{Morning:[task('a',{days:[2]}),task('b',{days:[1,3]})],Gym:[task('c',{days:[6]})]}},k='2026-12-15'; // a Tuesday
+  const m=todayModel(d,{},'',k);
+  assert.equal(m.total,1);assert.equal(m.habits,3);
+  assert.deepEqual(m.groups.map(g=>g.name),['Morning']);
+  assert.deepEqual(m.later.map(t=>t.id),['b','c']);
+  assert.equal(m.later[0].days,'Mon, Wed');
+  // Done anyway: it shows with the others, but the day still counts one habit.
+  const extra=todayModel(d,{[k+'_b']:true},'',k);
+  assert.deepEqual(extra.groups[0].tasks.map(t=>t.id),['a','b']);
+  assert.equal(extra.total,1);assert.equal(extra.done,0);
+  assert.equal(todayModel({...d,rules:1},{},'',k).total,3,'with the old rules every habit counts every day');
 });
 
 test('achievementModel',()=>{

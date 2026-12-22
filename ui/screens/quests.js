@@ -1,15 +1,18 @@
-// Quests screen: daily and weekly quest cards and the achievements grid.
+// Quests screen: daily and weekly quest cards, lifetime milestones and the
+// achievements grid.
 //
 // Module contract (full version at the top of ui/app.js):
 //   render(ctx) -> HTML string for the whole screen, starting with its header.
 //   actions     -> {name(el, event, api)} handlers merged into the app registry.
 //
 // This screen is read-only: no actions. Rewards are granted by services/game.js
-// when a habit is checked, so the grid only shows state.
+// when a habit is checked, so the grid only shows state. Milestones have no
+// reward: they are lifetime goals that carry on after the achievements are done.
 
 import {questModel, achievementModel} from '../viewModel.js';
 import {esc, isoWeekYear} from '../helpers.js';
 import {icon} from '../icons.js';
+import {milestones} from '../../services/insights.js';
 
 export function render(ctx) {
   const {data, completed} = ctx.s;
@@ -19,9 +22,28 @@ export function render(ctx) {
   return [
     header(quests.week),
     questScroller(quests),
-    `<div class="section-head"><h2 class="section-title">Achievements</h2></div>`,
+    `<div class="section-head"><h2 class="section-title">Milestones</h2></div>`,
+    `<div class="card flush">${milestones(data, completed).map(milestoneRow).join('')}</div>`,
+    `<div class="section-head"><h2 class="section-title">Achievements</h2><span class="muted section-note">${achievements.filter(a => a.claimed).length} of ${achievements.length}</span></div>`,
     `<div class="achievements">${achievements.map(achievementCard).join('')}</div>`
   ].join('');
+}
+
+/** One lifetime goal: how far, and what comes next. The number on the left counts steps reached. */
+function milestoneRow(m) {
+  return `
+    <div class="row milestone${m.level ? ' started' : ''}">
+      <span class="milestone-level" aria-hidden="true">${m.level}</span>
+      <div class="row-main">
+        <div class="milestone-head">
+          <span class="row-title">${esc(m.name)}</span>
+          <b class="milestone-value">${esc(m.valueText)}</b>
+        </div>
+        <div class="bar thin" role="progressbar" aria-label="${esc(m.name)}" aria-valuemin="0" aria-valuemax="100"
+          aria-valuenow="${m.pct}"><i style="width:${m.pct}%"></i></div>
+        <div class="row-sub">${m.nextText ? 'Next: ' + esc(m.nextText) : 'Every step reached'}${m.note ? ' · ' + esc(m.note) : ''}</div>
+      </div>
+    </div>`;
 }
 
 /** "W51, 2026" caption with a small calendar icon. */
@@ -51,12 +73,12 @@ function questScroller(q) {
     </div>`;
 }
 
-/** Colourful emoji top with a LIVE badge, then title, progress meta and bar. */
+/** Colourful emoji top with a LIVE badge (DONE once finished), then title, progress meta and bar. */
 function questCard(kind, emoji, label, title, meta, pct) {
   return `
     <div class="quest-card ${kind}" role="listitem">
       <div class="quest-art">
-        <span class="live">Live</span>
+        ${pct >= 100 ? `<span class="live quest-done">${icon('check', 14)} Done</span>` : '<span class="live">Live</span>'}
         <span class="quest-emoji" aria-hidden="true">${emoji}</span>
       </div>
       <div class="quest-body">
@@ -69,16 +91,18 @@ function questCard(kind, emoji, label, title, meta, pct) {
     </div>`;
 }
 
-/** Claimed (reward granted), Ready (unlocked, reward pending) or locked (grey). */
+/** Claimed (reward granted), Ready (reached, reward still to come) or locked (grey, with progress). */
 function achievementCard(a) {
   const state = a.claimed ? 'claimed' : a.unlocked ? 'ready' : 'locked';
-  const status = {claimed: 'Claimed', ready: 'Ready', locked: 'Locked'}[state];
+  const status = {claimed: 'Claimed', ready: 'Ready', locked: a.progress ? a.progress.text : 'Locked'}[state];
   return `
     <article class="achievement ${state}">
       <span class="achievement-medal" aria-hidden="true">${state === 'locked' ? '🔒' : '🏅'}</span>
       <h3 class="achievement-name">${esc(a.name)}</h3>
+      <p class="achievement-note muted">${esc(a.description)}</p>
+      ${a.progress ? `<div class="bar thin" aria-hidden="true"><i style="width:${a.progress.pct}%"></i></div>` : ''}
       <p class="achievement-reward muted">+${a.xp} XP · +${a.coins} coins</p>
-      <span class="achievement-state">${status}</span>
+      <span class="achievement-state">${esc(status)}</span>
     </article>`;
 }
 

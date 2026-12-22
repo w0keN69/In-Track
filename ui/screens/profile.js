@@ -280,6 +280,14 @@ function backupSection() {
 // Guards sign-in, sign-up and migration against double submits while one is running.
 let authLoading = false;
 
+/** After signing in: load the account, and say what happened. `done` is the message when all is well. */
+async function joinAccount(api, done) {
+  const state = await api.cloud.connect();
+  if (state === 'empty') return done + '. This account is empty: use Settings, Cloud migration to move your progress into it.';
+  if (state === 'failed') return done + ', but your account could not be loaded. Nothing on this device was changed.';
+  return done;
+}
+
 export const actions = {
   /** Save the name locally, and to the cloud profile when signed in. */
   async saveProfile(el, _event, api) {
@@ -314,7 +322,7 @@ export const actions = {
       if (result.error) throw result.error;
       api.setAuth(result.data.session);
       api.render();
-      api.toast('Signed in');
+      api.toast(await joinAccount(api, 'Signed in'));
     } catch (e) {
       api.toast(cloudErrorMessage(e, 'Could not sign in', navigator.onLine));
     } finally {
@@ -337,7 +345,9 @@ export const actions = {
       if (result.error) throw result.error;
       if (result.data.session) api.setAuth(result.data.session);
       api.render();
-      api.toast(result.data.session ? 'Account created and signed in' : 'Account created. Check your email to confirm it.');
+      api.toast(result.data.session
+        ? await joinAccount(api, 'Account created and signed in')
+        : 'Account created. Check your email to confirm it.');
     } catch (e) {
       api.toast(cloudErrorMessage(e, 'Could not create account', navigator.onLine));
     } finally {
@@ -350,6 +360,7 @@ export const actions = {
       const result = await signOut();
       if (result.error) throw result.error;
       api.setAuth(null);
+      api.cloud.leave();
       api.render();
       api.toast('Signed out');
     } catch (e) {
@@ -376,7 +387,8 @@ export const actions = {
       const s = api.store.get();
       const result = await migrateLocalState(auth, s.data, s.completed);
       console.info('In Track migration', result);
-      api.toast('Migration completed. History records restored: ' + Number(result.finalized?.daily_history_restored || 0) + '.');
+      await api.cloud.connect(); // from now on this device and the account belong together
+      api.toast('Migration completed. History records restored: ' + Number(result.finalized?.restored_days || 0) + '.');
     } catch (e) {
       console.error('In Track migration failed:', e);
       api.toast('Migration failed: ' + String(
@@ -450,6 +462,8 @@ export const actions = {
   },
 
   resetAll(_el, _event, api) {
+    // Signed in, the reset would delete the account's notes and rewards, while its XP came back at the next start.
+    if (api.getAuth()) return api.toast('Sign out first. Reset only clears this device, not your cloud account.');
     if (!confirm('Reset all In Track data?')) return;
     api.store.replace(clone(defaultData), {});
     api.save();

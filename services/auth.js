@@ -3,12 +3,16 @@
 // Configure window.INTRACK_SUPABASE_CONFIG before enabling cloud auth.
 
 let clientPromise=null;
+let loadTries=0;
 export async function getClient(){
   const cfg=window.INTRACK_SUPABASE_CONFIG;
   if(!cfg?.url||!cfg?.anonKey)return null;
   if(!clientPromise){
-    clientPromise=import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm')
-      .then(({createClient})=>createClient(cfg.url,cfg.anonKey));
+    // Browsers may remember a failed import, so a retry (after starting offline) uses a slightly different address.
+    const url='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'+(loadTries?'?retry='+loadTries:'');
+    loadTries++;
+    clientPromise=import(url).then(({createClient})=>createClient(cfg.url,cfg.anonKey));
+    clientPromise.catch(()=>{clientPromise=null;});
   }
   return clientPromise;
 }

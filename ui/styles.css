@@ -2706,6 +2706,212 @@ html[data-theme="noir"] .card.gradient::after { display: none; }
 html[data-theme="blaze"] .rank-tag.current { color: var(--base); }
 
 /* ==========================================================================
+   Hooks: celebrations, next goal, habit chains, calendars, milestones
+   (ui/feedback.js, ui/sheets/moment.js, Today, Progress and Quests)
+   Theme variables only, so every colour theme works here.
+   ========================================================================== */
+
+/* "+5 XP" rising from a tapped check circle (added to <body> by ui/feedback.js). */
+.float-reward {
+  position: fixed;
+  z-index: 90;
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  background: var(--accent-fill);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 800;
+  pointer-events: none;
+  animation: float-up 1s var(--ease-out) both;
+}
+@keyframes float-up {
+  0% { opacity: 0; transform: translateY(0) scale(.8); }
+  20% { opacity: 1; transform: translateY(-22px) scale(1.05); }
+  70% { opacity: 1; transform: translateY(-38px) scale(1); }
+  100% { opacity: 0; transform: translateY(-50px) scale(1); }
+}
+
+/* The closest goal, one line under the XP bar. */
+.next-goal {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 8px;
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 1.35;
+}
+.next-goal .icon { flex: none; margin-top: 2px; color: var(--accent-ink); }
+
+/* Days in a row for one habit. */
+.habit-chain {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 8px;
+  color: var(--text);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  vertical-align: bottom;
+}
+.habit-chain .icon { color: var(--flame); }
+.row-end .habit-chain { margin-left: 0; }
+
+/* Welcome-back and last-week cards on Today. */
+.welcome-card { display: flex; flex-direction: column; gap: 8px; }
+.welcome-card .btn { margin-top: 6px; }
+.recap-card { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 8px 8px 16px; font-size: 14px; }
+.row.spotlight { animation: spotlight 1.6s ease-out .3s; }
+@keyframes spotlight {
+  0%, 60% { background: var(--accent-soft); }
+}
+
+/* Focus button on Today while a block is on the clock. */
+.icon-btn.with-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  padding: 0 12px;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Celebration sheet. */
+.moment-head { text-align: center; }
+.moment-head .sheet-title { padding: 0 32px; font-size: 28px; font-weight: 900; }
+.moment-view { overflow: hidden; }
+.moment-coins { display: flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 700; }
+.moment-coins b { font-size: 34px; font-weight: 900; line-height: 1.1; letter-spacing: -.02em; }
+.moment-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.moment-next { justify-content: center; margin-top: 0; font-size: var(--fs-md); }
+
+/* Sparks bursting from the middle. --i (0 to 13) gives each its own direction and size. */
+.sparks { position: absolute; top: 50%; left: 50%; width: 0; height: 0; pointer-events: none; }
+.sparks i {
+  --turn: calc(var(--i) * 25.7deg);
+  position: absolute;
+  width: calc(6px + var(--i) / 3 * 1px);
+  height: calc(6px + var(--i) / 3 * 1px);
+  background: var(--coin);
+  opacity: 0;
+  animation: spark 1.1s var(--ease-out) calc(.25s + var(--i) * .02s) both;
+}
+.sparks i:nth-child(3n) { background: var(--flame); }
+.sparks i:nth-child(3n + 1) { background: var(--main); }
+@keyframes spark {
+  0% { opacity: 1; transform: rotate(var(--turn)) translateX(0) scale(1); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--turn)) translateX(130px) scale(.4); }
+}
+
+/* This week as seven dots. */
+.week-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.week-dot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.week-dot i {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--track);
+  color: #fff;
+}
+.week-dot.some i { box-shadow: inset 0 0 0 2px var(--accent-ink); }
+.week-dot.full i { background: var(--accent-fill); }
+.week-dot.today { color: var(--text); }
+.sheet-layer.entering .week-dot.today i { animation: check-pop .5s var(--ease-out) .35s both; }
+
+/* Day calendars: Progress (whole days) and a habit's own record. */
+.day-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+  max-width: 340px;
+  margin: 12px auto 0;
+}
+.day-grid span { color: var(--muted); font-size: 12px; font-weight: 700; text-align: center; }
+.day-cell { display: block; height: 26px; border-radius: 8px; background: var(--track); }
+.day-cell.some { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-ink); }
+.day-cell.most { background: linear-gradient(0deg, var(--accent-ink) 55%, var(--accent-soft) 55%); }
+.day-cell.full { background: var(--accent-fill); }
+.day-cell.future { opacity: .35; }
+.day-cell.today { outline: 2px solid var(--text); outline-offset: 1px; }
+.month-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.month-head .muted, .section-note { font-size: var(--fs-sm); font-weight: 600; }
+.day-legend { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 12px; font-size: 12px; }
+.day-legend .day-cell { width: 14px; height: 14px; border-radius: 4px; }
+.day-legend .day-cell:not(:first-child) { margin-left: 10px; }
+
+.record-totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; text-align: center; }
+.record-totals b { display: block; font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.record-totals .muted { font-size: var(--fs-sm); }
+
+/* Progress: you against last week, and each habit's last 30 days. */
+.week-versus { margin-top: 14px; font-size: var(--fs-md); }
+.habit-rate .row-title { margin-bottom: 6px; }
+.habit-rate .row-end { gap: 8px; }
+.rate-days { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rate-days small { color: var(--muted); font-size: 12px; font-weight: 600; }
+
+/* Quests: milestones, and achievements with progress. */
+.milestone-level {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--track);
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 800;
+}
+.milestone.started .milestone-level { background: var(--accent-soft); color: var(--accent-ink); }
+.milestone-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.milestone-value { flex: none; font-size: var(--fs-md); font-variant-numeric: tabular-nums; }
+.milestone .row-sub { margin-top: 5px; }
+.quest-done { display: inline-flex; align-items: center; gap: 4px; }
+.quest-done::before { display: none; }
+.achievement-note { font-size: var(--fs-sm); line-height: 1.35; }
+.achievement .bar { width: 100%; margin: 4px 0 2px; }
+.achievement-state { margin-top: auto; }
+
+/* Race result and training sheet. */
+.race-result .sparks { top: 80px; }
+.race-tip {
+  display: flex;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.race-tip .icon { flex: none; margin-top: 2px; color: var(--accent-ink); }
+.train-estimate { margin-top: 8px; font-size: 14px; }
+
+/* ==========================================================================
    Low-end phones (html.lite, set by the small script at the top of index.html
    when the phone has little memory or few processor cores)
    Blur behind see-through surfaces and full-screen blend effects are the most

@@ -17,6 +17,9 @@ export const CLOUD_ASLEEP_MESSAGE =
   'Cloud is asleep. Supabase pauses free projects after about a week without use. ' +
   'Switch it back on in your Supabase dashboard, wait a few minutes, then try again.';
 
+/** True when the server could not be reached at all (offline, or a paused Supabase project). */
+export const isNetworkError = error => NETWORK_ERROR.test(String(error?.message || '')) || /dynamically imported module|importing a module/i.test(String(error?.message || ''));
+
 /**
  * Turn a cloud error into a message a person can act on.
  * - Not able to reach the server and the device is offline -> OFFLINE_MESSAGE.

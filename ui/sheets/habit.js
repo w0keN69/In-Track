@@ -28,7 +28,8 @@
 // esc()-ed data-* attributes and option values, and are read back from
 // el.dataset / el.value. They are never used to build selectors.
 
-import {XP} from '../../services/game.js';
+import {XP, finishDay} from '../../services/game.js';
+import {indexChecks, habitStats, habitCalendar} from '../../services/insights.js';
 import {localDateKey} from '../../utils/date.js';
 import {esc, ALL_FILTER, newId, routineNameProblem} from '../helpers.js';
 import {icon} from '../icons.js';
@@ -154,7 +155,7 @@ function readHabitForm(form, data, api, fallbackRoutine = null) {
   const fields = new FormData(form);
   const name = String(fields.get('name') || '').trim();
   if (!name) {
-    api.toast('Enter a task name');
+    api.toast('Enter a habit name');
     return null;
   }
   const picked = String(fields.get('routine'));
@@ -223,6 +224,26 @@ function customForm(data, routine) {
     </form>`;
 }
 
+/** This habit's own record: days in a row, best run, total, and the last five weeks. */
+function habitRecord(completed, task) {
+  const dates = indexChecks(completed).byHabit.get(String(task.id));
+  const st = habitStats(dates);
+  if (!st.total) return '';
+  const cells = habitCalendar(dates).map(c =>
+    `<i class="day-cell${c.done ? ' full' : ''}${c.isToday ? ' today' : ''}${c.future ? ' future' : ''}"></i>`).join('');
+  return `
+    <section class="card habit-record" aria-label="This habit's record">
+      <div class="record-totals">
+        <div><b>${st.chain}</b><span class="muted">in a row</span></div>
+        <div><b>${st.best}</b><span class="muted">best run</span></div>
+        <div><b>${st.total}</b><span class="muted">times done</span></div>
+      </div>
+      <div class="day-grid" role="img" aria-label="Done on ${st.last30} of the last 30 days">
+        ${'MTWTFSS'.split('').map(d => `<span>${d}</span>`).join('')}${cells}
+      </div>
+    </section>`;
+}
+
 export function editHabit(ctx) {
   const data = ctx.s.data;
   const found = findTask(data, ctx.ui.sheetData?.id);
@@ -247,6 +268,7 @@ export function editHabit(ctx) {
       <h2 class="sheet-title">Edit habit</h2>
       <p class="sheet-sub">Rename it, change its rewards or move it to another routine.</p>
     </div>
+    ${habitRecord(ctx.s.completed, task)}
     <form class="form" data-action="saveEdit" data-id="${esc(task.id)}" novalidate>
       ${habitFields('edit', data, values, isCompletedToday(ctx.s.completed, task.id))}
       <button type="submit" class="btn primary block">Save changes</button>
@@ -282,6 +304,17 @@ export function routine(ctx) {
 // ---------------------------------------------------------------------------
 // Actions
 // ---------------------------------------------------------------------------
+
+/**
+ * The deleted habit may have been the last one still open today: then the day
+ * is finished. Returns text for the toast. Signed in, the cloud decides this.
+ */
+function finishAfterDelete(api) {
+  if (api.cloud.ready()) return '';
+  const s = api.store.get();
+  const day = finishDay(s.data, s.completed);
+  return day ? '. Day complete: +' + day.coinGain + ' coins' : '';
+}
 
 export const actions = {
   /** FAB, empty states: open the add sheet on the templates view. */
@@ -319,7 +352,7 @@ export const actions = {
     api.save();
     revealRoutine(api.ui, routineName);
     api.closeSheet();
-    api.toast('Task added');
+    api.toast('Habit added');
   },
 
   addCustom(form, _event, api) {
@@ -334,7 +367,7 @@ export const actions = {
     api.save();
     revealRoutine(api.ui, habit.routine);
     api.closeSheet();
-    api.toast('Task added');
+    api.toast('Habit added');
   },
 
   openEdit(el, _event, api) {
@@ -376,7 +409,7 @@ export const actions = {
     }
     api.save();
     api.closeSheet();
-    api.toast('Task updated');
+    api.toast('Habit updated');
   },
 
   deleteTask(el, _event, api) {
@@ -385,10 +418,11 @@ export const actions = {
     if (!found) return;
     if (!confirm('Delete "' + found.task.name + '"?')) return;
     data.routines[found.routine].splice(found.index, 1);
+    const day = finishAfterDelete(api);
     api.save();
     if (api.ui.sheet === 'editHabit') api.closeSheet();
     else api.render();
-    api.toast('Task deleted');
+    api.toast('Habit deleted' + day);
   },
 
   /**
@@ -422,8 +456,9 @@ export const actions = {
     if (!hasRoutine(data, data.selectedRoutine)) data.selectedRoutine = Object.keys(data.routines)[0];
     if (api.ui.filter === name) api.ui.filter = ALL_FILTER;
     api.ui.collapsed.delete(name);
+    const day = finishAfterDelete(api);
     api.save();
     api.render();
-    api.toast('Routine deleted');
+    api.toast('Routine deleted' + day);
   }
 };

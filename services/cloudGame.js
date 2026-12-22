@@ -16,7 +16,8 @@ export async function completeCloudTask(taskId,date){
   }
   const {data,error}=await client.rpc('complete_task',{p_task_id:cloudTaskId,p_completion_date:date});
   if(error)throw error;
-  return data;
+  // The cloud id is returned too, so the caller can skip the lookup next time.
+  return {...data,task_id:cloudTaskId};
 }
 
 export async function getCloudPlayerState(){

@@ -1,6 +1,6 @@
 // In Track service worker.
 // Bump CACHE (and the ?v= in index.html) whenever any asset below changes.
-const CACHE = 'in-track-v39';
+const CACHE = 'in-track-v41';
 
 // Every file the app loads at runtime (app shell + ES modules).
 const ASSETS = [
@@ -50,12 +50,16 @@ const ASSETS = [
   './services/cloudHistory.js',
   './services/cloudRewards.js',
   './services/cloudSync.js',
+  './services/cloudLink.js',
   './services/game.js',
+  './services/insights.js',
   './services/migration.js',
+  './services/offline.js',
   './services/runner.js',
   './services/sprint.js',
   './services/storage.js',
   './ui/app.js',
+  './ui/feedback.js',
   './ui/focus.js',
   './ui/helpers.js',
   './ui/icons.js',
@@ -79,6 +83,7 @@ const ASSETS = [
   './ui/sheets/creator.js',
   './ui/sheets/focus.js',
   './ui/sheets/habit.js',
+  './ui/sheets/moment.js',
   './ui/sheets/notes.js',
   './ui/sheets/runner.js'
 ];
@@ -102,7 +107,12 @@ self.addEventListener('activate', event => {
   );
 });
 
-// Fetch (same-origin GETs only): cache-first, refreshed in the background; offline falls back to index.html.
+// Fetch (same-origin GETs only): from this version's cache, else the network;
+// offline falls back to index.html.
+// Files are never written into the cache here. The install step above fetched one
+// complete, matching set; mixing in single newer files (while a new version is
+// only half installed) could leave modules that don't fit together, and then the
+// app would not start.
 // ignoreSearch lets versioned URLs (app.js?v=26) hit the
 // un-versioned entries pre-cached above, so they also work offline.
 self.addEventListener('fetch', event => {
@@ -111,24 +121,11 @@ self.addEventListener('fetch', event => {
   // so API reads are never cached or served stale.
   if (new URL(event.request.url).origin !== self.location.origin) return;
   event.respondWith(
-    caches.match(event.request, { ignoreSearch: true }).then(cached => {
-      // 'no-cache' revalidates with the server (ETag) instead of reusing the browser's
-      // HTTP cache (GitHub Pages sends max-age=600), so an old file can never be
-      // written into the new cache and mix versions.
-      const network = fetch(event.request, {cache: 'no-cache'}).then(response => {
-        if (response.ok) {
-          const copy = response.clone();
-          // A failed cache write must not become an unhandled rejection.
-          caches.open(CACHE).then(cache => cache.put(event.request, copy)).catch(() => {});
-        }
-        return response;
-      });
-      if (cached) {
-        // Served from cache; an offline background refresh failing is expected.
-        network.catch(() => {});
-        return cached;
-      }
-      return network.catch(() => caches.match('./index.html'));
-    })
+    caches.open(CACHE)
+      .then(cache => cache.match(event.request, { ignoreSearch: true }))
+      // 'no-cache' asks the server whether the file changed instead of trusting the
+      // browser's own copy (GitHub Pages lets it keep files for 10 minutes).
+      .then(cached => cached || fetch(event.request, { cache: 'no-cache' }))
+      .catch(() => caches.match('./index.html'))
   );
 });

@@ -49,7 +49,7 @@
 //   run only the innermost one.
 //
 //   api = {store, ui, render, save, toast, openSheet, closeSheet,
-//          getAuth, setAuth, isEditing}
+//          getAuth, setAuth, isEditing, cloud}
 //     store       core store: mutate store.get().data in place, or store.set / store.replace
 //     ui          UI state object; change it, then call render()
 //     render()    re-render everything (keeps the open sheet's scroll and the focused field)
@@ -59,6 +59,9 @@
 //     getAuth()   current Supabase session or null; setAuth(session) replaces it (no render)
 //     isEditing() true while a text field / select has focus. Timers must not
 //                 call render() then: update text nodes only.
+//     cloud       {ready(), run(fn), connect()}: see "Cloud connection" below.
+//                 Use the cloud only while ready() is true; otherwise work on
+//                 this device and note it in services/offline.js.
 //   Typical action: change data -> api.save() -> api.render() -> api.toast('…').
 //   Async actions are fine. An uncaught error or rejection is logged and toasted.
 //   Never import app.js from a screen or sheet module: use ctx and api.
@@ -68,11 +71,13 @@
 // ===========================================================================
 
 import {createStore} from '../core/store.js';
-import {loadState, saveState, persistStorage, enqueueSync, clearSyncQueue} from '../services/storage.js';
+import {loadState, saveState, persistStorage} from '../services/storage.js';
 import {refreshDailyState} from '../services/game.js';
 import {getSession, isCloudConfigured, onAuthStateChange} from '../services/auth.js';
-import {loadCloudState, syncLocalContent} from '../services/cloudSync.js';
-import {esc, ALL_FILTER} from './helpers.js';
+import {connectCloud, pushContent} from '../services/cloudLink.js';
+import {linkedUser, unlinkUser, markUnsynced, hasOfflineWork} from '../services/offline.js';
+import {localDateKey} from '../utils/date.js';
+import {esc, ALL_FILTER, cloudErrorMessage} from './helpers.js';
 import {icon} from './icons.js';
 import {applyTheme, getTheme} from './theme.js';
 import {watchKeyboard} from './viewport.js';
@@ -87,6 +92,7 @@ import * as focusSheets from './sheets/focus.js';
 import * as notesSheets from './sheets/notes.js';
 import * as runnerSheets from './sheets/runner.js';
 import * as creatorSheets from './sheets/creator.js';
+import {moment} from './sheets/moment.js';
 import {mountScenes} from './runner/scene.js';
 import {setCharacter, setPreview} from './runner/sprites.js';
 import {loadParts} from './runner/avatar.js';
@@ -109,6 +115,8 @@ export const ui = {
 };
 
 let authSession = null;
+let cloudReady = false;   // true once this device and the signed-in account were brought together
+let shownDay = localDateKey(); // the day on screen, to notice midnight
 let saveStatus = 'Saved';
 let saveTimer = null;
 let toastTimer = null;
@@ -149,7 +157,8 @@ const sheets = {
   notes: notesSheets.notes,
   race: runnerSheets.race,
   train: runnerSheets.train,
-  creator: creatorSheets.creator
+  creator: creatorSheets.creator,
+  moment
 };
 
 /** Sheets that open at (almost) full screen height instead of fitting their content. */
@@ -171,7 +180,9 @@ const coreActions = {
       window.scrollTo({top: 0, behavior: 'smooth'});
       return;
     }
+    document.getElementById('toast')?.classList.remove('show'); // it belongs to the screen being left
     ui.tab = tab;
+    if (tab === 'Today') refreshCollapsed();
     ui.profilePage = ''; // coming back to Profile later starts on its main page
     render();
     window.scrollTo(0, 0);
@@ -411,10 +422,12 @@ function setSaveStatus(text) {
 
 /**
  * Debounced save: local storage first, then (when signed in) the cloud
- * content sync. A failed cloud sync is queued for later and shown as Offline.
+ * content sync. A failed cloud sync stays marked as waiting (services/offline.js),
+ * is shown as Offline and is sent the next time the cloud can be reached.
  */
 export function save() {
   clearTimeout(saveTimer);
+  if (linkedUser()) markUnsynced(true);
   setSaveStatus('Saving…');
   saveTimer = setTimeout(writeSave, 150);
 }
@@ -422,20 +435,141 @@ export function save() {
 /** The save itself, run by the debounce timer or straight away by flushSave(). */
 async function writeSave() {
   saveTimer = null;
-  const snapshot = store.get();
-  await saveState(snapshot.data, snapshot.completed);
-  if (!authSession) {
+  const now = store.get();
+  await saveState(now.data, now.completed);
+  if (!authSession && !linkedUser()) {
     setSaveStatus('Saved');
     return;
   }
+  if (!cloudReady) {
+    // Not connected (yet): safe on this device; connect() sends it later.
+    setSaveStatus(linkedUser() ? 'Offline' : 'Saved');
+    return;
+  }
   try {
-    await syncLocalContent(authSession, snapshot.data);
-    await clearSyncQueue();
+    await runCloud(session => pushContent(session, store.get));
     setSaveStatus('Synced');
   } catch (error) {
     console.error('Cloud content sync failed', error);
-    await enqueueSync({type: 'content', version: snapshot.data.version});
     setSaveStatus('Offline');
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Cloud connection
+// ---------------------------------------------------------------------------
+
+let cloudLine = Promise.resolve(); // cloud jobs run one at a time, in order
+let connecting = null;             // the connect() in progress, so it never runs twice at once
+
+/**
+ * Run `fn(session)` after every cloud job before it. One at a time matters:
+ * a check-off must not overtake the save that creates its habit.
+ */
+function runCloud(fn) {
+  const job = cloudLine.then(() => {
+    if (!authSession) throw new Error('You are signed out.');
+    return fn(authSession);
+  });
+  cloudLine = job.catch(() => {});
+  return job;
+}
+
+/**
+ * Bring this device and the account together (services/cloudLink.js): sends
+ * what was done offline, then loads the account. Resolves to
+ *   'ready'   connected
+ *   'empty'   the account has nothing, this device does: migrate first
+ *   'failed'  could not be reached; everything stays on this device for now
+ */
+function connect() {
+  if (connecting) return connecting;
+  connecting = (async () => {
+    try {
+      const result = await runCloud(session => connectCloud(session, store.get));
+      cloudReady = result.ready;
+      if (!result.ready) return 'empty';
+      store.set({data: result.data, completed: result.completed});
+      refreshCollapsed();
+      await saveState(result.data, result.completed);
+      setSaveStatus('Synced');
+      renderUnlessTyping();
+      return 'ready';
+    } catch (error) {
+      console.error('Cloud load failed', error);
+      cloudReady = false;
+      setSaveStatus('Offline');
+      connect.lastError = error;
+      return 'failed';
+    } finally {
+      connecting = null;
+    }
+  })();
+  return connecting;
+}
+
+/** Back online, or back in the app: finish anything the cloud has not seen yet. */
+async function reconnect() {
+  if (!isCloudConfigured() || navigator.onLine === false) return;
+  if (cloudReady && !hasOfflineWork()) return;
+  if (!authSession && linkedUser()) await startAuth(); // started offline: the sign-in library never loaded
+  if (authSession) await connect();
+}
+
+/** Read the saved sign-in and follow changes to it. */
+let followingAuth = false;
+async function startAuth() {
+  try {
+    authSession = await getSession();
+    if (followingAuth) return;
+    followingAuth = true;
+    await onAuthStateChange(session => {
+      // Token refreshes keep the same user: skip the re-render so open forms keep their text.
+      const userChanged = (authSession?.user?.id || null) !== (session?.user?.id || null);
+      authSession = session;
+      if (!userChanged) return;
+      cloudReady = false;
+      render();
+    });
+  } catch (error) {
+    console.error('Cloud authentication unavailable; continuing locally.', error);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// A new day
+// ---------------------------------------------------------------------------
+
+/** Re-render now, or as soon as the player stops typing (checked by the day timer). */
+let renderWaiting = false;
+function renderUnlessTyping() {
+  renderWaiting = isEditing();
+  if (!renderWaiting) render();
+}
+
+/**
+ * The app often stays open overnight. When the date has changed, end a missed
+ * streak and show the new day, instead of yesterday's ticks under a new date.
+ */
+function checkNewDay() {
+  const today = localDateKey();
+  if (today !== shownDay && !isEditing()) {
+    shownDay = today;
+    refreshDailyState(store.get().data);
+    ui.collapsed.clear();
+    save();
+    render();
+  } else if (renderWaiting) {
+    renderUnlessTyping();
+  }
+}
+
+/** Routines finished earlier today start folded, so the open habits come first. */
+function refreshCollapsed() {
+  const {data, completed} = store.get();
+  const today = localDateKey();
+  for (const [name, tasks] of Object.entries(data.routines)) {
+    if (tasks.length && tasks.every(t => completed[today + '_' + t.id])) ui.collapsed.add(name);
   }
 }
 
@@ -452,9 +586,17 @@ function flushSave() {
 }
 
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') flushSave();
+  if (document.visibilityState === 'hidden') {
+    flushSave();
+  } else {
+    checkNewDay();
+    reconnect();
+  }
 });
 window.addEventListener('pagehide', flushSave);
+window.addEventListener('pageshow', checkNewDay);
+window.addEventListener('online', reconnect);
+setInterval(checkNewDay, 30000);
 
 // ---------------------------------------------------------------------------
 // Event dispatch
@@ -475,7 +617,18 @@ const api = {
   store, ui, render, save, toast, openSheet, closeSheet,
   getAuth: () => authSession,
   setAuth: session => { authSession = session; },
-  isEditing
+  isEditing,
+  cloud: {
+    /** True when check-offs, rewards and focus blocks should go through the account. */
+    ready: () => !!authSession && cloudReady,
+    run: runCloud,
+    connect,
+    /** Signed out on purpose: from here on this device is on its own. */
+    leave() {
+      cloudReady = false;
+      unlinkUser();
+    }
+  }
 };
 
 const GENERIC_ERROR = 'In Track encountered an error. Your saved data is unchanged.';
@@ -580,6 +733,17 @@ function signalReady() {
   try { window.dispatchEvent(new Event('intrack:ready')); } catch (e) { /* the intro also gives up waiting on its own */ }
 }
 
+/** Long-press shortcuts on the app icon (manifest.webmanifest) open the app with ?go=add, focus or race. */
+function openShortcut() {
+  const go = new URLSearchParams(location.search).get('go');
+  if (!go) return;
+  history.replaceState(null, '', location.pathname); // so a reload doesn't open it again
+  if (ui.sheet) return; // a new player makes their runner first
+  if (go === 'race') actions.openRace(null, null, api);
+  else if (go === 'focus') openSheet('focus');
+  else if (go === 'add') openSheet('addHabit');
+}
+
 async function init() {
   // Colour theme first (index.html already set it; this also syncs the browser bar colour).
   applyTheme(getTheme());
@@ -590,6 +754,7 @@ async function init() {
     refreshDailyState(saved.data);
     const completed = saved.completed && typeof saved.completed === 'object' ? saved.completed : {};
     store.replace(saved.data, completed);
+    refreshCollapsed();
   }
   render();
 
@@ -599,38 +764,17 @@ async function init() {
   if (!store.get().data.runner?.avatar && !ui.sheet) {
     openSheet('creator', creatorSheets.creatorData(store.get().data, true));
   }
+  openShortcut();
   signalReady();
   // After the ready signal: some browsers keep this pending while they ask the user.
   await persistStorage();
 
-  if (isCloudConfigured()) {
-    try {
-      authSession = await getSession();
-      await onAuthStateChange(session => {
-        // Token refreshes keep the same user: skip the re-render so open forms keep their text.
-        const userChanged = (authSession?.user?.id || null) !== (session?.user?.id || null);
-        authSession = session;
-        if (userChanged) render();
-      });
-    } catch (error) {
-      console.error('Cloud authentication unavailable; continuing locally.', error);
-    }
+  if (isCloudConfigured()) await startAuth();
+  if (authSession && await connect() === 'failed') {
+    toast(cloudErrorMessage(connect.lastError, 'Cloud data could not be loaded', navigator.onLine)
+      + ' You can carry on: everything is saved on this device.');
   }
-
-  if (authSession) {
-    try {
-      const cloud = await loadCloudState(authSession);
-      const current = store.get();
-      if (Object.keys(cloud.data.routines || {}).length) {
-        store.set({data: {...current.data, ...cloud.data, profile: current.data.profile}, completed: cloud.completed});
-        await saveState(store.get().data, store.get().completed);
-      }
-    } catch (error) {
-      console.error('Cloud load failed', error);
-      toast('Cloud data could not be loaded; local data is still available.');
-    }
-  }
-  render();
+  renderUnlessTyping();
 }
 
 shopScreen.startRewardTicker(api); // one 1s interval for reward countdowns

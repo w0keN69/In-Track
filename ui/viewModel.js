@@ -1,12 +1,13 @@
 // Pure view-model functions: saved data in, plain render-ready objects out. No DOM.
 import {
   levelFromXp, levelRequirement, xpForLevel, XP, COINS, ACHIEVEMENTS,
-  achievementUnlocked, dailyQuestProgress, weeklyQuestProgress
+  achievementUnlocked, dailyQuestProgress, xpAtLevel
 } from '../services/game.js';
 import {localDateKey} from '../utils/date.js';
+import {dayLog, weekCompare} from '../services/insights.js';
 import {isoWeek, ALL_FILTER} from './helpers.js';
 import {
-  STAT_KEYS, STAT_INFO, STAT_MAX, LOOKS, BODY_STAGES, normalizeRunner, trainingPoints,
+  STAT_KEYS, STAT_INFO, STAT_MIN, STAT_MAX, LOOKS, BODY_STAGES, normalizeRunner, trainingPoints,
   fitBuild, buildCost, bodyStage, activeLook, rankModel
 } from '../services/runner.js';
 
@@ -63,7 +64,8 @@ export function todayModel(data, completed, filter = ALL_FILTER, dateKey = local
 /** Quests screen: daily "complete 3 tasks" and weekly "earn 100 XP" progress. */
 export function questModel(data, completed) {
   const daily = dailyQuestProgress(data, completed).completeThree;
-  const weeklyXp = weeklyQuestProgress(data).xpEarned;
+  // Counted from the check-offs, so days that were only partly done count too.
+  const weeklyXp = weekCompare(dayLog(data, completed)).now.xp;
   return {
     week: isoWeek(new Date()),
     daily: {done: daily, target: DAILY_TARGET, pct: pct(daily, DAILY_TARGET)},
@@ -85,13 +87,30 @@ export function weekBars(history, today = new Date()) {
   });
 }
 
-/** All achievements with unlocked (condition met) and claimed (reward already granted). */
+/** How far along each achievement is: id -> [value now, value needed, unit]. */
+const ACHIEVEMENT_GOALS = {
+  'level-2': data => [data.xp, xpAtLevel(2), 'XP'],
+  '100-xp': data => [data.xp, 100, 'XP'],
+  '500-xp': data => [data.xp, 500, 'XP'],
+  '1000-xp': data => [data.xp, 1000, 'XP'],
+  '3-day-streak': data => [data.streak, 3, 'days'],
+  '10-day-streak': data => [data.streak, 10, 'days']
+};
+
+/**
+ * All achievements with unlocked (condition met), claimed (reward already
+ * granted) and, for locked ones that can be counted, progress {text, pct}.
+ */
 export function achievementModel(data) {
-  return ACHIEVEMENTS.map(a => ({
-    id: a.id, name: a.name, description: a.description, xp: a.xp, coins: a.coins,
-    unlocked: achievementUnlocked(data, a.id),
-    claimed: data.achievementRewards.includes(a.id)
-  }));
+  return ACHIEVEMENTS.map(a => {
+    const unlocked = achievementUnlocked(data, a.id);
+    const claimed = data.achievementRewards.includes(a.id);
+    const goal = !unlocked && !claimed && ACHIEVEMENT_GOALS[a.id]?.(data);
+    return {
+      id: a.id, name: a.name, description: a.description, xp: a.xp, coins: a.coins, unlocked, claimed,
+      progress: goal ? {text: `${goal[0]} of ${goal[1]} ${goal[2]}`, pct: pct(goal[0], goal[1])} : null
+    };
+  });
 }
 
 /**
@@ -109,7 +128,10 @@ export function runnerModel(data, completed, dateKey = localDateKey()) {
   const tasks = Object.values(data.routines || {}).flat();
   const doneToday = tasks.filter(t => completed[dateKey + '_' + t.id]).length;
   return {
-    points, used, free: Math.max(0, points - used),
+    points, used,
+    // With every stat at the top there is nothing left to buy, so no points are "free".
+    free: used >= STAT_KEYS.length * (STAT_MAX - STAT_MIN) ? 0 : Math.max(0, points - used),
+    maxed: used >= STAT_KEYS.length * (STAT_MAX - STAT_MIN),
     build,
     stats: STAT_KEYS.map(key => ({key, name: STAT_INFO[key].name, note: STAT_INFO[key].note, value: build[key], pct: pct(build[key], STAT_MAX)})),
     stage, stageName: BODY_STAGES[stage].name,

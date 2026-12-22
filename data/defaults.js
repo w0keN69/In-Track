@@ -12,7 +12,10 @@ export const defaultData={
     Evening:[{id:'e1',name:'Prepare for tomorrow',priority:'medium',difficulty:'medium'},{id:'e2',name:'Quick room reset',priority:'low',difficulty:'easy'}]
   },
   rewards:[{id:'r1',name:'1 hour gaming',cost:100,timeLimit:60},{id:'r2',name:'Movie night',cost:300,timeLimit:120}],
-  history:[],rewardHistory:[],activeRewards:[],notes:[],focusSessions:[],achievementRewards:[],focusPresets:[{id:'study',name:'Study',work:30,break:10,rounds:3}],
+  bestStreak:0,history:[],rewardHistory:[],activeRewards:[],notes:[],focusSessions:[],achievementRewards:[],focusPresets:[{id:'study',name:'Study',work:30,break:10,rounds:3}],
+  // One-time cards already dealt with on this device: {comeback: key, recap: Monday's date,
+  // achievementsLinked: true once cloud achievements are tracked (services/cloudLink.js)}.
+  journey:{comeback:null,recap:null,achievementsLinked:false},
   // Track runner mini game (look, stat build, races). Local to this device for now.
   runner:defaultRunner()
 };
@@ -35,6 +38,9 @@ export function normalizeData(raw){
   d.focusSessions=Array.isArray(raw.focusSessions)?raw.focusSessions:[];
   d.focusPresets=Array.isArray(raw.focusPresets)&&raw.focusPresets.length?raw.focusPresets:d.focusPresets;
   d.achievementRewards=Array.isArray(raw.achievementRewards)?raw.achievementRewards:[];
+  d.bestStreak=Math.max(0,Number(raw.bestStreak)||0);
+  const text=value=>typeof value==='string'?value:null;
+  d.journey={comeback:text(raw.journey?.comeback),recap:text(raw.journey?.recap),achievementsLinked:!!raw.journey?.achievementsLinked};
   d.runner=normalizeRunner(raw.runner);
   d.selectedRoutine=d.routines[d.selectedRoutine]?d.selectedRoutine:Object.keys(d.routines)[0]||'Morning';
   return d;

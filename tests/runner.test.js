@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   defaultRunner, normalizeRunner, trainingPoints, bodyStage, lookModel, rankModel, activeLook, LOOKS,
-  buildCost, fitBuild, checkBuild, simulateRace, sampleAt, recordRace, formatRaceTime, formatDistance, LAP_M
+  buildCost, fitBuild, checkBuild, simulateRace, sampleAt, recordRace, formatRaceTime, formatDistance, LAP_M, raceTip
 } from '../services/runner.js';
 import {runnerModel} from '../ui/viewModel.js';
 import {defaultData, clone, normalizeData} from '../data/defaults.js';
@@ -177,4 +177,23 @@ test('runnerModel: points, free points, form and stage', () => {
   // never changes XP or coins
   assert.equal(data.xp, 0);
   assert.equal(data.coins, 0);
+});
+
+test('raceTip points at the change that adds the most distance', () => {
+  // Points to spend beat a small form bonus, and stamina helps a new runner most.
+  const tip = raceTip(all(5), 1, 4);
+  assert.equal(tip.kind, 'points');
+  const best = simulateRace({...all(5), [tip.stat]: 9}, 1).distance - simulateRace(all(5), 1).distance;
+  assert.equal(tip.metres, best);
+  assert.equal(raceTip(all(20), 0.5).kind, 'form');
+  assert.equal(raceTip(all(20), 1), null);
+  assert.equal(raceTip(all(3), 1).kind, 'next');
+});
+
+test('a fully trained runner has no free points to show', () => {
+  const data = {...clone(defaultData), runner: {...defaultRunner(), build: all(20)}};
+  const completed = Object.fromEntries(Array.from({length: 200}, (_, i) => ['2026-01-01_h' + i, true]));
+  const m = runnerModel(data, completed);
+  assert.equal(m.maxed, true);
+  assert.equal(m.free, 0);
 });

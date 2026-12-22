@@ -85,7 +85,8 @@ test('questModel',()=>{
   for(const id of 'abcde')completed[taskKey(id)]=true;
   const q=questModel(d,completed);
   assert.equal(q.daily.pct,100);assert.equal(q.daily.target,3);assert.equal(q.daily.done,3);
-  assert.equal(q.weekly.target,100);assert.equal(q.weekly.xp,0);assert.equal(q.weekly.pct,0);
+  // Five easy habits checked today: 25 XP, counted even though no full day is in history yet.
+  assert.equal(q.weekly.target,100);assert.equal(q.weekly.xp,25);assert.equal(q.weekly.pct,25);
   assert.equal(typeof q.week,'number');
 });
 

@@ -24,11 +24,11 @@ import {runnerModel, playerModel} from '../viewModel.js';
 import {esc} from '../helpers.js';
 import {icon} from '../icons.js';
 import {
-  STAT_KEYS, STAT_MIN, STAT_MAX, lookModel, rankModel, checkBuild, normalizeRunner, buildCost,
-  formatDistance, formatRaceTime, trainingPoints
+  STAT_KEYS, STAT_INFO, STAT_MIN, STAT_MAX, lookModel, rankModel, checkBuild, normalizeRunner, buildCost,
+  formatDistance, formatRaceTime, trainingPoints, simulateRace, raceTip
 } from '../../services/runner.js';
 import {SPRINTS, RATINGS, meterZones} from '../../services/sprint.js';
-import {raceState, resetRace, startRace, skipRace, tapSprint} from '../runner/race.js';
+import {raceState, resetRace, startRace, skipRace, tapSprint, celebrateFinish} from '../runner/race.js';
 import {spriteStyle} from '../runner/sprites.js';
 import {SCENE_W, SCENE_H} from '../runner/scene.js';
 import {localDateKey} from '../../utils/date.js';
@@ -38,7 +38,7 @@ import {localDateKey} from '../../utils/date.js';
 // ---------------------------------------------------------------------------
 
 /** The pixel-art stadium canvas. `name` keeps its scroll across re-renders. */
-function scene(name, model, label) {
+export function scene(name, model, label) {
   return `<canvas class="runner-canvas" data-runner-scene="${name}" data-look="${esc(model.look)}" data-stage="${model.stage}"
     width="${SCENE_W}" height="${SCENE_H}" role="img" aria-label="${esc(label)}"></canvas>`;
 }
@@ -59,7 +59,10 @@ function statBars(model) {
 
 export function runnerCard(ctx) {
   const m = runnerModel(ctx.s.data, ctx.s.completed);
-  const pb = m.best ? formatDistance(m.best.distance) : 'No race yet';
+  // A race is saved the moment it starts. Until it is over, keep showing the old best here.
+  const r = raceState();
+  const record = r.status === 'running' ? r.prevBest : m.best;
+  const pb = record ? formatDistance(record.distance) : 'No race yet';
   return `
     <section class="card runner-card" aria-label="Your runner">
       <div class="runner-view">
@@ -67,7 +70,6 @@ export function runnerCard(ctx) {
         <span class="runner-tag">${esc(m.rankName)} · ${esc(m.stageName)}</span>
         <span class="runner-pb">${icon('flag', 14)} ${esc(pb)}</span>
       </div>
-      <div class="runner-stats">${statBars(m)}</div>
       <div class="runner-actions">
         <button type="button" class="btn primary" data-action="openRace">${icon('bolt', 20)} Race</button>
         <button type="button" class="btn" data-action="openTrain">
@@ -100,7 +102,7 @@ export function race(ctx) {
       <button type="button" class="btn block race-skip" data-action="skipRace">Skip to results</button>`;
   }
 
-  if (r.status === 'done' && r.result) return head + raceResult(r, best);
+  if (r.status === 'done' && r.result) return head + raceResult(r, best, m);
 
   const formPct = Math.round(m.form * 10);
   // Start button above the stats, so it is on screen without scrolling on small phones.
@@ -115,7 +117,7 @@ export function race(ctx) {
     </div>`;
 }
 
-function raceResult(r, best) {
+function raceResult(r, best, m) {
   const res = r.result;
   const diff = r.prevBest ? res.distance - r.prevBest.distance : 0;
   const versus = !r.prevBest ? 'This is now the race to beat.'
@@ -129,9 +131,10 @@ function raceResult(r, best) {
     : '<span class="muted">No sprints used</span>';
   return `
       <section class="card gradient race-result" aria-live="polite">
-        ${r.isBest ? '<span class="live pb-badge">New personal best</span>' : ''}
+        ${r.isBest ? `<span class="live pb-badge">New personal best</span>
+          <span class="sparks" aria-hidden="true">${Array.from({length: 14}, (_, i) => `<i style="--i:${i}"></i>`).join('')}</span>` : ''}
         <p class="muted race-eyebrow">Distance</p>
-        <p class="race-distance">${esc(formatDistance(res.distance))}</p>
+        <p class="race-distance"><span data-race-total aria-hidden="true">${esc(formatDistance(res.distance))}</span><span class="visually-hidden">${esc(formatDistance(res.distance))}</span></p>
         <p class="race-versus">${esc(versus)}</p>
         <div class="race-sprints">${sprints}</div>
         <div class="race-totals">
@@ -140,12 +143,31 @@ function raceResult(r, best) {
           <div><span class="muted">Best lap</span><b>${esc(formatRaceTime(res.bestLap))}</b></div>
         </div>
       </section>
-      <p class="race-note muted">Races give no coins: habits stay the only way to earn.</p>
+      ${raceTipLine(m)}
+      <p class="race-note muted">Races give no coins. You earn those with habits and focus blocks.</p>
       <div class="btn-row sheet-cta">
         <button type="button" class="btn" data-action="openTrain">Train</button>
         <button type="button" class="btn primary" data-action="startRace">Race again</button>
       </div>`;
 }
+
+/** How to get further next time: the change that adds the most metres. */
+function raceTipLine(m) {
+  const tip = raceTip(m.build, m.form, m.free);
+  if (!tip) return '';
+  const metres = `<b>+${esc(formatDistance(tip.metres))}</b>`;
+  const stat = tip.stat ? STAT_INFO[tip.stat].name : '';
+  const open = m.formTotal - m.formDone;
+  const text = tip.kind === 'form'
+    ? `Finish ${open === 1 ? 'your last open habit' : `your ${open} open habits`} and race again: about ${metres}.`
+    : tip.kind === 'points'
+      ? `Put your free training points into ${stat}: about ${metres}.`
+      : `Your next habit earns a training point. In ${stat} it adds about ${metres}.`;
+  return `<p class="race-tip">${icon('flag', 16)}<span>${text}</span></p>`;
+}
+
+/** Distance without sprints, for the training sheet. */
+const estimate = (build, form) => formatDistance(simulateRace(build, form).distance);
 
 /** Live numbers under the picture (ui/runner/race.js keeps them up to date). */
 function hud() {
@@ -202,10 +224,11 @@ export function train(ctx) {
 
   return `
     <h2 class="sheet-title">Train your runner</h2>
-    <form class="train-form" data-action="saveTraining" data-points="${m.points}">
+    <form class="train-form" data-action="saveTraining" data-points="${m.points}" data-form="${m.form}">
       <div class="card train-points">
-        <p><b data-train-free>${m.free}</b> of ${m.points} training points free</p>
+        <p>${m.maxed ? '<b>Fully trained.</b> Every stat is at the top' : `<b data-train-free>${m.free}</b> of ${m.points} training points free`}</p>
         <p class="muted">${next}</p>
+        <p class="train-estimate">Race distance before sprints: <b data-train-estimate>${esc(estimate(m.build, m.form))}</b></p>
       </div>
       ${sliders}
       <p class="field-hint">You earn points from habits you check off, focus blocks, full days and streaks.
@@ -299,8 +322,11 @@ function formBuild(form) {
 
 export const actions = {
   openRace(_el, _event, api) {
-    resetRace(api);
+    // A race that ended while its sheet was closed shows its result first.
+    const showResult = raceState().status === 'done' && raceState().unseen;
+    if (!showResult) resetRace(api);
     api.openSheet('race');
+    if (showResult) celebrateFinish();
   },
 
   startRace(_el, _event, api) {
@@ -320,7 +346,7 @@ export const actions = {
   },
 
   openTrain(_el, _event, api) {
-    api.openSheet('train');
+    api.openSheet('train', {fromRace: api.ui.sheet === 'race'});
   },
 
   /** Slider moved: keep the build inside the free points and update the numbers (no re-render). */
@@ -338,6 +364,8 @@ export const actions = {
     }
     const free = form.querySelector('[data-train-free]');
     if (free) free.textContent = String(Math.max(0, points - buildCost(fixed)));
+    const distance = form.querySelector('[data-train-estimate]');
+    if (distance) distance.textContent = estimate(fixed, Number(form.dataset.form) || 0);
   },
 
   saveTraining(form, _event, api) {
@@ -355,7 +383,13 @@ export const actions = {
     s.data.runner = runner;
     api.store.set(s);
     api.save();
-    api.closeSheet();
+    // Came from the race: go back there, ready to run with the new stats.
+    if (api.ui.sheetData?.fromRace) {
+      resetRace(api);
+      api.openSheet('race');
+    } else {
+      api.closeSheet();
+    }
     api.toast('Training saved');
   },
 

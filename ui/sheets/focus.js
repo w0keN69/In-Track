@@ -24,7 +24,7 @@
 //
 // Also exports startFocusTicker(api): app.js calls it once at startup.
 
-import {esc, plural, newId} from '../helpers.js';
+import {esc, plural, newId, formatRemaining} from '../helpers.js';
 import {icon} from '../icons.js';
 import {formatDate} from '../../utils/date.js';
 import {
@@ -212,6 +212,8 @@ export function startFocusTicker(api) {
         return;
       }
       // Text and ring only, never a re-render.
+      const left = document.querySelector('[data-focus-left]');   // the button on Today
+      if (left && focusState.remaining > 0) left.textContent = formatRemaining(focusState.remaining * 1000);
       const display = document.getElementById('focusDisplay');
       if (!display) return;
       const state = focusState;

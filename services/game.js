@@ -45,16 +45,22 @@ export function dailyQuestProgress(data,completed){
   const tasks=allTasks(data),done=tasks.filter(t=>completed[taskKey(t.id)]).length;
   return {done,total:tasks.length,completeThree:Math.min(done,3)};
 }
-export function weeklyQuestProgress(data){
-  const current=weekKey(),days=data.history.filter(h=>weekKey(new Date(h.date+'T00:00:00'))===current).length;
-  const xpEarned=data.history.filter(h=>weekKey(new Date(h.date+'T00:00:00'))===current).reduce((sum,h)=>sum+(Number(h.xpEarned)||0),0);
-  return {days,xpEarned};
+/**
+ * Was this history entry a full day (every habit done)? Cloud history also holds
+ * days that were only partly done; those must not count as full days.
+ * `full` is the server's own answer. Without it, compare the counts; very old
+ * saves have no counts, but only ever stored full days.
+ */
+export function isFullDay(h){
+  if(typeof h.full==='boolean')return h.full;
+  const total=Number(h.total)||0;
+  return total===0||(Number(h.done)||0)>=total;
 }
 export function achievementUnlocked(data,id){
   const level=levelFromXp(data.xp);
   return {
-    'first-quest':data.history.length>=1 || data.achievementRewards.includes('first-quest') || data.xp>=5,'level-2':level>=2,'100-xp':data.xp>=100,'500-xp':data.xp>=500,
-    'first-full-day':data.history.length>=1,'3-day-streak':data.streak>=3,'10-day-streak':data.streak>=10,'1000-xp':data.xp>=1000
+    'first-quest':data.history.some(isFullDay) || data.achievementRewards.includes('first-quest') || data.xp>=5,'level-2':level>=2,'100-xp':data.xp>=100,'500-xp':data.xp>=500,
+    'first-full-day':data.history.some(isFullDay),'3-day-streak':data.streak>=3,'10-day-streak':data.streak>=10,'1000-xp':data.xp>=1000
   }[id]||false;
 }
 export function grantNewAchievementRewards(data){
@@ -82,28 +88,60 @@ export function toggleTask(data,completed,id){
     return {bonus:false,xpGain:-XP[task.difficulty],coinGain:-COINS[task.difficulty],levelUp:false,newAchievements:[]};
   }
   completed[k]=true; data.xp+=XP[task.difficulty]; data.coins+=COINS[task.difficulty];
-  const tasks=allTasks(data); let bonus=false; let coinGain=COINS[task.difficulty]; let streakBonus=0;
-  if(tasks.length&&tasks.every(t=>completed[taskKey(t.id)])&&data.lastDailyBonusDate!==localDateKey()){
-    data.coins+=DAILY_BONUS; coinGain+=DAILY_BONUS; data.lastDailyBonusDate=localDateKey();
-    data.streak=data.lastComplete===yesterdayKey()?data.streak+1:1; data.lastComplete=localDateKey();
-    streakBonus=milestoneBonus(data.streak); data.coins+=streakBonus; coinGain+=streakBonus;
-    if(!data.history.some(h=>h.date===localDateKey())){
-      const dailyXp=tasks.reduce((sum,t)=>sum+(XP[t.difficulty]||0),0);
-      const dailyCoins=tasks.reduce((sum,t)=>sum+(COINS[t.difficulty]||0),0)+DAILY_BONUS+streakBonus;
-      data.history.push({date:localDateKey(),done:tasks.length,total:tasks.length,xp:data.xp,coins:data.coins,streak:data.streak,xpEarned:dailyXp,coinsEarned:dailyCoins});
-    }
-    bonus=true;
-  }
+  const day=finishDay(data,completed);
   const newAchievements=grantNewAchievementRewards(data);
-  return {bonus,xpGain:XP[task.difficulty],coinGain,streakBonus,levelUp:levelFromXp(data.xp)>beforeLevel,newLevel:levelFromXp(data.xp),newAchievements};
+  return {
+    bonus:!!day,xpGain:XP[task.difficulty],coinGain:COINS[task.difficulty]+(day?day.coinGain:0),
+    dayBonus:day?day.dayBonus:0,streakBonus:day?day.streakBonus:0,
+    levelUp:levelFromXp(data.xp)>beforeLevel,newLevel:levelFromXp(data.xp),newAchievements
+  };
 }
+
+/**
+ * Finish today if every habit is done: pay the daily bonus and any streak
+ * milestone, move the streak on and write the day into history. Pays at most
+ * once a day. Called after a check-off, and after a habit is deleted (the
+ * deleted one may have been the last one still open).
+ * Returns {coinGain, dayBonus, streakBonus}, or null when nothing was finished.
+ */
+export function finishDay(data,completed){
+  const today=localDateKey(),tasks=allTasks(data);
+  if(!tasks.length||data.lastDailyBonusDate===today)return null;
+  if(!tasks.every(t=>completed[taskKey(t.id)]))return null;
+
+  data.lastDailyBonusDate=today;
+  data.streak=data.lastComplete===yesterdayKey()?data.streak+1:1;
+  data.lastComplete=today;
+  const streakBonus=milestoneBonus(data.streak);
+  data.coins+=DAILY_BONUS+streakBonus;
+
+  if(!data.history.some(h=>h.date===today)){
+    const dailyXp=tasks.reduce((sum,t)=>sum+(XP[t.difficulty]||0),0);
+    const dailyCoins=tasks.reduce((sum,t)=>sum+(COINS[t.difficulty]||0),0)+DAILY_BONUS+streakBonus;
+    data.history.push({date:today,done:tasks.length,total:tasks.length,xp:data.xp,coins:data.coins,streak:data.streak,xpEarned:dailyXp,coinsEarned:dailyCoins});
+  }
+  return {coinGain:DAILY_BONUS+streakBonus,dayBonus:DAILY_BONUS,streakBonus};
+}
+
+/**
+ * Undo a finished day after a habit was unchecked. Everything finishDay() gave
+ * is taken back (daily bonus AND milestone coins), and the streak returns to
+ * where it stood yesterday, so checking the habit again simply redoes the day.
+ */
 export function repairBonus(data,completed){
   const today=localDateKey(),tasks=allTasks(data);
-  if(data.lastDailyBonusDate===today&&!(tasks.length&&tasks.every(t=>completed[taskKey(t.id)]))){
-    data.coins=Math.max(0,data.coins-DAILY_BONUS); data.lastDailyBonusDate=null;
-    if(data.lastComplete===today){data.streak=Math.max(0,data.streak-1);data.lastComplete=null;}
-    data.history=data.history.filter(h=>h.date!==today);
+  if(data.lastDailyBonusDate!==today)return;
+  if(tasks.length&&tasks.every(t=>completed[taskKey(t.id)]))return;
+  let taken=DAILY_BONUS;
+  data.lastDailyBonusDate=null;
+  if(data.lastComplete===today){
+    taken+=milestoneBonus(data.streak);
+    data.streak=Math.max(0,data.streak-1);
+    // Yesterday was the last full day if a streak is left; null would restart it at 1.
+    data.lastComplete=data.streak>0?yesterdayKey():null;
   }
+  data.coins=Math.max(0,data.coins-taken);
+  data.history=data.history.filter(h=>h.date!==today);
 }
 export function snapshot(data,completed){
   const tasks=allTasks(data),done=tasks.filter(t=>completed[taskKey(t.id)]).length;

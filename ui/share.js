@@ -46,10 +46,12 @@ function draw(picture) {
   g.drawImage(sceneStill(picture.look, picture.stage), EDGE, top, sceneWidth, sceneHeight);
   g.restore();
 
-  let y = top + sceneHeight + 92;
+  // Without the row of days there is room for a larger headline.
+  const bigSize = picture.days ? 112 : 200;
+  let y = top + sceneHeight + (picture.days ? 92 : 110);
   write(picture.label, EDGE, y, 42, 600, color('--accent-ink'));
-  y += 112;
-  write(picture.big, EDGE, y, 112, 900, color('--text'));
+  y += bigSize;
+  write(picture.big, EDGE, y, bigSize, 900, color('--text'));
 
   if (picture.days) {
     y += 90;

@@ -2550,7 +2550,7 @@ html[data-theme="noir"] .card.gradient::after { display: none; }
 .creator-tile-name {
   max-width: 100%;
   overflow: hidden;
-  font-size: 11px;             /* fits "Determined" in the narrowest tile */
+  font-size: 12px;
   font-weight: 600;
   line-height: 1.2;
   text-align: center;

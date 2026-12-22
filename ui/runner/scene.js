@@ -45,12 +45,10 @@ let layers = null;          // pre-drawn static pieces (built once)
 let running = false;
 let lastTime = 0;           // when the scenes were last drawn
 
-// Shortest time between two drawings, in ms. The jogging preview is pixel art
-// that looks the same at 30 pictures a second, so it does not need the 60 to 120
-// a phone screen can show; that saves battery. A race is drawn up to about 60
-// to 90 times a second, or 30 on low-end phones.
-const CALM_GAP = 30;
-const RACE_GAP = 10;
+// Low-end phones draw the jogging preview about 30 times a second instead of 60
+// or more, which saves battery and keeps scrolling smooth. Races, and every
+// other phone, always run at the screen's full speed.
+const LITE_PREVIEW_GAP = 30;   // ms between two drawings
 
 // Low-end phones (html.lite, set in index.html) get fewer dust puffs and speed lines, and no zoom.
 const isLite = () => document.documentElement.classList.contains('lite');
@@ -108,8 +106,8 @@ function loop(now) {
     running = false;
     return;
   }
-  const racing = canvases.some(c => c.dataset.runnerScene === 'race') && currentRaceSample(now);
-  if (now - lastTime < (racing && !isLite() ? RACE_GAP : CALM_GAP)) {
+  const racing = canvases.some(c => c.dataset.runnerScene === 'race');
+  if (isLite() && !racing && now - lastTime < LITE_PREVIEW_GAP) {
     requestAnimationFrame(loop);
     return;
   }

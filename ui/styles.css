@@ -3296,6 +3296,10 @@ html[data-theme="blaze"] .rank-tag.current { color: var(--base); }
 .day-legend { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 12px; font-size: 12px; }
 .day-legend .day-cell { width: 14px; height: 14px; border-radius: 4px; }
 .day-legend .day-cell:not(:first-child) { margin-left: 10px; }
+@media (max-width: 359px) {
+  .day-legend { gap: 4px; font-size: 11px; white-space: nowrap; }
+  .day-legend .day-cell:not(:first-child) { margin-left: 4px; }
+}
 
 .record-totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; text-align: center; }
 .record-totals b { display: block; font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }

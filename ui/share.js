@@ -31,7 +31,7 @@ function draw(picture) {
     g.fillText(text, x, y, room); // squeezed when it would be wider than the room
   };
 
-  g.fillStyle = color('--base');
+  g.fillStyle = color('--bg'); // the page colour: light in the white themes
   g.fillRect(0, 0, WIDTH, HEIGHT);
 
   // The runner on the track, enlarged without blurring the pixels.

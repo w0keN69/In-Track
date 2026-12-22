@@ -144,9 +144,9 @@ function raceResult(r, best, m) {
           <div><span class="muted">Best lap</span><b>${esc(formatRaceTime(res.bestLap))}</b></div>
         </div>
       </section>
+      <button type="button" class="btn block" data-action="shareRace">${icon('share', 20)} Share this race</button>
       ${raceTipLine(m)}
       <p class="race-note muted">Races give no coins. You earn those with habits and focus blocks.</p>
-      <button type="button" class="btn block" data-action="shareRace">${icon('share', 20)} Share this race</button>
       <div class="btn-row sheet-cta">
         <button type="button" class="btn" data-action="openTrain">Train</button>
         <button type="button" class="btn primary" data-action="startRace">Race again</button>

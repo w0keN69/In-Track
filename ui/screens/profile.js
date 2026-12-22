@@ -34,7 +34,7 @@ import {inspectCloud, migrateLocalState} from '../../services/migration.js';
 import {saveCloudProfile} from '../../services/cloudSync.js';
 import {loadReminder, reminderSupport, saveReminder, stopReminder} from '../../services/reminder.js';
 import {hasNewRules} from '../../services/schedule.js';
-import {THEMES, getTheme, applyTheme} from '../theme.js';
+import {THEMES, THEME_FAMILIES, getTheme, applyTheme} from '../theme.js';
 import {characterThumb} from '../runner/avatar.js';
 
 // ---------------------------------------------------------------------------
@@ -159,20 +159,21 @@ function heroCard(d, auth) {
     </section>`;
 }
 
-/** Theme picker: one card per look, with a small colour preview. Device-only setting. */
+/** Theme picker: one card per look, grouped by family, with a small colour preview. Device-only setting. */
 function themeSection() {
   const current = getTheme();
-  const options = THEMES.map(t => `
+  const option = t => `
         <button type="button" class="theme-option${t.id === current ? ' active' : ''}" data-action="setTheme"
           data-theme="${esc(t.id)}" aria-pressed="${t.id === current}">
           <span class="theme-swatch swatch-${esc(t.id)}" aria-hidden="true"><i></i><i></i></span>
           <span class="theme-name">${esc(t.name)}</span>
           <span class="theme-note">${esc(t.note)}</span>
-        </button>`).join('');
+        </button>`;
   return `
-    <section aria-label="Theme">
-      <div class="theme-grid">${options}
-      </div>
+    <section aria-label="Theme">${THEME_FAMILIES.map(f => `
+      <h2 class="group-title theme-family">${esc(f.name)}</h2>
+      <div class="theme-grid">${THEMES.filter(t => t.family === f.id).map(option).join('')}
+      </div>`).join('')}
     </section>`;
 }
 

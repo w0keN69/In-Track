@@ -84,9 +84,14 @@ function removeLaunch() {
 }
 // Without an intro, the launch screen stays until the app is ready (or the hold limit).
 function launchUntilReady() {
-  if (appReady()) { removeLaunch(); return; }
-  window.addEventListener(READY_EVENT, removeLaunch, {once: true});
-  setTimeout(removeLaunch, HOLD_LIMIT_SECONDS * 1000);
+  const reveal = () => { removeLaunch(); announceRevealed(); };
+  if (appReady()) { reveal(); return; }
+  window.addEventListener(READY_EVENT, reveal, {once: true});
+  setTimeout(reveal, HOLD_LIMIT_SECONDS * 1000);
+}
+// Tells ui/theme.js that the app is showing, so the status bar can take the theme's colour.
+function announceRevealed() {
+  try { window.dispatchEvent(new Event('intrack:revealed')); } catch (e) { /* the bar just stays dark */ }
 }
 
 function startIntro(mode) {
@@ -233,6 +238,7 @@ function finish() {
   removeLaunch();
   if (!overlay) return;
   overlay.classList.add('intro-out');
+  announceRevealed();
   setTimeout(removeOverlay, 400);
 }
 function cleanUp() {

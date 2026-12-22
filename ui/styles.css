@@ -1,5 +1,5 @@
 /* ==========================================================================
-   In Track: dark ember visual system
+   In Track: visual system (Ember is the base theme; more themes near the end)
    --------------------------------------------------------------------------
    Near-black page, warm dark cards, one red-to-amber colour family where
    gradients do the work. Only things
@@ -22,34 +22,49 @@
   --glow: #F26B1D;             /* bright orange */
   --amber: #F5A623;            /* highlight */
 
+  /* The same colours as bare numbers, for see-through tints: rgba(var(--main-rgb), .2) */
+  --main-rgb: 232, 56, 13;
+  --glow-rgb: 242, 107, 29;
+  --amber-rgb: 245, 166, 35;
+  --ink-rgb: 245, 240, 235;    /* the text colour: hairlines, tracks, faint fills */
+
   --accent: var(--main);
   --bg: var(--base);
   --card: #1A0A07;             /* warm near-black surface */
-  --card-2: #26110C;           /* raised surface: chips, selected segment */
+  --card-2: #26110C;           /* raised surface: chips, home button */
+  --card-3: #301711;           /* chip under the mouse */
+  --card-sunk: #120605;        /* locked achievements */
   --sheet-bg: #140706;         /* bottom sheets sit a touch above the page */
+  --sheet-fade: rgba(20, 7, 6, 0);         /* --sheet-bg fully see-through: fade above sticky buttons */
+  --tabbar-bg: rgba(13, 5, 5, .86);
+  --tabbar-solid: rgba(13, 5, 5, .97);     /* low-end phones: no blur behind the bar */
+  --toast-bg: #2A120D;
   --text: #F5F0EB;             /* off-white */
   --muted: #B5A39A;            /* 7:1+ on every surface */
 
   /* Supporting colours */
   --accent-fill: linear-gradient(135deg, #E8380D 0%, #C8280E 55%, #9A140B 100%);  /* buttons, checks, FAB: white text 5:1+ */
   --accent-press: #B8200B;
-  --accent-soft: rgba(232, 56, 13, .16);   /* tinted backgrounds: ghost chips, icon buttons */
+  --accent-soft: rgba(var(--main-rgb), .16);   /* tinted backgrounds: ghost chips, icon buttons */
   --accent-ink: #FF8A4C;       /* accent text on dark surfaces (7:1+) */
   --bar-fill: linear-gradient(90deg, #E8380D 0%, #F26B1D 55%, #F5A623 100%);
-  --line: rgba(245, 240, 235, .08);
-  --field-line: rgba(245, 240, 235, .16);
-  --track: rgba(245, 240, 235, .09);
-  --ring: rgba(245, 240, 235, .3);
+  --line: rgba(var(--ink-rgb), .08);
+  --field-line: rgba(var(--ink-rgb), .16);
+  --track: rgba(var(--ink-rgb), .09);
+  --ring: rgba(var(--ink-rgb), .3);
   --placeholder: #8C7A72;
-  --hover: rgba(245, 240, 235, .05);
-  --card-edge: inset 0 0 0 1px rgba(245, 240, 235, .05);
+  --hover: rgba(var(--ink-rgb), .05);
+  --card-edge: inset 0 0 0 1px rgba(var(--ink-rgb), .05);
   --danger: #FF5A4A;
   --danger-ink: #FF8A7E;
   --danger-soft: rgba(255, 90, 74, .14);
+  --danger-soft-2: rgba(255, 90, 74, .22);
   --success: #3FCF8E;
+  --success-ink: #6FE3AE;
   --warning: #F5A623;
   --live: #D42A0C;
   --coin: #F5A623;
+  --coin-badge: #F5A623;       /* fill behind dark digits */
   --flame: #F26B1D;
   --focus: rgba(245, 166, 35, .7);
   /* Hero cards: deep crimson fading to black with an amber glow in the corner */
@@ -58,6 +73,30 @@
     linear-gradient(150deg, #9A140B 0%, #5E0A06 55%, #2A0705 100%);
   --page-glow: radial-gradient(120% 50% at 50% -8%, rgba(232, 56, 13, .22) 0%, rgba(232, 56, 13, 0) 65%);
   --scrim: rgba(0, 0, 0, .6);
+
+  /* Parts that need their own colour in some themes */
+  --hero-bar: linear-gradient(90deg, #F26B1D, #F5A623);   /* progress bar on hero cards */
+  --level-fill: linear-gradient(135deg, #F5A623 0%, #E8380D 50%, #8B0F0A 100%);
+  --quest-daily: linear-gradient(135deg, #F5A623 0%, #F26B1D 45%, #E8380D 100%);
+  --quest-weekly: linear-gradient(135deg, #E8380D 0%, #8B0F0A 60%, #3A0806 100%);
+  --btn-light: var(--text);    /* pale button on hero cards */
+  --btn-light-ink: var(--deep);
+  --avatar-ink: var(--base);   /* initial in the Profile tab circle */
+  --number: var(--amber);      /* big race distance */
+  --segment-on: var(--card-2); /* selected option in a segmented switch */
+  --segment-shadow: 0 1px 3px rgba(0, 0, 0, .4), inset 0 0 0 1px rgba(var(--ink-rgb), .06);
+  --knob: var(--text);         /* on/off switch */
+  --meter: #3A0805;            /* sprint button timing meter */
+  --meter-good: #A8450F;
+  --strike: rgba(181, 163, 154, .55);
+  --edge-shadow: rgba(0, 0, 0, .75);
+  --tile-mix: 14%;             /* how much pastel shows in a habit template tile */
+  --note-0: #2E1C07;           /* note cards: amber, orange, crimson, rose, brown */
+  --note-1: #2E1209;
+  --note-2: #2A0B0A;
+  --note-3: #2A0D14;
+  --note-4: #241610;
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23B5A39A' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 
   /* Type: system stack; inputs stay at 16px so iOS does not zoom into them */
   --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial,
@@ -89,6 +128,7 @@
 
   /* Elevation (floating things only) */
   --shadow-fab: 0 10px 28px -4px rgba(232, 56, 13, .65);
+  --shadow-home: 0 6px 16px -4px rgba(0, 0, 0, .6);
   --shadow-sheet: 0 -10px 40px rgba(0, 0, 0, .5);
   --shadow-toast: 0 10px 30px rgba(0, 0, 0, .5);
 
@@ -102,6 +142,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 
 html {
+  color-scheme: dark;          /* scrollbars and native controls; the white themes switch this to light */
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
@@ -164,7 +205,7 @@ button:disabled { cursor: default; }
   outline-offset: 2px;
 }
 
-::selection { background: rgba(242, 107, 29, .35); }
+::selection { background: rgba(var(--glow-rgb), .35); }
 
 .muted { color: var(--muted); }
 
@@ -308,7 +349,7 @@ button:disabled { cursor: default; }
   width: 75%;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(245, 166, 35, .35), rgba(245, 166, 35, 0));
+  background: radial-gradient(closest-side, rgba(var(--amber-rgb), .35), rgba(var(--amber-rgb), 0));
   pointer-events: none;
 }
 .card.gradient .muted {
@@ -450,7 +491,7 @@ button.row:active { background: var(--hover); }
   transform: scale(.4);
   transition: opacity .15s, transform .2s var(--ease-out);
 }
-.check.done { border-color: transparent; background: var(--accent-fill); box-shadow: 0 0 12px rgba(232, 56, 13, .55); }
+.check.done { border-color: transparent; background: var(--accent-fill); box-shadow: 0 0 12px rgba(var(--main-rgb), .55); }
 .check.done .icon { opacity: 1; transform: none; }
 .check.pop { animation: check-pop .34s var(--ease-out); }
 
@@ -490,11 +531,11 @@ button.row:active { background: var(--hover); }
 .btn:active { transform: scale(.98); }
 .btn:disabled { opacity: .45; transform: none; }
 
-.btn.primary { background: var(--accent-fill); box-shadow: 0 8px 22px -8px rgba(232, 56, 13, .7); color: #fff; }
+.btn.primary { background: var(--accent-fill); box-shadow: 0 8px 22px -8px rgba(var(--main-rgb), .7); color: #fff; }
 .btn.primary:active { background: var(--accent-press); }
 .btn.ghost { background: transparent; box-shadow: none; color: var(--accent-ink); }
 .btn.danger { background: var(--danger-soft); box-shadow: none; color: var(--danger-ink); }
-.btn.light { background: var(--text); box-shadow: none; color: var(--deep); }  /* on .card.gradient */
+.btn.light { background: var(--btn-light); box-shadow: none; color: var(--btn-light-ink); }  /* on .card.gradient */
 .btn.block { width: 100%; }
 
 .btn-row {
@@ -541,7 +582,7 @@ button.row:active { background: var(--hover); }
   line-height: 1;
 }
 .badge.accent { background: var(--accent-fill); }
-.badge.coin { background: var(--amber); color: #2A1300; }
+.badge.coin { background: var(--coin-badge); color: #2A1300; }
 
 /* "Live" tag on running quests: red, with a slowly pulsing dot. */
 .live {
@@ -582,11 +623,11 @@ button.row:active { background: var(--hover); }
   height: 100%;
   border-radius: inherit;
   background: var(--bar-fill);
-  box-shadow: 0 0 10px rgba(242, 107, 29, .5);
+  box-shadow: 0 0 10px rgba(var(--glow-rgb), .5);
   transition: width .5s var(--ease-out);
 }
 .card.gradient .bar { background: rgba(255, 255, 255, .18); }
-.card.gradient .bar > i { background: linear-gradient(90deg, #F26B1D, #F5A623); }
+.card.gradient .bar > i { background: var(--hero-bar); }
 
 /* --- Forms -------------------------------------------------------------- */
 
@@ -626,7 +667,7 @@ button.row:active { background: var(--hover); }
 .field:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 4px rgba(232, 56, 13, .22);
+  box-shadow: 0 0 0 4px rgba(var(--main-rgb), .22);
 }
 textarea.field {
   min-height: 96px;
@@ -636,7 +677,7 @@ textarea.field {
 select.field {
   padding-right: 40px;
   appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23B5A39A' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: var(--select-arrow);
   background-position: right 14px center;
   background-repeat: no-repeat;
 }
@@ -703,8 +744,8 @@ select.field {
   /* the template's pastel becomes a warm tint over the dark card */
   /* plain fallbacks first for browsers without color-mix() (before Chrome 111 / iOS 16.2) */
   background: var(--card-2);
-  box-shadow: inset 0 0 0 1px rgba(245, 240, 235, .1);
-  background: color-mix(in srgb, var(--tile, var(--glow)) 14%, var(--card-2));
+  box-shadow: inset 0 0 0 1px rgba(var(--ink-rgb), .1);
+  background: color-mix(in srgb, var(--tile, var(--glow)) var(--tile-mix), var(--card-2));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tile, var(--glow)) 22%, transparent);
   color: var(--text);
   font-size: var(--fs-body);
@@ -757,8 +798,8 @@ select.field {
   width: 44px;
   height: 44px;
   border-radius: var(--r-md);
-  background: linear-gradient(135deg, #F5A623 0%, #E8380D 50%, #8B0F0A 100%);
-  box-shadow: 0 0 16px rgba(232, 56, 13, .45);
+  background: var(--level-fill);
+  box-shadow: 0 0 16px rgba(var(--main-rgb), .45);
   color: #fff;
   text-shadow: 0 1px 2px rgba(0, 0, 0, .35);
   font-size: 18px;
@@ -902,7 +943,7 @@ select.field {
 .habit.done .row-title {
   color: var(--muted);
   text-decoration: line-through;
-  text-decoration-color: rgba(181, 163, 154, .55);
+  text-decoration-color: var(--strike);
 }
 
 /* --- Today: daily bonus card -------------------------------------------- */
@@ -971,7 +1012,7 @@ select.field {
   z-index: 1;
   margin: 0 calc(var(--gutter) * -1) calc(-24px - var(--safe-bottom));
   padding: 14px var(--gutter) calc(16px + var(--safe-bottom));
-  background: linear-gradient(rgba(20, 7, 6, 0), var(--sheet-bg) 14px);
+  background: linear-gradient(var(--sheet-fade), var(--sheet-bg) 14px);
 }
 
 .fieldset {
@@ -1047,8 +1088,8 @@ select.field {
 .segment-face .dot { margin-bottom: 3px; }
 
 .segment input:checked + .segment-face {
-  background: var(--card-2);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, .4), inset 0 0 0 1px rgba(245, 240, 235, .06);
+  background: var(--segment-on);
+  box-shadow: var(--segment-shadow);
   color: var(--text);
 }
 .segment input:checked + .segment-face small { color: var(--accent-ink); }
@@ -1076,7 +1117,7 @@ select.field {
 @media (hover: hover) {
   .habit-open:hover .row-title { color: var(--accent-ink); }
   .habit.done .habit-open:hover .row-title { color: var(--muted); }
-  .icon-btn.danger:hover { background: rgba(255, 90, 74, .22); }
+  .icon-btn.danger:hover { background: var(--danger-soft-2); }
   .segment:hover input:not(:checked) + .segment-face { color: var(--text); }
 }
 
@@ -1090,7 +1131,7 @@ select.field {
   z-index: 20;
   padding-bottom: var(--safe-bottom);
   border-top: 1px solid var(--line);
-  background: rgba(13, 5, 5, .86);
+  background: var(--tabbar-bg);
   -webkit-backdrop-filter: saturate(1.8) blur(16px);
   backdrop-filter: saturate(1.8) blur(16px);
 }
@@ -1145,7 +1186,7 @@ select.field {
   height: 24px;
   border-radius: 50%;
   background: var(--muted);
-  color: var(--base);
+  color: var(--avatar-ink);
   font-size: 12px;
   font-weight: 800;
 }
@@ -1236,7 +1277,7 @@ select.field {
   height: 5px;
   margin: 8px auto 0;
   border-radius: var(--r-pill);
-  background: rgba(245, 240, 235, .22);
+  background: rgba(var(--ink-rgb), .22);
 }
 
 .sheet-close {
@@ -1249,7 +1290,7 @@ select.field {
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: rgba(245, 240, 235, .08);
+  background: rgba(var(--ink-rgb), .08);
   color: var(--muted);
 }
 
@@ -1282,8 +1323,8 @@ select.field {
   margin: 0 auto;
   padding: 12px 18px;
   border-radius: var(--r-md);
-  background: #2A120D;
-  box-shadow: var(--shadow-toast), inset 0 0 0 1px rgba(242, 107, 29, .35);
+  background: var(--toast-bg);
+  box-shadow: var(--shadow-toast), inset 0 0 0 1px rgba(var(--glow-rgb), .35);
   color: var(--text);
   font-size: 14px;
   font-weight: 600;
@@ -1299,17 +1340,17 @@ select.field {
 /* --- Hover (pointer devices only) --------------------------------------- */
 
 @media (hover: hover) {
-  .chip:not(.active):hover { background: #301711; }
-  .chip.ghost:hover { background: rgba(232, 56, 13, .26); }
+  .chip:not(.active):hover { background: var(--card-3); }
+  .chip.ghost:hover { background: rgba(var(--main-rgb), .26); }
   .btn:hover { background: var(--card-2); }
   .btn.primary:hover { background: var(--accent-fill); filter: brightness(1.08); }
   .btn.ghost:hover { background: var(--accent-soft); }
-  .btn.danger:hover { background: rgba(255, 90, 74, .22); }
-  .icon-btn:hover { background: rgba(232, 56, 13, .26); }
+  .btn.danger:hover { background: var(--danger-soft-2); }
+  .icon-btn:hover { background: rgba(var(--main-rgb), .26); }
   .icon-btn.plain:hover { background: var(--card-2); }
   button.row:hover { background: var(--hover); }
   .tab:not(.active):hover { color: var(--text); }
-  .sheet-close:hover { background: rgba(245, 240, 235, .14); color: var(--text); }
+  .sheet-close:hover { background: rgba(var(--ink-rgb), .14); color: var(--text); }
 }
 
 /* --- Motion ------------------------------------------------------------- */
@@ -1391,8 +1432,8 @@ select.field {
   place-items: center;
   height: 132px;
 }
-.quest-card.daily .quest-art { background: linear-gradient(135deg, #F5A623 0%, #F26B1D 45%, #E8380D 100%); }
-.quest-card.weekly .quest-art { background: linear-gradient(135deg, #E8380D 0%, #8B0F0A 60%, #3A0806 100%); }
+.quest-card.daily .quest-art { background: var(--quest-daily); }
+.quest-card.weekly .quest-art { background: var(--quest-weekly); }
 .quest-art .live {
   position: absolute;
   top: 12px;
@@ -1449,7 +1490,7 @@ select.field {
   height: 44px;
   margin-bottom: 6px;
   border-radius: 14px;
-  background: rgba(245, 166, 35, .16);
+  background: rgba(245, 166, 35, .16);   /* medals stay gold in every theme */
   font-size: 24px;
   line-height: 1;
 }
@@ -1469,9 +1510,9 @@ select.field {
   letter-spacing: .04em;
   text-transform: uppercase;
 }
-.achievement.claimed .achievement-state { background: rgba(63, 207, 142, .16); color: #6FE3AE; }
+.achievement.claimed .achievement-state { background: rgba(63, 207, 142, .16); color: var(--success-ink); }
 .achievement.ready .achievement-state { background: var(--accent-soft); color: var(--accent-ink); }
-.achievement.locked { background: #120605; }
+.achievement.locked { background: var(--card-sunk); }
 .achievement.locked .achievement-medal { background: var(--track); filter: grayscale(1); }
 .achievement.locked .achievement-name,
 .achievement.locked .achievement-reward { color: var(--muted); }
@@ -1537,7 +1578,7 @@ select.field {
   display: block;
   width: 100%;
   border-radius: 10px;
-  background: rgba(242, 107, 29, .45);
+  background: rgba(var(--glow-rgb), .45);
   transition: height .5s var(--ease-out);
 }
 .week-label {
@@ -1545,7 +1586,7 @@ select.field {
   font-size: var(--fs-sm);
   font-weight: 600;
 }
-.week-col.today .week-track > i { background: linear-gradient(0deg, #E8380D, #F5A623); box-shadow: 0 0 12px rgba(242, 107, 29, .5); }
+.week-col.today .week-track > i { background: linear-gradient(0deg, var(--main), var(--amber)); box-shadow: 0 0 12px rgba(var(--glow-rgb), .5); }
 .week-col.today .week-label,
 .week-col.today .week-xp { color: var(--accent-ink); font-weight: 800; }
 
@@ -1725,15 +1766,15 @@ select.field {
   gap: 8px;
   padding: 14px 16px;
   border-radius: var(--r-lg);
-  background: #2E1C07;
+  background: var(--note-0);
   box-shadow: var(--card-edge);
 }
-/* Warm dark tints; a note's colour comes from its id. */
-.note-c0 { background: #2E1C07; }  /* amber */
-.note-c1 { background: #2E1209; }  /* orange */
-.note-c2 { background: #2A0B0A; }  /* crimson */
-.note-c3 { background: #2A0D14; }  /* rose */
-.note-c4 { background: #241610; }  /* ember brown */
+/* Five soft tints per theme (--note-0 to --note-4); a note's colour comes from its id. */
+.note-c0 { background: var(--note-0); }
+.note-c1 { background: var(--note-1); }
+.note-c2 { background: var(--note-2); }
+.note-c3 { background: var(--note-3); }
+.note-c4 { background: var(--note-4); }
 
 .note-head {
   display: flex;
@@ -1753,7 +1794,7 @@ select.field {
   height: 28px;
   padding: 0 12px;
   border-radius: var(--r-pill);
-  background: rgba(245, 240, 235, .1);
+  background: rgba(var(--ink-rgb), .1);
   color: var(--text);
   font-size: var(--fs-sm);
   font-weight: 700;
@@ -1890,6 +1931,12 @@ select.field {
    Ember is the base look defined in the tokens at the top of this file.
    The other themes only override what differs, scoped to
    html[data-theme="…"], which ui/theme.js and index.html set.
+
+   Adding a colour theme: list it in ui/theme.js, copy one of the colour
+   blocks below ("White themes" or "Dark colour themes") and add a .swatch-…
+   preview. Ids that start with "white-" get the shared light surfaces;
+   ids that start with "dark-" get the shared dark-colour settings.
+   tests/theme.test.js checks that text stays readable in every theme.
    ========================================================================== */
 
 .theme-grid {
@@ -1897,6 +1944,9 @@ select.field {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
+
+/* Heading above each family of themes. */
+.theme-grid + .theme-family { margin-top: 24px; }
 
 .theme-option {
   display: flex;
@@ -1912,7 +1962,7 @@ select.field {
   transition: transform .12s, box-shadow .15s;
 }
 .theme-option:active { transform: scale(.98); }
-.theme-option.active { box-shadow: inset 0 0 0 2px var(--glow), 0 0 18px -4px rgba(242, 107, 29, .6); }
+.theme-option.active { box-shadow: inset 0 0 0 2px var(--glow), 0 0 18px -4px rgba(var(--glow-rgb), .6); }
 
 .theme-name {
   font-size: var(--fs-md);
@@ -1961,6 +2011,29 @@ select.field {
 .swatch-noir i:first-child { background: #211B19; }
 .swatch-noir i:last-child { background: #D42A0C; }
 
+/* New colour themes: page colour with a corner of the accent, a card bar, an accent bar. */
+.swatch-white-blue { background: radial-gradient(80% 90% at 100% 100%, #C9DBFF, transparent 75%), #F3F6FC; }
+.swatch-white-blue i:first-child { background: #FFFFFF; box-shadow: 0 1px 3px rgba(22, 24, 29, .18); }
+.swatch-white-blue i:last-child { background: linear-gradient(90deg, #2F6BF0, #6FB1FF); }
+.swatch-white-red { background: radial-gradient(80% 90% at 100% 100%, #FFCED1, transparent 75%), #FBF5F5; }
+.swatch-white-red i:first-child { background: #FFFFFF; box-shadow: 0 1px 3px rgba(22, 24, 29, .18); }
+.swatch-white-red i:last-child { background: linear-gradient(90deg, #DB1F2D, #FF8A8F); }
+.swatch-white-green { background: radial-gradient(80% 90% at 100% 100%, #BFECD4, transparent 75%), #F2F8F5; }
+.swatch-white-green i:first-child { background: #FFFFFF; box-shadow: 0 1px 3px rgba(22, 24, 29, .18); }
+.swatch-white-green i:last-child { background: linear-gradient(90deg, #0B8049, #6ADBA0); }
+.swatch-white-purple { background: radial-gradient(80% 90% at 100% 100%, #DFCFFF, transparent 75%), #F7F5FC; }
+.swatch-white-purple i:first-child { background: #FFFFFF; box-shadow: 0 1px 3px rgba(22, 24, 29, .18); }
+.swatch-white-purple i:last-child { background: linear-gradient(90deg, #7C3FE4, #D08BFF); }
+.swatch-dark-blue { background: radial-gradient(80% 90% at 100% 100%, #1C47B4, transparent 75%), #060B18; }
+.swatch-dark-blue i:first-child { background: #17233F; }
+.swatch-dark-blue i:last-child { background: linear-gradient(90deg, #2F6BF0, #7CC8FF); }
+.swatch-dark-green { background: radial-gradient(80% 90% at 100% 100%, #0B6B40, transparent 75%), #04110B; }
+.swatch-dark-green i:first-child { background: #132C20; }
+.swatch-dark-green i:last-child { background: linear-gradient(90deg, #0E9A5B, #8CF0B8); }
+.swatch-dark-purple { background: radial-gradient(80% 90% at 100% 100%, #5520AE, transparent 75%), #0B0616; }
+.swatch-dark-purple i:first-child { background: #231640; }
+.swatch-dark-purple i:last-child { background: linear-gradient(90deg, #8B45F0, #FF7AC8); }
+
 /* ==========================================================================
    Track runner (ui/sheets/runner.js, ui/runner/*)
    ========================================================================== */
@@ -1973,7 +2046,7 @@ select.field {
   margin-top: -20px;            /* lifts the circle above the bar */
   border-radius: 50%;
   background: var(--card-2);
-  box-shadow: 0 0 0 4px var(--bg), 0 6px 16px -4px rgba(0, 0, 0, .6);
+  box-shadow: 0 0 0 4px var(--bg), var(--shadow-home);
   color: var(--muted);
 }
 .tab.home.active .tab-glyph {
@@ -2071,7 +2144,7 @@ html[data-theme="blaze"] .tab.home.active .tab-glyph { color: var(--base); }
   font-variant-numeric: tabular-nums;
 }
 .race-hud [data-race-time] { text-align: right; }
-.race-hud [data-race-dist] { color: var(--amber); font-size: 22px; line-height: 1.1; text-align: center; }
+.race-hud [data-race-dist] { color: var(--number); font-size: 22px; line-height: 1.1; text-align: center; }
 .race-stamina {
   grid-column: 1 / -1;
   height: 6px;
@@ -2082,7 +2155,7 @@ html[data-theme="blaze"] .tab.home.active .tab-glyph { color: var(--base); }
 .race-stamina > i {
   display: block;
   height: 100%;
-  background: linear-gradient(90deg, #F26B1D, #F5A623);
+  background: linear-gradient(90deg, var(--glow), var(--amber));
 }
 
 /* Big word over the picture: Go!, Perfect!, New best! */
@@ -2147,10 +2220,10 @@ html[data-theme="blaze"] .tab.home.active .tab-glyph { color: var(--base); }
   height: 18px;
   overflow: hidden;
   border-radius: var(--r-pill);
-  background: #3A0805;
+  background: var(--meter);
 }
 .sprint-zone { position: absolute; top: 0; bottom: 0; }
-.sprint-zone.good { background: #A8450F; }
+.sprint-zone.good { background: var(--meter-good); }
 .sprint-zone.perfect { background: #FFC93C; }
 .sprint-marker { position: absolute; top: 0; right: 0; bottom: 0; left: 0; will-change: transform; }
 .sprint-marker::before {
@@ -2272,8 +2345,8 @@ html[data-theme="blaze"] .tab.home.active .tab-glyph { color: var(--base); }
   font-weight: 700;
 }
 .seg-tab.active {
-  background: var(--card-2);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, .4), inset 0 0 0 1px rgba(245, 240, 235, .06);
+  background: var(--segment-on);
+  box-shadow: var(--segment-shadow);
   color: var(--text);
 }
 
@@ -2331,6 +2404,9 @@ html[data-theme="crimson"] {
   --card: #3A0B08;
   --card-2: #4E120C;
   --sheet-bg: #2A0806;
+  --card-sunk: #2A0806;
+  --tabbar-bg: rgba(26, 5, 4, .9);
+  --tabbar-solid: rgba(26, 5, 4, .97);
   --muted: #C9A9A0;            /* 6.8:1 on --card-2 */
   --page-glow: radial-gradient(130% 60% at 50% -10%, rgba(232, 56, 13, .38) 0%, rgba(139, 15, 10, .18) 45%, rgba(139, 15, 10, 0) 75%);
   --gradient:
@@ -2338,8 +2414,6 @@ html[data-theme="crimson"] {
     linear-gradient(160deg, #B8200B 0%, #8B0F0A 50%, #3A0806 100%);
   --card-edge: inset 0 1px 0 rgba(245, 166, 35, .12);
 }
-html[data-theme="crimson"] .achievement.locked { background: #2A0806; }
-html[data-theme="crimson"] .tabbar { background: rgba(26, 5, 4, .9); }
 html[data-theme="crimson"] .tile {
   background: linear-gradient(160deg, #4A120B, #2A0907);
   box-shadow: inset 0 1px 0 rgba(245, 166, 35, .15);
@@ -2424,6 +2498,7 @@ html[data-theme="noir"] {
   --card: #161211;
   --card-2: #211B19;
   --sheet-bg: #110D0C;
+  --card-sunk: #110D0C;
   --muted: #ABA19C;            /* 6.9:1 on --card-2 */
   --page-glow: none;
   --accent-fill: #D42A0C;      /* white text 5:1 */
@@ -2434,8 +2509,335 @@ html[data-theme="noir"] {
 html[data-theme="noir"] .check.done,
 html[data-theme="noir"] .btn.primary { box-shadow: none; }
 html[data-theme="noir"] .tile { background: var(--card-2); }
-html[data-theme="noir"] .achievement.locked { background: #110D0C; }
 html[data-theme="noir"] .card.gradient::after { display: none; }
+
+/* --- White themes: light surfaces, one accent colour --------------------- */
+
+/* Shared by every id that starts with "white-"; each theme adds its accent below. */
+html[data-theme^="white-"] {
+  color-scheme: light;
+  --card: #FFFFFF;
+  --text: #16181D;
+  --ink-rgb: 22, 24, 29;
+  --muted: #555A69;            /* 5:1+ on every surface */
+  --placeholder: #6F7485;
+  --field-line: rgba(var(--ink-rgb), .2);
+  --track: rgba(var(--ink-rgb), .08);
+  --ring: rgba(var(--ink-rgb), .42);
+  --strike: rgba(85, 90, 105, .6);
+  --card-edge: 0 0 0 1px rgba(var(--ink-rgb), .05), 0 2px 10px -4px rgba(var(--ink-rgb), .12);
+  --accent-soft: rgba(var(--main-rgb), .1);
+  --focus: rgba(var(--main-rgb), .6);
+  --page-glow: radial-gradient(120% 45% at 50% -8%, rgba(var(--main-rgb), .14) 0%, rgba(var(--main-rgb), 0) 65%);
+  --scrim: rgba(16, 20, 32, .5);
+  --tabbar-bg: rgba(255, 255, 255, .88);
+  --tabbar-solid: rgba(255, 255, 255, .98);
+  --toast-bg: #FFFFFF;
+
+  /* Status colours, darkened so they read on white */
+  --danger: #E5342A;
+  --danger-ink: #B3261A;
+  --danger-soft: rgba(229, 52, 42, .1);
+  --danger-soft-2: rgba(229, 52, 42, .18);
+  --success: #23A866;
+  --success-ink: #17663F;
+  --warning: #E0920A;
+  --coin: #B87400;
+  --flame: #DB5A0C;
+
+  --btn-light: #FFFFFF;
+  --avatar-ink: #FFFFFF;
+  --number: var(--accent-ink);
+  --knob: #FFFFFF;
+  --segment-on: #FFFFFF;
+  --segment-shadow: 0 1px 3px rgba(var(--ink-rgb), .2);
+  --hero-bar: linear-gradient(90deg, rgba(255, 255, 255, .8), #FFFFFF);
+  --tile-mix: 55%;
+  --note-0: #FFF3D1;           /* note cards: butter, peach, pink, sky, mint */
+  --note-1: #FFE8DA;
+  --note-2: #FDE3E8;
+  --note-3: #E5EEFF;
+  --note-4: #E1F4EA;
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23555A69' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+
+  --edge-shadow: rgba(var(--ink-rgb), .25);
+  --shadow-fab: 0 10px 24px -6px rgba(var(--main-rgb), .55);
+  --shadow-home: 0 4px 12px -4px rgba(var(--ink-rgb), .3);
+  --shadow-sheet: 0 -10px 40px rgba(var(--ink-rgb), .18);
+  --shadow-toast: 0 10px 30px rgba(var(--ink-rgb), .2);
+}
+/* Glows that light up a dark page only smudge a white one. */
+html[data-theme^="white-"] .bar > i { box-shadow: none; }
+html[data-theme^="white-"] .check.done { box-shadow: 0 2px 6px -1px rgba(var(--main-rgb), .45); }
+/* The count on the selected chip gets a darker pill, so its digits read on every accent. */
+html[data-theme^="white-"] .chip.active .count,
+html[data-theme^="dark-"] .chip.active .count { background: rgba(0, 0, 0, .2); }
+html[data-theme^="white-"] .segmented.disabled { opacity: .7; }   /* half-faded grey is too weak on white */
+html[data-theme^="white-"] .level-badge { box-shadow: 0 4px 10px -4px rgba(var(--main-rgb), .6); }
+
+/* White & blue */
+html[data-theme="white-blue"] {
+  --base: #16181D;
+  --bg: #F3F6FC;
+  --deep: #1B3FA0;
+  --main: #2F6BF0;
+  --main-rgb: 47, 107, 240;
+  --glow: #4C86F5;
+  --glow-rgb: 76, 134, 245;
+  --amber: #6FB1FF;            /* highlight end of the gradients */
+  --amber-rgb: 111, 177, 255;
+  --card-2: #E6EDFB;
+  --card-3: #DAE4F8;
+  --card-sunk: #ECF0F8;
+  --sheet-bg: #F3F6FC;
+  --sheet-fade: rgba(243, 246, 252, 0);
+  --accent-fill: linear-gradient(135deg, #2F6BF0 0%, #2459D6 55%, #1C47B4 100%);
+  --accent-press: #1C47B4;
+  --accent-ink: #1F55D0;
+  --bar-fill: linear-gradient(90deg, #2F6BF0 0%, #4C86F5 55%, #6FB1FF 100%);
+  --gradient:
+    radial-gradient(90% 80% at 100% 100%, rgba(var(--amber-rgb), .4) 0%, rgba(var(--glow-rgb), .2) 40%, rgba(var(--glow-rgb), 0) 70%),
+    linear-gradient(150deg, #2761DD 0%, #2054C8 55%, #183C9C 100%);
+  --level-fill: linear-gradient(135deg, #4C86F5 0%, #2F6BF0 32%, #1C47B4 100%);
+  --quest-daily: linear-gradient(135deg, #6FB1FF 0%, #4C86F5 45%, #2F6BF0 100%);
+  --quest-weekly: linear-gradient(135deg, #2F6BF0 0%, #1C47B4 60%, #1B3FA0 100%);
+  --meter: #0B1F55;
+  --meter-good: #4C86F5;
+}
+
+/* White & red */
+html[data-theme="white-red"] {
+  --base: #16181D;
+  --bg: #FBF5F5;
+  --deep: #8E0F1A;
+  --main: #DB1F2D;
+  --main-rgb: 219, 31, 45;
+  --glow: #F2555F;
+  --glow-rgb: 242, 85, 95;
+  --amber: #FF8A8F;            /* highlight end of the gradients */
+  --amber-rgb: 255, 138, 143;
+  --live: #8E0F1A;             /* darker, so the badge stands out on red quest art */
+  --card-2: #F8E7E8;
+  --card-3: #F2DADC;
+  --card-sunk: #F5EDED;
+  --sheet-bg: #FBF5F5;
+  --sheet-fade: rgba(251, 245, 245, 0);
+  --accent-fill: linear-gradient(135deg, #DB1F2D 0%, #C01725 55%, #A00F1B 100%);
+  --accent-press: #A00F1B;
+  --accent-ink: #B81220;
+  --bar-fill: linear-gradient(90deg, #DB1F2D 0%, #F2555F 55%, #FF8A8F 100%);
+  --gradient:
+    radial-gradient(90% 80% at 100% 100%, rgba(var(--amber-rgb), .4) 0%, rgba(var(--glow-rgb), .2) 40%, rgba(var(--glow-rgb), 0) 70%),
+    linear-gradient(150deg, #C91A28 0%, #AC1420 55%, #850C16 100%);
+  --level-fill: linear-gradient(135deg, #F2555F 0%, #DB1F2D 32%, #A00F1B 100%);
+  --quest-daily: linear-gradient(135deg, #FF8A8F 0%, #F2555F 45%, #DB1F2D 100%);
+  --quest-weekly: linear-gradient(135deg, #DB1F2D 0%, #A00F1B 60%, #8E0F1A 100%);
+  --meter: #43060C;
+  --meter-good: #C9505A;
+}
+
+/* White & green */
+html[data-theme="white-green"] {
+  --base: #16181D;
+  --bg: #F2F8F5;
+  --deep: #07502E;
+  --main: #0B8049;
+  --main-rgb: 11, 128, 73;
+  --glow: #22B573;
+  --glow-rgb: 34, 181, 115;
+  --amber: #6ADBA0;            /* highlight end of the gradients */
+  --amber-rgb: 106, 219, 160;
+  --card-2: #E0F0E8;
+  --card-3: #D2E8DD;
+  --card-sunk: #E9F2ED;
+  --sheet-bg: #F2F8F5;
+  --sheet-fade: rgba(242, 248, 245, 0);
+  --accent-fill: linear-gradient(135deg, #0B8049 0%, #0A6E40 55%, #085A34 100%);
+  --accent-press: #085A34;
+  --accent-ink: #0A6B3E;
+  --bar-fill: linear-gradient(90deg, #0B8049 0%, #22B573 55%, #6ADBA0 100%);
+  --gradient:
+    radial-gradient(90% 80% at 100% 100%, rgba(var(--amber-rgb), .22) 0%, rgba(var(--glow-rgb), .1) 40%, rgba(var(--glow-rgb), 0) 70%),
+    linear-gradient(150deg, #0A7342 0%, #09643A 55%, #064A2A 100%);
+  --level-fill: linear-gradient(135deg, #22B573 0%, #0B8049 32%, #085A34 100%);
+  --quest-daily: linear-gradient(135deg, #6ADBA0 0%, #22B573 45%, #0B8049 100%);
+  --quest-weekly: linear-gradient(135deg, #0B8049 0%, #085A34 60%, #07502E 100%);
+  --meter: #032A18;
+  --meter-good: #2E9E68;
+}
+
+/* White & purple */
+html[data-theme="white-purple"] {
+  --base: #16181D;
+  --bg: #F7F5FC;
+  --deep: #4A1A9C;
+  --main: #7C3FE4;
+  --main-rgb: 124, 63, 228;
+  --glow: #9B6BF2;
+  --glow-rgb: 155, 107, 242;
+  --amber: #D08BFF;            /* highlight end of the gradients */
+  --amber-rgb: 208, 139, 255;
+  --card-2: #ECE5FB;
+  --card-3: #E1D7F7;
+  --card-sunk: #F0ECF7;
+  --sheet-bg: #F7F5FC;
+  --sheet-fade: rgba(247, 245, 252, 0);
+  --accent-fill: linear-gradient(135deg, #7C3FE4 0%, #6A2FD0 55%, #5520AE 100%);
+  --accent-press: #5520AE;
+  --accent-ink: #6429C8;
+  --bar-fill: linear-gradient(90deg, #7C3FE4 0%, #9B6BF2 55%, #D08BFF 100%);
+  --gradient:
+    radial-gradient(90% 80% at 100% 100%, rgba(var(--amber-rgb), .4) 0%, rgba(var(--glow-rgb), .2) 40%, rgba(var(--glow-rgb), 0) 70%),
+    linear-gradient(150deg, #7C3FE4 0%, #6530C4 55%, #481C98 100%);
+  --level-fill: linear-gradient(135deg, #9B6BF2 0%, #7C3FE4 32%, #5520AE 100%);
+  --quest-daily: linear-gradient(135deg, #D08BFF 0%, #9B6BF2 45%, #7C3FE4 100%);
+  --quest-weekly: linear-gradient(135deg, #7C3FE4 0%, #5520AE 60%, #4A1A9C 100%);
+  --meter: #260C57;
+  --meter-good: #9B6BF2;
+}
+
+/* --- Dark colour themes: near-black surfaces tinted with the accent ------ */
+
+/* Shared by every id that starts with "dark-". */
+html[data-theme^="dark-"] {
+  --focus: rgba(var(--amber-rgb), .7);
+  --page-glow: radial-gradient(120% 50% at 50% -8%, rgba(var(--main-rgb), .28) 0%, rgba(var(--main-rgb), 0) 65%);
+  --hero-bar: linear-gradient(90deg, var(--glow), var(--amber));
+  --shadow-fab: 0 10px 28px -4px rgba(var(--main-rgb), .65);
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23A7AEBD' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+/* Midnight blue */
+html[data-theme="dark-blue"] {
+  --base: #060B18;
+  --bg: #060B18;
+  --deep: #12307E;
+  --main: #2F6BF0;
+  --main-rgb: 47, 107, 240;
+  --glow: #4F8FFF;
+  --glow-rgb: 79, 143, 255;
+  --amber: #7CC8FF;            /* highlight end of the gradients */
+  --amber-rgb: 124, 200, 255;
+  --card-2: #17233F;
+  --card-3: #1E2D50;
+  --card-sunk: #0A1122;
+  --card: #0E1730;
+  --sheet-bg: #0A1226;
+  --sheet-fade: rgba(10, 18, 38, 0);
+  --tabbar-bg: rgba(6, 11, 24, .86);
+  --tabbar-solid: rgba(6, 11, 24, .97);
+  --toast-bg: #17233F;
+  --text: #EEF3FC;
+  --ink-rgb: 238, 243, 252;
+  --muted: #A0AEC8;
+  --strike: rgba(160, 174, 200, .55);
+  --placeholder: #7F8DA8;
+  --note-0: #14243F;
+  --note-1: #1A2048;
+  --note-2: #10293F;
+  --note-3: #221F48;
+  --note-4: #1A2536;
+  --accent-fill: linear-gradient(135deg, #2F6BF0 0%, #2459D6 55%, #1C47B4 100%);
+  --accent-press: #1C47B4;
+  --accent-ink: #8DB6FF;
+  --bar-fill: linear-gradient(90deg, #2F6BF0 0%, #4F8FFF 55%, #7CC8FF 100%);
+  --gradient:
+    radial-gradient(90% 80% at 100% 100%, rgba(var(--amber-rgb), .5) 0%, rgba(var(--glow-rgb), .25) 40%, rgba(var(--glow-rgb), 0) 70%),
+    linear-gradient(150deg, #1F4CC0 0%, #12307E 55%, #081433 100%);
+  --level-fill: linear-gradient(135deg, #4F8FFF 0%, #2F6BF0 32%, #1C47B4 100%);
+  --quest-daily: linear-gradient(135deg, #7CC8FF 0%, #4F8FFF 45%, #2F6BF0 100%);
+  --quest-weekly: linear-gradient(135deg, #2F6BF0 0%, #1C47B4 60%, #12307E 100%);
+  --meter: #0B1F55;
+  --meter-good: #4F8FFF;
+}
+
+/* Dark green */
+html[data-theme="dark-green"] {
+  --base: #04110B;
+  --bg: #04110B;
+  --deep: #07502E;
+  --main: #0E9A5B;
+  --main-rgb: 14, 154, 91;
+  --glow: #2FCB86;
+  --glow-rgb: 47, 203, 134;
+  --amber: #8CF0B8;            /* highlight end of the gradients */
+  --amber-rgb: 140, 240, 184;
+  --card-2: #132C20;
+  --card-3: #193828;
+  --card-sunk: #07170F;
+  --card: #0B1E15;
+  --sheet-bg: #081910;
+  --sheet-fade: rgba(8, 25, 16, 0);
+  --tabbar-bg: rgba(4, 17, 11, .86);
+  --tabbar-solid: rgba(4, 17, 11, .97);
+  --toast-bg: #132C20;
+  --text: #EDF7F1;
+  --ink-rgb: 237, 247, 241;
+  --muted: #9DB5A8;
+  --strike: rgba(157, 181, 168, .55);
+  --placeholder: #7A9385;
+  --note-0: #1B2C10;
+  --note-1: #0F2E1F;
+  --note-2: #0C2B2B;
+  --note-3: #25280F;
+  --note-4: #17271E;
+  --accent-fill: linear-gradient(135deg, #0B8049 0%, #0A6E40 55%, #085A34 100%);
+  --accent-press: #085A34;
+  --accent-ink: #5FDDA0;
+  --bar-fill: linear-gradient(90deg, #0E9A5B 0%, #2FCB86 55%, #8CF0B8 100%);
+  --gradient:
+    radial-gradient(90% 80% at 100% 100%, rgba(var(--amber-rgb), .32) 0%, rgba(var(--glow-rgb), .16) 40%, rgba(var(--glow-rgb), 0) 70%),
+    linear-gradient(150deg, #0B7C48 0%, #07502E 55%, #032013 100%);
+  --level-fill: linear-gradient(135deg, #2FCB86 0%, #0B8049 32%, #085A34 100%);
+  --quest-daily: linear-gradient(135deg, #8CF0B8 0%, #2FCB86 45%, #0E9A5B 100%);
+  --quest-weekly: linear-gradient(135deg, #0E9A5B 0%, #085A34 60%, #07502E 100%);
+  --meter: #032A18;
+  --meter-good: #2E9E68;
+}
+
+/* Purple night */
+html[data-theme="dark-purple"] {
+  --base: #0B0616;
+  --bg: #0B0616;
+  --deep: #45158F;
+  --main: #8B45F0;
+  --main-rgb: 139, 69, 240;
+  --glow: #B15CFF;
+  --glow-rgb: 177, 92, 255;
+  --amber: #FF7AC8;            /* highlight end of the gradients */
+  --amber-rgb: 255, 122, 200;
+  --card-2: #231640;
+  --card-3: #2C1D50;
+  --card-sunk: #100A1E;
+  --card: #170E2A;
+  --sheet-bg: #120A22;
+  --sheet-fade: rgba(18, 10, 34, 0);
+  --tabbar-bg: rgba(11, 6, 22, .86);
+  --tabbar-solid: rgba(11, 6, 22, .97);
+  --toast-bg: #231640;
+  --text: #F4EFFB;
+  --ink-rgb: 244, 239, 251;
+  --muted: #B0A4C8;
+  --strike: rgba(176, 164, 200, .55);
+  --placeholder: #8E82A8;
+  --note-0: #241640;
+  --note-1: #2E1438;
+  --note-2: #1A1A44;
+  --note-3: #331230;
+  --note-4: #211A34;
+  --accent-fill: linear-gradient(135deg, #7C3FE4 0%, #6A2FD0 55%, #5520AE 100%);
+  --accent-press: #5520AE;
+  --accent-ink: #C79BFF;
+  --bar-fill: linear-gradient(90deg, #8B45F0 0%, #B15CFF 55%, #FF7AC8 100%);
+  --gradient:
+    radial-gradient(90% 80% at 100% 100%, rgba(var(--amber-rgb), .45) 0%, rgba(var(--glow-rgb), .25) 40%, rgba(var(--glow-rgb), 0) 70%),
+    linear-gradient(150deg, #6A2FD0 0%, #45158F 55%, #1B0838 100%);
+  --level-fill: linear-gradient(135deg, #B15CFF 0%, #7C3FE4 32%, #5520AE 100%);
+  --quest-daily: linear-gradient(135deg, #FF7AC8 0%, #B15CFF 45%, #8B45F0 100%);
+  --quest-weekly: linear-gradient(135deg, #8B45F0 0%, #5520AE 60%, #45158F 100%);
+  --meter: #260C57;
+  --meter-good: #A56BFF;
+}
 
 /* ---------- Start-up intro (ui/intro.js) ---------- */
 /* Full-screen layer above everything while the intro plays; the app renders underneath. */
@@ -2477,7 +2879,7 @@ html[data-theme="noir"] .card.gradient::after { display: none; }
   margin: 0 calc(var(--gutter) * -1);
   padding: 4px var(--gutter) 8px;
   background: var(--sheet-bg);
-  box-shadow: 0 10px 14px -12px rgba(0, 0, 0, .8);
+  box-shadow: 0 10px 14px -12px var(--edge-shadow);
 }
 .creator-view {
   flex: none;
@@ -2573,7 +2975,7 @@ html[data-theme="noir"] .card.gradient::after { display: none; }
   height: 34px;
   border-radius: 50%;
   background: var(--c);
-  box-shadow: inset 0 0 0 1px rgba(245, 240, 235, .18);
+  box-shadow: inset 0 0 0 1px rgba(var(--ink-rgb), .18);
   color: var(--text);
 }
 .swatch.active { box-shadow: 0 0 0 2px var(--sheet-bg), 0 0 0 4px var(--accent); }
@@ -2620,7 +3022,7 @@ html[data-theme="noir"] .card.gradient::after { display: none; }
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: var(--text);
+  background: var(--knob);
   transition: transform .15s;
 }
 .switch.on { background: var(--accent-fill); box-shadow: none; }
@@ -2636,7 +3038,7 @@ html[data-theme="noir"] .card.gradient::after { display: none; }
   margin: 4px calc(var(--gutter) * -1) calc(-24px - var(--safe-bottom));
   padding: 10px var(--gutter) calc(12px + var(--safe-bottom));
   background: var(--sheet-bg);
-  box-shadow: 0 -10px 18px -10px rgba(0, 0, 0, .7);
+  box-shadow: 0 -10px 18px -10px var(--edge-shadow);
 }
 .creator-bar .btn { flex: none; padding-left: 14px; padding-right: 14px; }
 .creator-bar .btn.primary { flex: 1; }
@@ -2969,9 +3371,8 @@ html[data-theme="blaze"] :is(.float-reward, .week-dot.full i) { color: var(--bas
 html.lite .tabbar {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-  background: rgba(13, 5, 5, .97);   /* nearly solid, so text scrolling under it stays hidden without the blur */
+  background: var(--tabbar-solid);   /* nearly solid, so text scrolling under it stays hidden without the blur */
 }
-html.lite[data-theme="crimson"] .tabbar { background: rgba(26, 5, 4, .97); }
 html.lite[data-theme="glow"] {
   --card: rgba(30, 11, 8, .9);
   --card-2: rgba(52, 20, 14, .92);

@@ -12,7 +12,7 @@ A modular PWA for routines, quests, XP, coins, streaks, rewards, achievements, h
   - helpers.js, icons.js, templates.js, focus.js: shared helpers, SVG icons, habit template data, focus timer
   - screens/: one module per tab (Today, Progress, Quests, Shop, Profile)
   - sheets/: bottom sheets (habit, focus, notes)
-  - styles.css: light theme
+  - styles.css: design system and colour themes (theme.js lists the themes)
 - utils/ date helpers
 - public/ PWA icons
 - root manifest.webmanifest and sw.js for correct root PWA scope

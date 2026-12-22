@@ -76,9 +76,11 @@ export function noteCheck(key, done, achievements = []) {
   write();
 }
 
-/** One check-off reached the cloud. */
-export function settleCheck(key) {
-  delete read().checks[key];
+/** One check-off reached the cloud. If the player tapped it again meanwhile, the newer state still has to go. */
+export function settleCheck(key, done) {
+  const {checks} = read();
+  if (checks[key] !== done) return;
+  delete checks[key];
   write();
 }
 
@@ -91,6 +93,14 @@ export function noteFocus(block) {
 export function noteFocusTry(id, before) {
   const block = read().focus.find(b => b.id === id);
   if (block) block.before = before;
+  write();
+}
+
+/** Focus blocks and achievements up to now were moved to the account together with the XP they gave. */
+export function settleMigrated(focusIds) {
+  const notes = read();
+  notes.focus = notes.focus.filter(b => !focusIds.includes(b.id));
+  notes.achievements = [];
   write();
 }
 

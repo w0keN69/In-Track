@@ -14,7 +14,7 @@
 //     so training points and body stage can't go backwards.
 //   - An empty account never overwrites a device that has progress.
 
-import {ACHIEVEMENTS, achievementUnlocked, refreshDailyState} from './game.js';
+import {ACHIEVEMENTS, achievementUnlocked, allTasks, isFullDay, refreshDailyState} from './game.js';
 import {completeCloudTask} from './cloudGame.js';
 import {completeCloudFocus, latestFocusSession, unlockCloudAchievement} from './cloudRewards.js';
 import {loadCloudState, loadPlayerState} from './cloudSync.js';
@@ -84,23 +84,26 @@ export function accountIsBehind(local, cloud) {
 
 const GONE = /not found|not linked/i;
 
-/** Send check-offs made offline. Returns true when anything was sent. */
-async function replayChecks(cloud) {
+/** Send check-offs made offline (`only`: a filter on date and habit id). Returns true when anything was sent. */
+async function replayChecks(cloud, only = () => true) {
   const {checks} = offlineNotes();
   let sent = false;
   for (const key of Object.keys(checks).sort()) {
     const date = key.slice(0, 10), id = key.slice(11), wanted = checks[key];
+    if (!only(date, id)) continue;
     // The server counts streaks forwards only: a day before its last full day can't be added any more.
     const tooOld = cloud.data.lastComplete && date < cloud.data.lastComplete;
     if (!!cloud.completed[key] !== wanted && !tooOld) {
       try {
         await completeCloudTask(id, date);
+        if (wanted) cloud.completed[key] = true;
+        else delete cloud.completed[key];
         sent = true;
       } catch (error) {
         if (!GONE.test(String(error?.message))) throw error; // the habit was deleted: nothing left to send
       }
     }
-    settleCheck(key);
+    settleCheck(key, wanted);
   }
   return sent;
 }
@@ -163,7 +166,18 @@ export async function connectCloud(session, store) {
     }
   }
 
-  await syncContent(session, store, cloud.content); // first: a check-off needs its habit to exist
+  // Content first: a check-off needs its habit to exist. Only days finished offline go
+  // before new habits, or the account would see "7 of 8 done" and end the streak.
+  let sentEarly = false;
+  const wasFull = new Set(store.get().data.history.filter(isFullDay).map(h => h.date));
+  const inCloud = new Set(cloud.content.tasks.map(t => t.id));
+  await syncContent(session, store, {
+    cloud: cloud.content,
+    beforeNewHabits: async () => {
+      sentEarly = await replayChecks(cloud, (date, id) => wasFull.has(date) && inCloud.has(id));
+    }
+  });
+  if (sentEarly) cloud = await loadCloudState(session);
 
   // Send what was done offline, and anything that happens while loading.
   for (let round = 0; round < 4; round++) {
@@ -184,6 +198,7 @@ export async function connectCloud(session, store) {
   Object.assign(live.data, merged.data);
   store.set({data: live.data, completed: merged.completed});
   settleAchievements();
+  await closeDay(session, store);
   await claimReached(store);
   return {ready: true};
 }
@@ -203,7 +218,7 @@ export async function toggleCloudTask(session, task, date, wanted) {
   let result = await completeCloudTask(id, date);
   if (!!result.completed !== wanted) result = await completeCloudTask(id, date);
   if (result.task_id) task.cloudId = result.task_id;
-  settleCheck(date + '_' + task.id);
+  settleCheck(date + '_' + task.id, wanted);
   return {result, player: await loadPlayerState(session, date)};
 }
 
@@ -227,6 +242,34 @@ export function applyPlayer(state, player, day = localDateKey()) {
     else delete completed[key];
   }
   return {data, completed};
+}
+
+/**
+ * Deleting the last open habit finishes the day too, but the account only looks at
+ * that when a habit is checked. So when every habit left is done there and the day is
+ * still open, one of them is taken off and put back: its reward stays the same, and
+ * the account pays the daily bonus and moves the streak on by its own rules.
+ */
+export async function closeDay(session, store) {
+  const today = localDateKey();
+  const isDone = done => {
+    const tasks = allTasks(store.get().data);
+    return tasks.length > 0 && tasks.every(done);
+  };
+  if (!isDone(t => store.get().completed[today + '_' + t.id])) return;
+  let player = await loadPlayerState(session, today);
+  const checked = new Set(player.checked);
+  if (player.data.lastDailyBonusDate !== today && isDone(t => checked.has(t.cloudId))) {
+    const task = allTasks(store.get().data)[0], key = today + '_' + task.id;
+    noteCheck(key, true); // if the connection drops halfway, the check-off is put back later
+    await completeCloudTask(task.cloudId, today);
+    await completeCloudTask(task.cloudId, today);
+    settleCheck(key, true);
+    player = await loadPlayerState(session, today);
+  }
+  const live = store.get();
+  Object.assign(live.data, applyPlayer(live, player, today).data);
+  store.set({data: live.data});
 }
 
 /** After connecting: claim what the replayed check-offs reached. The live data can change meanwhile, so only add to it. */

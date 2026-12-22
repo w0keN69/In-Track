@@ -27,6 +27,7 @@ import {playerModel} from '../viewModel.js';
 import {defaultData, clone} from '../../data/defaults.js';
 import {exportBackup} from '../../services/storage.js';
 import {signUp, signIn, signOut, isCloudConfigured} from '../../services/auth.js';
+import {offlineNotes, settleMigrated} from '../../services/offline.js';
 import {inspectCloud, migrateLocalState} from '../../services/migration.js';
 import {saveCloudProfile} from '../../services/cloudSync.js';
 import {THEMES, getTheme, applyTheme} from '../theme.js';
@@ -389,7 +390,9 @@ export const actions = {
         ? 'A previous migration was interrupted. Resume it using your current local data?'
         : 'Move this device data to your cloud account? Your local data will remain on this device.')) return;
       const s = api.store.get();
+      const moved = offlineNotes().focus.map(block => block.id); // their XP is part of what moves now
       const result = await migrateLocalState(auth, s.data, s.completed);
+      settleMigrated(moved);
       console.info('In Track migration', result);
       await api.cloud.connect(); // from now on this device and the account belong together
       api.toast('Migration completed. History records restored: ' + Number(result.finalized?.restored_days || 0) + '.');

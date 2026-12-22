@@ -15,7 +15,7 @@
 // The add / edit / routine sheets and their actions live in ui/sheets/habit.js.
 
 import {todayModel, playerModel} from '../viewModel.js';
-import {esc, plural, cloudErrorMessage, formatRemaining, isNetworkError, ALL_FILTER} from '../helpers.js';
+import {esc, plural, cloudErrorMessage, formatRemaining, ALL_FILTER} from '../helpers.js';
 import {icon} from '../icons.js';
 import {toggleTask as gameToggle, allTasks, XP, DAILY_BONUS} from '../../services/game.js';
 import {
@@ -434,8 +434,10 @@ async function toggleInCloud(api, id) {
     else api.toast('Unchecked: its rewards were taken back');
   } catch (error) {
     pendingCloud.delete(key);
-    if (isNetworkError(error) || !api.getAuth()) return keepOnDevice(api, id, key, wanted, today);
-    settleCheck(key); // the server refused it for good
+    // Only a habit the account no longer has is refused for good. Anything else (no connection,
+    // a busy server, signed out) can work later.
+    if (!/not found|not linked/i.test(String(error?.message))) return keepOnDevice(api, id, key, wanted, today);
+    settleCheck(key, wanted);
     showCheck(api, key, !wanted);
     api.save();
     api.toast(cloudErrorMessage(error, 'Could not update cloud task', navigator.onLine));

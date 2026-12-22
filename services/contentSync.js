@@ -118,8 +118,17 @@ export function contentChanged(data, userId) {
 /** The habits and rewards a new install starts with. Untouched, they are examples, not the player's own. */
 const examples = snapshot(flatContent(defaultData));
 
-/** `base` null: the two sides never met. Shared items follow the account and nothing counts as deleted. */
-function mergeItems(kind, base, mine, cloud) {
+/** A second copy of a note, for when it was rewritten on two devices: neither text may be lost. */
+const noteCopy = note => ({
+  ...note, id: (note.id + '_' + fingerprint('notes', note)).slice(-60), cloudId: undefined,
+  title: (note.title + ' (other version)').slice(-120)
+});
+
+/**
+ * `base` null: the two sides never met. Shared items follow the account and nothing
+ * counts as deleted. `notMine` holds fingerprints of items that don't belong in the account.
+ */
+function mergeItems(kind, base, mine, cloud, notMine) {
   const known = base ? base[kind] : null;
   const here = new Map(mine.map(x => [x.id, x]));
   const there = new Set(cloud.map(x => x.id));
@@ -127,7 +136,10 @@ function mergeItems(kind, base, mine, cloud) {
   for (const theirs of cloud) {
     const own = here.get(theirs.id);
     if (own) {
-      const changedHere = !!known && known[theirs.id] !== fingerprint(kind, own);
+      const print = fingerprint(kind, own), theirPrint = fingerprint(kind, theirs);
+      const changedHere = !!known && known[theirs.id] !== print;
+      const changedThere = !!known && !!known[theirs.id] && known[theirs.id] !== theirPrint;
+      if (kind === 'notes' && changedHere && changedThere && print !== theirPrint) merged.push(noteCopy(theirs));
       merged.push(changedHere ? {...theirs, ...own, cloudId: theirs.cloudId} : {...own, ...theirs});
     } else {
       const deletedHere = !!known && known[theirs.id] === fingerprint(kind, theirs);
@@ -137,21 +149,21 @@ function mergeItems(kind, base, mine, cloud) {
   const added = mine.filter(own => {
     if (there.has(own.id)) return false;
     const print = fingerprint(kind, own);
-    const before = known ? known[own.id] : examples[kind][own.id];
+    const before = known ? known[own.id] : notMine[kind][own.id];
     return before !== print; // unchanged but gone from the account: deleted on another device
   });
   // Notes are listed newest first, everything else in the order it was added.
   return kind === 'notes' ? [...added, ...merged] : [...merged, ...added];
 }
 
-export function mergeContent(base, mine, cloud) {
+export function mergeContent(base, mine, cloud, notMine = examples) {
   const merged = {};
-  for (const kind of KINDS) merged[kind] = mergeItems(kind, base, mine[kind], cloud[kind]);
+  for (const kind of KINDS) merged[kind] = mergeItems(kind, base, mine[kind], cloud[kind], notMine);
 
   const known = base ? base.routines : null;
   const routines = cloud.routines.filter(name => mine.routines.includes(name) || !known?.includes(name));
   for (const name of mine.routines) {
-    if (!cloud.routines.includes(name) && !(known || examples.routines).includes(name)) routines.push(name);
+    if (!cloud.routines.includes(name) && !(known || notMine.routines).includes(name)) routines.push(name);
   }
   // A routine stays as long as a habit is in it, and one routine always stays.
   for (const task of merged.tasks) if (!routines.includes(task.routine)) routines.push(task.routine);
@@ -169,20 +181,32 @@ export function mergeContent(base, mine, cloud) {
  * live data. `store` is the app's store; the caller saves it to disk. The base is
  * part of the same data, so after a crash the next sync just repeats the comparison.
  * Returns true when something from another device came in (the screen is out of date).
+ *
+ * `beforeNewHabits`, when given, runs after everything else was sent but before new
+ * habits are: a day finished offline must reach the account before it counts more habits.
  */
-export async function syncContent(session, store, cloud = null) {
+export async function syncContent(session, store, {cloud = null, beforeNewHabits = null} = {}) {
   const userId = session.user.id;
-  const account = cloud || await loadCloudContent(session);
+  let account = cloud || await loadCloudContent(session);
   const data = store.get().data;
   const mine = flatContent(data);
   // A brand-new account starts off with everything on this device.
   const isNew = !account.tasks.length && !account.routines.length;
-  const merged = mergeContent(baseFor(data, userId) || (isNew ? EMPTY_BASE : null), mine, account);
+  // Signing in to a different account: what the previous one already has stays with that one.
+  const baseThen = data.cloudBase, notMine = baseThen && baseThen.user !== userId ? baseThen : examples;
+  const merged = mergeContent(baseFor(data, userId) || (isNew ? EMPTY_BASE : null), mine, account, notMine);
+  const isThere = new Set(account.tasks.map(t => t.id));
+  if (beforeNewHabits && merged.tasks.some(t => !isThere.has(t.id))) {
+    await pushCloudContent(session, account, {...merged, tasks: merged.tasks.filter(t => isThere.has(t.id))}, fingerprint);
+    await beforeNewHabits();
+    account = await loadCloudContent(session);
+  }
   await pushCloudContent(session, account, merged, fingerprint);
 
   // The player may have changed something while that was on its way: keep it, and
   // leave it out of the base, so it is sent next time.
   const live = store.get().data, now = flatContent(live);
+  if (live.cloudBase !== baseThen) return false; // a backup was imported meanwhile: the next sync looks at that
   const sent = snapshot(mine), result = mergeContent(sent, now, merged);
   Object.assign(live, contentData(result), {cloudBase: {user: userId, ...snapshot(merged)}});
   if (!live.routines[live.selectedRoutine]) live.selectedRoutine = Object.keys(live.routines)[0];

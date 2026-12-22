@@ -74,7 +74,7 @@ import {createStore} from '../core/store.js';
 import {loadState, saveState, persistStorage} from '../services/storage.js';
 import {refreshDailyState} from '../services/game.js';
 import {getSession, hasSavedSession, isCloudConfigured, onAuthStateChange} from '../services/auth.js';
-import {connectCloud} from '../services/cloudLink.js';
+import {closeDay, connectCloud} from '../services/cloudLink.js';
 import {contentChanged, syncContent, EMPTY_BASE} from '../services/contentSync.js';
 import {linkedUser, unlinkUser, noteSignOut, signedOutHere, hasOfflineWork} from '../services/offline.js';
 import {localDateKey} from '../utils/date.js';
@@ -123,6 +123,7 @@ let saveStatus = 'Saved';
 let saveTimer = null;
 let toastTimer = null;
 let renderedSheet = null; // sheet name currently in the DOM, to animate only on first open
+let formTouched = false;  // a form in the open sheet was changed and not saved yet
 let sheetOpenedAt = 0;    // performance.now() when a sheet was last opened
 let sheetOpener = null;   // how to find the button that opened the sheet, to give focus back on close
 
@@ -349,6 +350,7 @@ export function openSheet(name, data = null) {
   ui.sheet = name;
   ui.sheetData = data;
   sheetOpenedAt = performance.now();
+  formTouched = false;
   render();
 }
 
@@ -481,6 +483,7 @@ function runCloud(fn) {
 async function pushContent(session) {
   if (!contentChanged(store.get().data, session.user.id)) return;
   const cameIn = await syncContent(session, store);
+  await closeDay(session, store);
   const {data, completed} = store.get();
   await saveState(data, completed);
   if (cameIn) renderUnlessTyping();
@@ -556,10 +559,10 @@ async function startAuth() {
 // A new day
 // ---------------------------------------------------------------------------
 
-/** Re-render now, or as soon as the player stops typing (checked by the day timer). */
+/** Re-render now, or once the player is done with a field or a half-filled form (checked by the day timer). */
 let renderWaiting = false;
 function renderUnlessTyping() {
-  renderWaiting = isEditing();
+  renderWaiting = isEditing() || (!!ui.sheet && formTouched);
   if (!renderWaiting) render();
 }
 
@@ -736,10 +739,18 @@ document.addEventListener('input', event => {
   runAction(el, event);
 });
 
+// Before the handlers above run: note that a form in a sheet holds unsaved input.
+for (const type of ['input', 'change']) {
+  document.addEventListener(type, event => {
+    if (event.target.closest?.('.sheet form')) formTouched = true;
+  }, true);
+}
+
 document.addEventListener('submit', event => {
   const form = event.target;
   if (!form.dataset.action) return;
   event.preventDefault();
+  formTouched = false;
   runAction(form, event);
 });
 

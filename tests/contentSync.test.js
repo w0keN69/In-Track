@@ -63,6 +63,22 @@ test('first meeting: own items join the account, untouched examples do not, noth
   assert.deepEqual(ids(merged.rewards), ['r']);
 });
 
+test('a note rewritten on two devices keeps both texts', () => {
+  const note = body => ({notes: [{id: 'n', title: 'one', body, pinned: false}]});
+  const merged = mergeContent(base, flat(note('from here')), flat(note('from there')));
+  assert.deepEqual(merged.notes.map(n => n.body).sort(), ['from here', 'from there']);
+  assert.equal(new Set(ids(merged.notes)).size, 2);
+  assert.equal(mergeContent(base, flat(note('same')), flat(note('same'))).notes.length, 1);
+});
+
+test('a second account does not get what already belongs to the first', () => {
+  const mine = flat({notes: [{id: 'n', title: 'one', body: 'old', pinned: false}, {id: 'unsent', title: 'new', body: '', pinned: false}]});
+  const merged = mergeContent(null, mine, {routines: ['Theirs'], tasks: [], rewards: [], focusPresets: [], notes: []}, base);
+  assert.deepEqual(ids(merged.notes), ['unsent']);
+  assert.deepEqual(merged.tasks, []);
+  assert.deepEqual(merged.routines, ['Theirs']);
+});
+
 test('a brand-new account takes everything on the device', () => {
   const merged = mergeContent(EMPTY_BASE, flatContent(defaultData), {routines: [], tasks: [], rewards: [], focusPresets: [], notes: []});
   assert.equal(merged.tasks.length, 7);

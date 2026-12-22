@@ -45,14 +45,14 @@ function playerFields(player,streak,history){
  * Habits, routines, rewards, focus presets and notes in the account, in the flat
  * shape of services/contentSync.js: {routines: [names], tasks, rewards, focusPresets,
  * notes}, every item with its cloudId. Also returns `routineIds` (name -> ids) and
- * `habitIds`, which translates the cloud's habit ids into this app's, old habits included.
+ * `toRestore` (removed routines still in use) and `habitIds`, which translates the cloud's habit ids into this app's, old habits included.
  */
 export async function loadCloudContent(session){
   if(!session?.user?.id)throw new Error('Authentication required.');
   const client=await requireClient(), userId=session.user.id;
   const mine=table=>client.from(table).select('*').eq('user_id',userId);
   const [routines,allTasks,rewards,presets,notes]=await Promise.all([
-    allRows(()=>mine('routines').eq('archived',false).order('sort_order').order('created_at').order('id')),
+    allRows(()=>mine('routines').order('archived').order('sort_order').order('created_at').order('id')),
     // Archived habits too: their old check-offs still count towards training points.
     allRows(()=>mine('tasks').order('sort_order').order('created_at').order('id')),
     allRows(()=>mine('rewards').eq('active',true).order('created_at').order('id')),
@@ -60,8 +60,12 @@ export async function loadCloudContent(session){
     allRows(()=>mine('notes').eq('archived',false).order('pinned',{ascending:false}).order('updated_at',{ascending:false}).order('id'))
   ]);
   const id=row=>String(row.local_id||row.id);
-  const nameOf=new Map(routines.map(r=>[r.id,r.name])), routineIds=new Map();
-  for(const r of routines)routineIds.set(r.name,[...(routineIds.get(r.name)||[]),r.id]);
+  // A removed routine that still has a habit in it (added on another device at the same moment)
+  // counts as present, else that habit would be hidden but still needed for a full day.
+  const inUse=new Set(allTasks.filter(t=>!t.archived).map(t=>t.routine_id));
+  const shown=routines.filter(r=>!r.archived||inUse.has(r.id));
+  const nameOf=new Map(shown.map(r=>[r.id,r.name])), routineIds=new Map();
+  for(const r of shown)routineIds.set(r.name,[...(routineIds.get(r.name)||[]),r.id]);
   return {
     routines:[...routineIds.keys()],
     tasks:allTasks.filter(t=>!t.archived&&nameOf.has(t.routine_id)).map(t=>({
@@ -70,7 +74,7 @@ export async function loadCloudContent(session){
     rewards:rewards.map(r=>({id:id(r),cloudId:r.id,name:r.name,cost:r.coin_cost,timeLimit:r.time_limit_minutes??null})),
     focusPresets:presets.map(p=>({id:id(p),cloudId:p.id,name:p.name,work:p.focus_minutes,break:p.break_minutes,rounds:p.rounds})),
     notes:notes.map(n=>({id:id(n),cloudId:n.id,title:n.title,body:n.body,pinned:!!n.pinned,date:(n.created_at||'').slice(0,10)||localDateKey()})),
-    routineIds,habitIds:new Map(allTasks.map(t=>[t.id,id(t)]))
+    routineIds,toRestore:shown.filter(r=>r.archived).map(r=>r.id),habitIds:new Map(allTasks.map(t=>[t.id,id(t)]))
   };
 }
 
@@ -167,6 +171,8 @@ export async function pushCloudContent(session,cloud,merged,fingerprint){
     for(const r of await run(client.from('routines').select('id,local_id').eq('user_id',userId).in('local_id',[...names.keys()])))
       routineIds.set(names.get(r.local_id),r.id);
   }
+
+  if(cloud.toRestore.length)await run(client.from('routines').update({archived:false}).eq('user_id',userId).in('id',cloud.toRestore));
 
   for(const [kind,{table,row,archive}] of Object.entries(TABLES)){
     const there=new Map(cloud[kind].map(x=>[x.id,x]));

@@ -16,7 +16,33 @@ async function cloudRewardId(id){
   return data.id;
 }
 
-export async function redeemCloudReward(rewardId){return rpc('redeem_reward',{p_reward_id:await cloudRewardId(rewardId)});}
+/** The account's newest redemption in the shape redeem_reward returns, or null. */
+async function latestRedemption(){
+  const client=await getClient(); if(!client)throw new Error('Cloud is not configured.');
+  const {data:r,error}=await client.from('reward_redemptions').select('*').order('redeemed_at',{ascending:false}).limit(1).maybeSingle();
+  if(error)throw error;
+  return r&&{id:r.id,name:r.reward_name,cost:r.coin_cost,time_limit:r.time_limit_minutes,redeemed_at:r.redeemed_at,expires_at:r.expires_at};
+}
+
+/**
+ * Redeem a reward. The server may have charged it although its answer never arrived. So when a
+ * try failed, the next tap on the same reward first looks whether a redemption was added since,
+ * and hands that one over instead of paying again.
+ */
+let unanswered=null; // {rewardId, before} of a try without an answer
+export async function redeemCloudReward(rewardId){
+  const id=await cloudRewardId(rewardId), newest=await latestRedemption();
+  if(unanswered?.rewardId===id&&newest&&newest.id!==unanswered.before){unanswered=null;return newest;}
+  unanswered={rewardId:id,before:newest?.id};
+  try{
+    const result=await rpc('redeem_reward',{p_reward_id:id});
+    unanswered=null;
+    return result;
+  }catch(error){
+    if(/not enough coins|not found/i.test(String(error?.message)))unanswered=null; // a clear no
+    throw error;
+  }
+}
 export function completeCloudFocus(presetId,minutes,round=1){return rpc('complete_focus_session',{p_preset_id:presetId||null,p_minutes:minutes,p_round:round});}
 /** Id of the account's newest focus session ('none' without any). */
 export async function latestFocusSession(){

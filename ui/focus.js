@@ -27,8 +27,8 @@
 // (localStorage), so closing the app does not lose it: a block that ran out
 // meanwhile is awarded, once, at the next start.
 
-import {completeCloudFocus} from '../services/cloudRewards.js';
-import {linkedUser, noteFocus} from '../services/offline.js';
+import {sendFocusBlocks} from '../services/cloudLink.js';
+import {noteFocus} from '../services/offline.js';
 import {newMoments, progressState} from '../services/insights.js';
 import {localDateKey} from '../utils/date.js';
 import {cloudErrorMessage, isNetworkError, newId} from './helpers.js';
@@ -194,16 +194,15 @@ async function completePhase() {
   if (mode === 'Focus') {
     try {
       let reward = {xp_gain: 15, coin_gain: 5};
-      const block = {minutes: Math.max(1, Math.round(total / 60)), round, presetId: plan?.cloudId || null};
+      const block = {id: newId('fb'), minutes: Math.max(1, Math.round(total / 60)), round, presetId: plan?.cloudId || null};
+      if (api.cloud.expected()) noteFocus(block);   // until the account has confirmed it
       if (api.cloud.ready()) {
         try {
-          reward = await api.cloud.run(() => completeCloudFocus(block.presetId, block.minutes, block.round));
+          reward = (await api.cloud.run(sendFocusBlocks)).get(block.id) || reward;
         } catch (error) {
-          if (!isNetworkError(error)) throw error;
-          noteFocus(block);   // the cloud can't be reached: count it here, tell the cloud later
+          if (!isNetworkError(error)) console.error('Focus block not sent yet', error);
+          // Count it here now; the note above makes sure the account hears about it later.
         }
-      } else if (linkedUser()) {
-        noteFocus(block);
       }
       // Read the data only now: the store may have been replaced (e.g. a cloud
       // reload) while the request above was running.

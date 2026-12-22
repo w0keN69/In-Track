@@ -1,18 +1,21 @@
 // What still has to reach the cloud. Small notes kept on this device
-// (localStorage), so nothing done offline is lost when the app comes back online.
+// (localStorage), so nothing done offline, or just before closing the app, is lost.
 //
-//   linked   id of the account this device's data belongs to (set after the first
-//            successful cloud load, cleared by signing out)
-//   unsynced true while a habit / routine / reward / note change is not in the cloud yet
-//   checks   {'2026-12-22_m1': true|false}  check-offs made without the cloud
-//   focus    [{minutes, round, presetId}]   focus blocks finished without the cloud
+//   linked        id of the account this device's data belongs to (set after the
+//                 first successful cloud load, kept when signing out)
+//   signedOut     true after signing out on purpose
+//   checks        {'2026-12-22_m1': true|false}  check-offs the cloud has not confirmed
+//   focus         [{id, minutes, round, presetId, before}]  finished focus blocks the
+//                 cloud has not confirmed; `before` is set once sending was tried
 //   achievements  [id]  achievements reached without the cloud
 //
-// The cloud decides XP and coins, so these are replayed through its own
+// Changed habits, routines, rewards and notes are not listed here: they are found
+// by comparing with the last sync (services/contentSync.js).
+// The cloud decides XP and coins, so these notes are replayed through its own
 // functions by services/cloudLink.js, never written as numbers.
 
 const KEY = 'inTrackOffline';
-const empty = () => ({linked: null, unsynced: false, checks: {}, focus: [], achievements: []});
+const empty = () => ({linked: null, signedOut: false, checks: {}, focus: [], achievements: []});
 
 let memory = null; // used as well when localStorage is not available
 
@@ -24,9 +27,9 @@ function read() {
     if (saved && typeof saved === 'object') {
       memory = {
         linked: typeof saved.linked === 'string' ? saved.linked : null,
-        unsynced: !!saved.unsynced,
+        signedOut: !!saved.signedOut,
         checks: saved.checks && typeof saved.checks === 'object' ? saved.checks : {},
-        focus: Array.isArray(saved.focus) ? saved.focus : [],
+        focus: Array.isArray(saved.focus) ? saved.focus.filter(b => b && typeof b === 'object') : [],
         achievements: Array.isArray(saved.achievements) ? saved.achievements : []
       };
     }
@@ -44,38 +47,32 @@ export function offlineNotes() {
 }
 
 export const linkedUser = () => read().linked;
+export const signedOutHere = () => read().signedOut;
 
-/** This device's data now belongs to `userId`. Another account's leftovers are dropped. */
+/** This device's data now belongs to `userId`. What waited for another account is dropped. */
 export function linkUser(userId) {
   const notes = read();
-  if (notes.linked === userId) return;
-  memory = {...empty(), linked: userId};
+  memory = {...(notes.linked && notes.linked !== userId ? empty() : notes), linked: userId, signedOut: false};
   write();
 }
 
-/** Signed out: this device is on its own again. */
+/** Signed out on purpose. The notes stay, so signing in again carries on where this device was. */
+export function noteSignOut() {
+  read().signedOut = true;
+  write();
+}
+
+/** Forget the account completely (after a reset: this device has nothing to do with it any more). */
 export function unlinkUser() {
   memory = empty();
   write();
 }
 
-export function markUnsynced(value) {
-  const notes = read();
-  if (notes.unsynced === value) return;
-  notes.unsynced = value;
-  write();
-}
-
-/** Remember a check-off (or an uncheck) the cloud has not seen. The last state wins. */
+/** Remember a check-off (or an uncheck) the cloud has not confirmed. The last state wins. */
 export function noteCheck(key, done, achievements = []) {
   const notes = read();
   notes.checks[key] = !!done;
   notes.achievements = [...new Set([...notes.achievements, ...achievements])];
-  write();
-}
-
-export function noteFocus(block) {
-  read().focus.push(block);
   write();
 }
 
@@ -85,9 +82,22 @@ export function settleCheck(key) {
   write();
 }
 
-/** The oldest focus block reached the cloud. */
-export function settleFocus() {
-  read().focus.shift();
+export function noteFocus(block) {
+  read().focus.push(block);
+  write();
+}
+
+/** About to send a block: remember which focus session was the account's newest until now. */
+export function noteFocusTry(id, before) {
+  const block = read().focus.find(b => b.id === id);
+  if (block) block.before = before;
+  write();
+}
+
+/** One focus block reached the cloud. */
+export function settleFocus(id) {
+  const notes = read();
+  notes.focus = notes.focus.filter(b => b.id !== id);
   write();
 }
 
@@ -96,8 +106,8 @@ export function settleAchievements() {
   write();
 }
 
-/** True when something is waiting for the cloud. */
+/** True when a check-off or focus block is waiting for the cloud. */
 export function hasOfflineWork() {
   const notes = read();
-  return notes.unsynced || Object.keys(notes.checks).length > 0 || notes.focus.length > 0;
+  return Object.keys(notes.checks).length > 0 || notes.focus.length > 0;
 }

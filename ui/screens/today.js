@@ -21,8 +21,8 @@ import {toggleTask as gameToggle, allTasks, XP, DAILY_BONUS} from '../../service
 import {
   addDays, comeback, habitStats, indexChecks, lastWeekRecap, mondayOf, newMoments, nextGoal, progressState
 } from '../../services/insights.js';
-import {toggleCloudTask, applyPlayer, payAchievements, pushContent} from '../../services/cloudLink.js';
-import {linkedUser, noteCheck, offlineNotes, hasOfflineWork} from '../../services/offline.js';
+import {toggleCloudTask, applyPlayer, payAchievements} from '../../services/cloudLink.js';
+import {noteCheck, offlineNotes, settleCheck} from '../../services/offline.js';
 import {saveState} from '../../services/storage.js';
 import {localDateKey} from '../../utils/date.js';
 import {runnerCard} from '../sheets/runner.js';
@@ -47,10 +47,10 @@ export function render(ctx) {
   return [
     header(ctx),
     runnerCard(ctx),
-    welcomeCard(data, completed),
+    welcomeCard(data, completed, ctx.ui.welcomeBack),
     playerStrip(player, nextGoal(data, completed)),
     chips(model),
-    model.total ? model.groups.map((g, i) => groupSection(g, i, ctx.ui.collapsed, byHabit)).join('') : emptyState(),
+    model.total ? model.groups.map((g, i) => groupSection(g, i, ctx.ui, byHabit)).join('') : emptyState(),
     model.total ? bonusCard(model) : ''
   ].join('');
 }
@@ -83,9 +83,12 @@ function focusButton() {
 
 /**
  * One card at most: a fresh start after a broken streak, else last week's
- * short look back (Monday to Wednesday, until closed).
+ * short look back (Monday to Wednesday, until closed). After the first check-off
+ * the fresh-start card (`held`) stays until the player leaves Today: taking it
+ * away at once would move the list under their finger.
  */
-function welcomeCard(data, completed) {
+function welcomeCard(data, completed, held) {
+  if (held) return comebackCard(held, true);
   const back = comeback(data, completed);
   if (back) return comebackCard(back);
   const today = localDateKey(), monday = mondayOf(today);
@@ -95,13 +98,15 @@ function welcomeCard(data, completed) {
 }
 
 /** Leads with what is still there, never with the zero. */
-function comebackCard(c) {
+function comebackCard(c, started = false) {
   return `
     <section class="card welcome-card" aria-label="Fresh start">
       <h2 class="card-title">Welcome back</h2>
       <p class="muted">${c.best >= 2 ? `Your best is still ${c.best} days in a row. ` : ''}A missed day doesn't undo your progress:
         you were active on ${plural(c.activeDays, 'day')} of the last 30, and your runner kept all ${plural(c.points, 'training point')}.</p>
-      <button type="button" class="btn primary block" data-action="showHabit" data-habit="${esc(c.task.id)}">Start with: ${esc(c.task.name)}</button>
+      ${started
+        ? '<button type="button" class="btn block" disabled>You\'re going again</button>'
+        : `<button type="button" class="btn primary block" data-action="showHabit" data-habit="${esc(c.task.id)}">Start with: ${esc(c.task.name)}</button>`}
     </section>`;
 }
 
@@ -152,8 +157,9 @@ function chips(model) {
 }
 
 /** One routine: collapsible header (icon, name, done/total, chevron) and its habit rows. */
-function groupSection(group, index, collapsed, byHabit) {
-  const open = !collapsed.has(group.name);
+function groupSection(group, index, ui, byHabit) {
+  // Picked with its chip: always show the habits, also when the routine was folded.
+  const open = !ui.collapsed.has(group.name) || ui.filter === group.name;
   return `
     <section class="habit-group">
       <h2 class="group-heading">
@@ -233,11 +239,8 @@ function emptyState() {
 // Actions
 // ---------------------------------------------------------------------------
 
-/** Habit id -> the state just tapped, for check-offs still on their way to the cloud. */
+/** Check-off key (date_habit) -> the state just tapped, for check-offs still on their way to the cloud. */
 const pendingCloud = new Map();
-
-/** The day whose finish was already celebrated, so undoing and redoing a check doesn't repeat the show. */
-let celebratedDay = '';
 
 const findTask = (data, id) => allTasks(data).find(t => String(t.id) === String(id));
 const checkButton = id => document.getElementById('check-' + id);
@@ -261,38 +264,76 @@ function tapFeedback(id, task) {
   buzz(12);
 }
 
+// ---------------------------------------------------------------------------
+// Celebrations
+// ---------------------------------------------------------------------------
+
+const AFTER_DAY_MS = 550;     // a beat after the last check, so the tick and the floating reward are seen first
+const AFTER_TAPS_MS = 1600;   // mid-list: wait for a pause, so the sheet never opens under a tapping finger
+
+/** The day whose finish was already celebrated, so undoing and redoing a check doesn't repeat the show. */
+let celebratedDay = '';
+/** The celebration about to open: {data (for the sheet), timer}, or null. */
+let upcoming = null;
+
+function openLater(api) {
+  clearTimeout(upcoming.timer);
+  upcoming.timer = setTimeout(() => {
+    const {data} = upcoming;
+    upcoming = null;
+    if (data.day) celebratedDay = localDateKey();
+    if (api.ui.sheet || api.ui.tab !== 'Today') return;
+    buzz([30, 60, 30, 60, 80]);
+    api.openSheet('moment', data);
+  }, upcoming.data.day ? AFTER_DAY_MS : AFTER_TAPS_MS);
+}
+
+/** Another tap came in: wait for the next pause. An uncheck takes back what would have been celebrated. */
+function holdCelebration(api, checking) {
+  if (!upcoming) return;
+  if (checking) return openLater(api);
+  clearTimeout(upcoming.timer);
+  upcoming = null;
+}
+
 /**
  * After a check-off was paid: open the celebration sheet for a finished day, a
  * new level, rank or body; a toast for achievements and milestones; otherwise
  * nothing more, so checking off a list stays quick.
- * `pay` = {xp, habit, dayBonus, streakBonus} as actually paid.
+ * `pay` = {xp, habit, dayBonus, streakBonus, achievements} as actually paid (coins, except xp).
  */
 function celebrate(api, before, pay) {
   const s = api.store.get();
   const after = progressState(s.data, s.completed);
   const moments = newMoments(before, after);
-  const today = localDateKey();
   const dayDone = pay.dayBonus > 0;
-  const firstTime = dayDone && celebratedDay !== today;
-  if (dayDone) celebratedDay = today;
+  const firstTime = dayDone && celebratedDay !== localDateKey();
 
   if (firstTime || moments.some(isBigMoment)) {
     const total = allTasks(s.data).length;
-    const sheetData = {day: dayDone ? {streak: after.streak, done: total, total} : null, rewards: pay, moments};
-    // A beat later, so the tick and the floating reward are seen first.
-    setTimeout(() => {
-      if (api.ui.sheet || api.ui.tab !== 'Today') return;
-      buzz([30, 60, 30, 60, 80]);
-      api.openSheet('moment', sheetData);
-    }, 550);
+    upcoming = {
+      timer: upcoming?.timer,
+      data: {
+        day: dayDone ? {streak: after.streak, done: total, total} : null,
+        rewards: pay,
+        moments: [...(upcoming?.data.moments || []), ...moments]
+      }
+    };
+    openLater(api);
     return;
   }
-  if (dayDone) api.toast('Day complete: +' + (pay.habit + pay.dayBonus + pay.streakBonus) + ' coins');
+  if (dayDone) api.toast('Day complete: +' + (pay.habit + pay.dayBonus + pay.streakBonus + pay.achievements) + ' coins');
   else if (moments.length) {
     const names = {achievement: 'Achievement', milestone: 'Milestone'};
     api.toast(moments.map(m => (names[m.kind] || 'New') + ': ' + m.title).join(' · '));
   }
 }
+
+const coinsOf = achievements => achievements.reduce((sum, a) => sum + a.coins, 0);
+
+// ---------------------------------------------------------------------------
+// Checking off
+// ---------------------------------------------------------------------------
 
 /**
  * Check-off decided on this device: signed out, or the cloud can't be reached.
@@ -310,7 +351,7 @@ function toggleLocally(api, id, {quiet = false} = {}) {
   const result = gameToggle(s.data, s.completed, id);
   const key = localDateKey() + '_' + id;
   // This device belongs to an account: the cloud hears about it later.
-  if (linkedUser()) noteCheck(key, !!s.completed[key], result.newAchievements.map(a => a.id));
+  if (api.cloud.expected()) noteCheck(key, !!s.completed[key], result.newAchievements.map(a => a.id));
   api.store.set(s);
   api.save();
   api.render();
@@ -318,7 +359,7 @@ function toggleLocally(api, id, {quiet = false} = {}) {
     if (!quiet) tapFeedback(id, task);
     celebrate(api, before, {
       xp: result.xpGain, habit: result.coinGain - result.dayBonus - result.streakBonus,
-      dayBonus: result.dayBonus, streakBonus: result.streakBonus
+      dayBonus: result.dayBonus, streakBonus: result.streakBonus, achievements: coinsOf(result.newAchievements)
     });
   } else {
     api.toast('Unchecked: its rewards were taken back');
@@ -326,35 +367,42 @@ function toggleLocally(api, id, {quiet = false} = {}) {
 }
 
 /**
- * Signed-in check-off. The tick shows straight away; the cloud's
- * complete_task function then decides XP, coins and streak.
+ * Signed-in check-off. The tick shows straight away and is noted on this device,
+ * so closing the app now can't lose it; the cloud's complete_task function then
+ * decides XP, coins and streak.
  */
 async function toggleInCloud(api, id) {
-  if (pendingCloud.has(id)) return;
-  const task = findTask(api.store.get().data, id);
-  if (!task) return;
   const today = localDateKey(), key = today + '_' + id;
+  const task = findTask(api.store.get().data, id);
+  if (!task || pendingCloud.has(key)) return;
   const wanted = !api.store.get().completed[key];
-  pendingCloud.set(id, wanted);
+  holdCelebration(api, wanted);
+  pendingCloud.set(key, wanted);
+  noteCheck(key, wanted);
   showCheck(api, key, wanted);
   if (wanted) tapFeedback(id, task);
+  const shown = api.store.get();
+  saveState(shown.data, shown.completed);
 
   try {
     // Something from an offline spell may still be waiting: that goes first.
-    const notes = offlineNotes();
-    if (Object.keys(notes.checks).length || notes.focus.length) await api.cloud.connect();
+    if (Object.keys(offlineNotes().checks).some(k => !pendingCloud.has(k))) await api.cloud.connect();
     if (!api.cloud.ready()) throw new Error('Failed to fetch');
 
     let before = null, pay = null;
     await api.cloud.run(async session => {
       // A habit added a moment ago has to exist in the cloud before it can be checked.
-      if (offlineNotes().unsynced) await pushContent(session, api.store.get);
-      const now = api.store.get();
-      const live = findTask(now.data, id);
-      if (!live) return;
+      await api.cloud.pushContent(session);
+      const live = findTask(api.store.get().data, id);
+      if (!live || !(key in offlineNotes().checks)) return; // deleted, or already sent by connect()
       const {result, player} = await toggleCloudTask(session, live, today, wanted);
 
-      // Compare with the state just before this check-off counted.
+      // Achievements are claimed on a copy, because that waits for the server again.
+      const claimed = applyPlayer(api.store.get(), player, today).data;
+      claimed.achievementRewards = [...claimed.achievementRewards];
+      const paid = wanted ? await payAchievements(claimed) : [];
+
+      // Nothing waits from here on. Compare with the state just before this check-off counted.
       const s = api.store.get();
       const without = {...s.completed};
       if (wanted) delete without[key];
@@ -362,17 +410,22 @@ async function toggleInCloud(api, id) {
 
       const next = applyPlayer(s, player, today);
       // Other habits tapped meanwhile are still on their way: keep showing them as tapped.
-      for (const [otherId, done] of pendingCloud) {
-        if (otherId === id) continue;
-        if (done) next.completed[today + '_' + otherId] = true;
-        else delete next.completed[today + '_' + otherId];
+      for (const [otherKey, done] of pendingCloud) {
+        if (otherKey === key) continue;
+        if (done) next.completed[otherKey] = true;
+        else delete next.completed[otherKey];
       }
-      if (wanted) await payAchievements(next.data);
+      Object.assign(s.data, next.data, {
+        xp: claimed.xp, coins: claimed.coins, achievementRewards: claimed.achievementRewards
+      });
+      api.store.set({data: s.data, completed: next.completed});
       const dayBonus = Number(result.daily_bonus) || 0, streakBonus = Number(result.streak_bonus) || 0;
-      pay = {xp: Number(result.xp_gain) || 0, habit: (Number(result.coin_gain) || 0) - dayBonus - streakBonus, dayBonus, streakBonus};
-      api.store.set(next);
+      pay = {
+        xp: Number(result.xp_gain) || 0, habit: (Number(result.coin_gain) || 0) - dayBonus - streakBonus,
+        dayBonus, streakBonus, achievements: coinsOf(paid)
+      };
     });
-    pendingCloud.delete(id);
+    pendingCloud.delete(key);
     const s = api.store.get();
     await saveState(s.data, s.completed);
     api.render();
@@ -380,16 +433,26 @@ async function toggleInCloud(api, id) {
     if (wanted) celebrate(api, before, pay);
     else api.toast('Unchecked: its rewards were taken back');
   } catch (error) {
-    pendingCloud.delete(id);
-    showCheck(api, key, !wanted); // back to how it was
-    if (isNetworkError(error)) {
-      toggleLocally(api, id, {quiet: true});
-      if (!hasOfflineWork()) return;
-      api.toast('Saved on this device. It syncs when the cloud is back.');
-    } else {
-      api.toast(cloudErrorMessage(error, 'Could not update cloud task', navigator.onLine));
-    }
+    pendingCloud.delete(key);
+    if (isNetworkError(error) || !api.getAuth()) return keepOnDevice(api, id, key, wanted, today);
+    settleCheck(key); // the server refused it for good
+    showCheck(api, key, !wanted);
+    api.save();
+    api.toast(cloudErrorMessage(error, 'Could not update cloud task', navigator.onLine));
   }
+}
+
+/** The cloud could not be reached: count the check-off here. The note made at the tap gets it sent later. */
+function keepOnDevice(api, id, key, wanted, day) {
+  if (day === localDateKey()) {
+    showCheck(api, key, !wanted); // back to how it was, then count it like any check-off on this device
+    toggleLocally(api, id, {quiet: true});
+  } else {
+    // Midnight has passed: the tick stays with yesterday, and the cloud works out its rewards.
+    showCheck(api, key, wanted);
+    api.save();
+  }
+  api.toast('Saved on this device. It syncs when the cloud is back.');
 }
 
 export const actions = {
@@ -399,10 +462,16 @@ export const actions = {
     const s = api.store.get();
     // The first check-off after a break: the welcome-back card has done its job.
     const back = comeback(s.data, s.completed);
-    if (back) s.data.journey = {...s.data.journey, comeback: back.key};
+    if (back) {
+      s.data.journey = {...s.data.journey, comeback: back.key};
+      api.ui.welcomeBack = back;
+    }
     // No return value on purpose for the cloud: a slow reply must not block the next tap (pendingCloud guards doubles).
     if (api.cloud.ready() && navigator.onLine !== false) toggleInCloud(api, id);
-    else toggleLocally(api, id);
+    else {
+      holdCelebration(api, !s.completed[localDateKey() + '_' + id]);
+      toggleLocally(api, id);
+    }
   },
 
   /** Welcome-back button: open the habit's routine, scroll to it and put focus on its circle. */

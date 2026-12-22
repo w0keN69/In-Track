@@ -2,6 +2,15 @@
 // No Supabase secrets are stored in the repository.
 // Configure window.INTRACK_SUPABASE_CONFIG before enabling cloud auth.
 
+// A request that never answers would hold up everything behind it.
+const REQUEST_TIMEOUT_MS=20000;
+function fetchWithTimeout(input,options={}){
+  const stop=new AbortController();
+  const timer=setTimeout(()=>stop.abort(new Error('The request timed out.')),REQUEST_TIMEOUT_MS);
+  options.signal?.addEventListener('abort',()=>stop.abort(options.signal.reason));
+  return fetch(input,{...options,signal:stop.signal}).finally(()=>clearTimeout(timer));
+}
+
 let clientPromise=null;
 let loadTries=0;
 export async function getClient(){
@@ -11,7 +20,7 @@ export async function getClient(){
     // Browsers may remember a failed import, so a retry (after starting offline) uses a slightly different address.
     const url='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'+(loadTries?'?retry='+loadTries:'');
     loadTries++;
-    clientPromise=import(url).then(({createClient})=>createClient(cfg.url,cfg.anonKey));
+    clientPromise=import(url).then(({createClient})=>createClient(cfg.url,cfg.anonKey,{global:{fetch:fetchWithTimeout}}));
     clientPromise.catch(()=>{clientPromise=null;});
   }
   return clientPromise;
@@ -19,6 +28,10 @@ export async function getClient(){
 export async function getSession(){
   const client=await getClient(); if(!client)return null;
   const {data,error}=await client.auth.getSession(); if(error)throw error; return data.session||null;
+}
+/** True when this browser holds a saved sign-in, known at once, before the sign-in library has loaded. */
+export function hasSavedSession(){
+  try{return Object.keys(localStorage).some(key=>/^sb-.+-auth-token$/.test(key));}catch{return false;}
 }
 export async function signUp(email,password,displayName=''){
   const client=await getClient(); if(!client)throw new Error('Cloud authentication is not configured yet.');

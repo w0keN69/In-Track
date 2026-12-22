@@ -8,7 +8,7 @@ import {localDateKey, yesterdayKey} from '../utils/date.js';
 
 const TODAY = localDateKey(), YESTERDAY = yesterdayKey();
 const day = (date, extra = {}) => ({date, done: 7, total: 7, streak: 1, xpEarned: 60, coinsEarned: 50, full: true, ...extra});
-const cloudData = (extra = {}) => ({routines: {M: [{id: 'a', cloudId: 'A'}]}, xp: 500, coins: 40, streak: 3, lastComplete: YESTERDAY, bestStreak: 3, lastDailyBonusDate: null, history: [], achievementRewards: [], ...extra});
+const cloudData = (extra = {}) => ({xp: 500, coins: 40, streak: 3, lastComplete: YESTERDAY, bestStreak: 3, lastDailyBonusDate: null, history: [], achievementRewards: [], ...extra});
 
 test('past check-offs from both sides are kept; today follows the cloud', () => {
   const local = {'2026-01-01_a': true, [TODAY + '_a']: true, '2026-01-02_a': false};
@@ -64,7 +64,7 @@ test('an empty account never replaces a device with progress', () => {
 test('a check-off reply changes numbers and today only', () => {
   const data = {...clone(defaultData), routines: {M: [{id: 'a', cloudId: 'A'}, {id: 'b', cloudId: 'B'}, {id: 'new'}]}, notes: [{id: 'n'}], history: [day('2026-01-01')]};
   const completed = {'2026-01-01_a': true, [TODAY + '_b']: true, [TODAY + '_new']: true};
-  const player = {data: {xp: 10, coins: 4, streak: 0, lastComplete: null, bestStreak: 0, lastDailyBonusDate: null, history: [day(TODAY, {done: 1, full: false})]}, checkedToday: ['A']};
+  const player = {data: {xp: 10, coins: 4, streak: 0, lastComplete: null, bestStreak: 0, lastDailyBonusDate: null, history: [day(TODAY, {done: 1, full: false})]}, checked: ['A']};
   const next = applyPlayer({data, completed}, player);
   assert.equal(next.data.xp, 10);
   assert.equal(next.data.routines, data.routines);

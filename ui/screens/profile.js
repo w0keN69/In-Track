@@ -282,9 +282,12 @@ let authLoading = false;
 
 /** After signing in: load the account, and say what happened. `done` is the message when all is well. */
 async function joinAccount(api, done) {
+  const before = api.store.get().data.xp;
   const state = await api.cloud.connect();
   if (state === 'empty') return done + '. This account is empty: use Settings, Cloud migration to move your progress into it.';
   if (state === 'failed') return done + ', but your account could not be loaded. Nothing on this device was changed.';
+  const now = api.store.get().data.xp;
+  if (now < before) return done + '. Your level now follows your account: ' + now + ' XP (this device had ' + before + ').';
   return done;
 }
 
@@ -357,6 +360,7 @@ export const actions = {
 
   async signOut(_el, _event, api) {
     try {
+      await api.cloud.settle();
       const result = await signOut();
       if (result.error) throw result.error;
       api.setAuth(null);
@@ -418,7 +422,9 @@ export const actions = {
         if (p?.app !== 'In Track' || !p.data?.routines || typeof p.data.routines !== 'object') throw Error('Invalid backup');
         if (confirm('Import this In Track backup? Your current local progress will be replaced.')) {
           api.store.replace(p.data, p.completed);
+          api.cloud.keepMine();
           api.save();
+          if (api.cloud.ready()) api.cloud.connect(); // XP and coins keep following the account
           api.render();
           api.toast('Backup imported');
         }
@@ -466,6 +472,7 @@ export const actions = {
     if (api.getAuth()) return api.toast('Sign out first. Reset only clears this device, not your cloud account.');
     if (!confirm('Reset all In Track data?')) return;
     api.store.replace(clone(defaultData), {});
+    api.cloud.forget();
     api.save();
     api.render();
     api.toast('All data reset');

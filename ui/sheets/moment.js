@@ -3,7 +3,7 @@
 // Module contract (full version at the top of ui/app.js):
 //   moment(ctx) -> sheet content. ctx.ui.sheetData = {
 //     day:     {streak, done, total} when today was just finished, else null
-//     rewards: {habit, dayBonus, streakBonus, xp}   what this check-off paid
+//     rewards: {habit, dayBonus, streakBonus, achievements, xp}   what this check-off paid
 //     moments: newMoments() from services/insights.js
 //   }
 //
@@ -70,13 +70,14 @@ function rewardRow(r) {
   const parts = [
     ['Habit', r.habit],
     ['Full day', r.dayBonus],
-    ['Streak bonus', r.streakBonus]
+    ['Streak bonus', r.streakBonus],
+    ['Achievements', r.achievements]
   ].filter(([, coins]) => coins > 0);
   const total = parts.reduce((n, [, coins]) => n + coins, 0);
   return `
     <section class="card gradient moment-reward" aria-label="Coins earned">
       <p class="moment-coins">${icon('coin', 28)}<b>+${total}</b><span>coins</span></p>
-      <div class="race-totals">
+      <div class="race-totals moment-parts">
         ${parts.map(([name, coins]) => `<div><span class="muted">${name}</span><b>+${coins}</b></div>`).join('')}
       </div>
     </section>`;

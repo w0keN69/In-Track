@@ -16,6 +16,8 @@ export const defaultData={
   // One-time cards already dealt with on this device: {comeback: key, recap: Monday's date,
   // achievementsLinked: true once cloud achievements are tracked (services/cloudLink.js)}.
   journey:{comeback:null,recap:null,achievementsLinked:false},
+  // Fingerprints of the habits, rewards and notes at the last cloud sync (services/contentSync.js), null before the first.
+  cloudBase:null,
   // Track runner mini game (look, stat build, races). Local to this device for now.
   runner:defaultRunner()
 };
@@ -41,6 +43,8 @@ export function normalizeData(raw){
   d.bestStreak=Math.max(0,Number(raw.bestStreak)||0);
   const text=value=>typeof value==='string'?value:null;
   d.journey={comeback:text(raw.journey?.comeback),recap:text(raw.journey?.recap),achievementsLinked:!!raw.journey?.achievementsLinked};
+  const base=raw.cloudBase, isMap=value=>!!value&&typeof value==='object'&&!Array.isArray(value);
+  d.cloudBase=isMap(base)&&typeof base.user==='string'&&Array.isArray(base.routines)&&['tasks','rewards','focusPresets','notes'].every(kind=>isMap(base[kind]))?base:null;
   d.runner=normalizeRunner(raw.runner);
   d.selectedRoutine=d.routines[d.selectedRoutine]?d.selectedRoutine:Object.keys(d.routines)[0]||'Morning';
   return d;

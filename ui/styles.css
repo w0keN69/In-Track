@@ -2785,6 +2785,7 @@ html[data-theme="blaze"] .rank-tag.current { color: var(--base); }
 .moment-view { overflow: hidden; }
 .moment-coins { display: flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 700; }
 .moment-coins b { font-size: 34px; font-weight: 900; line-height: 1.1; letter-spacing: -.02em; }
+.moment-parts { grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); }
 .moment-icon {
   display: grid;
   place-items: center;
@@ -2890,7 +2891,7 @@ html[data-theme="blaze"] .rank-tag.current { color: var(--base); }
 .milestone.started .milestone-level { background: var(--accent-soft); color: var(--accent-ink); }
 .milestone-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
 .milestone-value { flex: none; font-size: var(--fs-md); font-variant-numeric: tabular-nums; }
-.milestone .row-sub { margin-top: 5px; }
+.milestone .row-sub { margin-top: 5px; overflow-wrap: anywhere; }
 .quest-done { display: inline-flex; align-items: center; gap: 4px; }
 .quest-done::before { display: none; }
 .achievement-note { font-size: var(--fs-sm); line-height: 1.35; }
@@ -2910,6 +2911,22 @@ html[data-theme="blaze"] .rank-tag.current { color: var(--base); }
 }
 .race-tip .icon { flex: none; margin-top: 2px; color: var(--accent-ink); }
 .train-estimate { margin-top: 8px; font-size: 14px; }
+
+/* Blaze puts dark ink on its amber gradient, like its buttons. */
+html[data-theme="blaze"] :is(.float-reward, .week-dot.full i) { color: var(--base); }
+
+/* Reduced motion: nothing moves, but the reward and the habit to start with are still shown. */
+@media (prefers-reduced-motion: reduce) {
+  .float-reward { animation: float-still 1s step-end !important; }
+  .row.spotlight { animation: spotlight-still 1.6s step-end !important; }
+}
+@keyframes float-still {
+  0% { opacity: 1; transform: translateY(-30px); }
+  100% { opacity: 0; transform: translateY(-30px); }
+}
+@keyframes spotlight-still {
+  0% { background: var(--accent-soft); }
+}
 
 /* ==========================================================================
    Low-end phones (html.lite, set by the small script at the top of index.html
@@ -3053,6 +3070,22 @@ html.lite[data-theme="glow"] body::after { display: none; }
     background: none;
   }
   .sheet[data-sheet="race"] .is-done ~ .race-note { grid-column: 1; grid-row: 4; }
+
+  /* Celebration: runner and buttons left; what was earned right. */
+  .sheet[data-sheet="moment"] { max-width: min(760px, calc(100% - var(--safe-left) - var(--safe-right))); }
+  .sheet[data-sheet="moment"] .sheet-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: repeat(6, max-content) 1fr;
+    align-content: start;
+    align-items: start;
+    gap: 10px 20px;
+  }
+  .sheet[data-sheet="moment"] .sheet-body > * { grid-column: 2; min-width: 0; }
+  .sheet[data-sheet="moment"] .moment-head { grid-column: 1 / -1; }
+  .sheet[data-sheet="moment"] .moment-head .sheet-title { font-size: 22px; }
+  .sheet[data-sheet="moment"] .moment-view { grid-column: 1; grid-row: 2 / 4; }
+  .sheet[data-sheet="moment"] .sheet-cta { position: static; grid-column: 1; grid-row: 4; margin: 0; padding: 0; background: none; }
 
   /* Focus: ring left; title, buttons and lists right. */
   .sheet[data-sheet="focus"] .sheet-body {

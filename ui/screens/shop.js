@@ -17,7 +17,7 @@
 import {esc, formatDateTime, formatRemaining, cloudErrorMessage, plural, newId} from '../helpers.js';
 import {icon} from '../icons.js';
 import {redeemCloudReward} from '../../services/cloudRewards.js';
-import {linkedUser} from '../../services/offline.js';
+import {linkedUser, signedOutHere} from '../../services/offline.js';
 import {localDateKey} from '../../utils/date.js';
 import {locker} from '../sheets/runner.js';
 
@@ -221,12 +221,13 @@ export const actions = {
     if (!r) return;
 
     // Coins belong to the account: spending them offline would be undone at the next sync.
-    if (linkedUser() && !api.cloud.ready()) return api.toast('Connect to the internet to redeem a reward.');
+    if (linkedUser() && !signedOutHere() && !api.cloud.ready()) return api.toast('Connect to the internet to redeem a reward.');
     if (api.cloud.ready()) {
       if (pendingCloud.has(id)) return;
       pendingCloud.add(id);
       try {
-        const result = await redeemCloudReward(r.cloudId || id);
+        // In line with the check-offs, so a reply can't overwrite the new coin total.
+        const result = await api.cloud.run(() => redeemCloudReward(r.cloudId || id));
         // Write into the data as it is now, not the copy read before the request.
         const d = api.store.get().data;
         d.coins = Math.max(0, d.coins - (Number(result.cost) || r.cost));

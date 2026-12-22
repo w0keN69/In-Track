@@ -9,6 +9,7 @@
 // when a habit is checked, so the grid only shows state. Milestones have no
 // reward: they are lifetime goals that carry on after the achievements are done.
 
+import {raceState} from '../runner/race.js';
 import {questModel, achievementModel} from '../viewModel.js';
 import {esc, isoWeekYear} from '../helpers.js';
 import {icon} from '../icons.js';
@@ -18,12 +19,15 @@ export function render(ctx) {
   const {data, completed} = ctx.s;
   const quests = questModel(data, completed);
   const achievements = achievementModel(data);
+  // A race still being run (its sheet closed) must not give away its result here.
+  const race = raceState();
+  const told = race.status === 'running' ? {...data, runner: {...data.runner, best: race.prevBest}} : data;
 
   return [
     header(quests.week),
     questScroller(quests),
     `<div class="section-head"><h2 class="section-title">Milestones</h2></div>`,
-    `<div class="card flush">${milestones(data, completed).map(milestoneRow).join('')}</div>`,
+    `<div class="card flush">${milestones(told, completed).map(milestoneRow).join('')}</div>`,
     `<div class="section-head"><h2 class="section-title">Achievements</h2><span class="muted section-note">${achievements.filter(a => a.claimed).length} of ${achievements.length}</span></div>`,
     `<div class="achievements">${achievements.map(achievementCard).join('')}</div>`
   ].join('');

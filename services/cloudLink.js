@@ -1,9 +1,12 @@
 // Joins this device and the signed-in cloud account without losing either side.
 //
 //   connectCloud()        app start / sign-in / back online: send what is waiting, then load
+//   sendFocusBlocks()     finished focus blocks, each paid once
 //   toggleCloudTask()     one check-off through the cloud's own complete_task function
 //   payAchievements()     claim newly reached achievements through unlock_achievement
 //   mergeCloud() and friends  pure functions that combine the two sides (unit-tested)
+//
+// Habits, routines, rewards and notes are combined by services/contentSync.js.
 //
 // Rules:
 //   - The cloud decides XP, coins, streak and today's check-offs.
@@ -13,10 +16,11 @@
 
 import {ACHIEVEMENTS, achievementUnlocked, refreshDailyState} from './game.js';
 import {completeCloudTask} from './cloudGame.js';
-import {completeCloudFocus, unlockCloudAchievement} from './cloudRewards.js';
-import {loadCloudState, loadPlayerState, syncLocalContent} from './cloudSync.js';
+import {completeCloudFocus, latestFocusSession, unlockCloudAchievement} from './cloudRewards.js';
+import {loadCloudState, loadPlayerState} from './cloudSync.js';
+import {contentChanged, syncContent} from './contentSync.js';
 import {
-  offlineNotes, linkedUser, linkUser, markUnsynced, settleCheck, settleFocus, settleAchievements, hasOfflineWork
+  offlineNotes, linkedUser, linkUser, noteCheck, noteFocusTry, settleCheck, settleFocus, settleAchievements
 } from './offline.js';
 import {localDateKey} from '../utils/date.js';
 
@@ -38,8 +42,8 @@ export function mergeHistory(local, cloud, today = localDateKey()) {
 }
 
 /**
- * The device's data with the cloud's laid over it. Fields the cloud does not
- * have (name, runner, focus log, reward timers) stay as they are here.
+ * The device's progress with the cloud's laid over it. Everything else (habits,
+ * notes, name, runner, focus log, reward timers) stays as it is here.
  * `unpaid` = achievements reached offline: the cloud still has to pay those.
  */
 export function mergeCloud(local, cloud, {today = localDateKey(), unpaid = []} = {}) {
@@ -80,12 +84,12 @@ export function accountIsBehind(local, cloud) {
 
 const GONE = /not found|not linked/i;
 
-/** Send check-offs and focus blocks made offline. Returns true when anything was sent. */
-async function replayOffline(cloud) {
-  const notes = offlineNotes();
+/** Send check-offs made offline. Returns true when anything was sent. */
+async function replayChecks(cloud) {
+  const {checks} = offlineNotes();
   let sent = false;
-  for (const key of Object.keys(notes.checks).sort()) {
-    const date = key.slice(0, 10), id = key.slice(11), wanted = notes.checks[key];
+  for (const key of Object.keys(checks).sort()) {
+    const date = key.slice(0, 10), id = key.slice(11), wanted = checks[key];
     // The server counts streaks forwards only: a day before its last full day can't be added any more.
     const tooOld = cloud.data.lastComplete && date < cloud.data.lastComplete;
     if (!!cloud.completed[key] !== wanted && !tooOld) {
@@ -98,61 +102,90 @@ async function replayOffline(cloud) {
     }
     settleCheck(key);
   }
-  for (const block of notes.focus) {
-    await completeCloudFocus(block.presetId || null, block.minutes, block.round || 1);
-    settleFocus();
-    sent = true;
-  }
   return sent;
 }
 
-/** Push habit, routine, reward and note changes. A failure leaves them marked as waiting. */
-export async function pushContent(session, getState) {
-  markUnsynced(false); // first, so an edit made during the push marks it again
+/**
+ * Send every finished focus block, oldest first. Returns a Map: block id -> the
+ * server's reply (null when the block turned out to be saved already, or was refused).
+ *
+ * The answer can get lost after the server saved a block. So before sending, the
+ * account's newest focus session is remembered; if there is a newer one at the
+ * next try, the block had arrived and is not sent (and paid) again.
+ */
+export async function sendFocusBlocks() {
+  const replies = new Map();
+  for (const block of offlineNotes().focus) {
+    const newest = await latestFocusSession();
+    let reply = null;
+    if (block.before === undefined || block.before === newest) {
+      noteFocusTry(block.id, newest);
+      try {
+        reply = await payFocus(block);
+      } catch (error) {
+        // The server will never accept this block (its length, for example). Anything else is tried again later.
+        if (!/^invalid /i.test(String(error?.message))) throw error;
+      }
+    }
+    settleFocus(block.id);
+    replies.set(block.id, reply);
+  }
+  return replies;
+}
+
+async function payFocus({presetId, minutes, round}) {
   try {
-    await syncLocalContent(session, getState().data);
+    return await completeCloudFocus(presetId || null, minutes, round || 1);
   } catch (error) {
-    markUnsynced(true);
-    throw error;
+    if (!presetId || !/preset not found/i.test(String(error?.message))) throw error;
+    return completeCloudFocus(null, minutes, round || 1); // the preset was deleted, the work still counts
   }
 }
 
 /**
- * Bring this device and the account together.
- * `getState` returns the live {data, completed}: things may change while we wait.
- * Returns {ready: true, data, completed}, or {ready: false} when the account is
- * empty but this device has progress (nothing is changed on either side).
+ * Bring this device and the account together. `store` is the app's store: it is
+ * read and changed while this runs, because the player can carry on meanwhile.
+ * Returns {ready: true}, or {ready: false} when the account is empty but this
+ * device has progress (then nothing is changed on either side).
  */
-export async function connectCloud(session, getState) {
+export async function connectCloud(session, store) {
   const userId = session.user.id;
-  const known = linkedUser() === userId;
-  if (known && offlineNotes().unsynced) await pushContent(session, getState);
-
   let cloud = await loadCloudState(session);
-  if (!known) {
-    if (accountIsBehind(getState(), cloud)) return {ready: false};
+
+  if (linkedUser() !== userId) {
+    const {data, completed} = store.get();
+    if (accountIsBehind({data, completed}, cloud)) return {ready: false};
     linkUser(userId);
-    if (!Object.keys(cloud.data.routines).length) {
-      // Brand-new account and a device with no progress yet: start it off with this device's habits.
-      await pushContent(session, getState);
-      cloud = await loadCloudState(session);
+    // First meeting: what was ticked here today counts for the account too.
+    const today = localDateKey(), noted = offlineNotes().checks;
+    for (const key of Object.keys(completed)) {
+      if (key.startsWith(today) && completed[key] && !(key in noted)) noteCheck(key, true);
     }
   }
 
-  // Send what was done offline, and anything that happened while loading.
-  const unpaid = offlineNotes().achievements;
+  await syncContent(session, store, cloud.content); // first: a check-off needs its habit to exist
+
+  // Send what was done offline, and anything that happens while loading.
   for (let round = 0; round < 4; round++) {
-    const sent = await replayOffline(cloud);
-    if (offlineNotes().unsynced) await pushContent(session, getState);
-    else if (!sent) break;
+    const checksSent = await replayChecks(cloud);
+    const focusSent = (await sendFocusBlocks()).size > 0;
+    if (!checksSent && !focusSent) break;
+    if (contentChanged(store.get().data, userId)) await syncContent(session, store);
     cloud = await loadCloudState(session);
-    if (!hasOfflineWork()) break;
   }
 
-  // No waiting between reading the live state and returning the merged one.
-  const merged = mergeCloud(getState(), cloud, {unpaid});
+  // From here on nothing waits, so nothing can change in between.
+  const notes = offlineNotes(), live = store.get();
+  const merged = mergeCloud(live, cloud, {unpaid: notes.achievements});
+  for (const [key, done] of Object.entries(notes.checks)) { // tapped a moment ago, still to be sent
+    if (done) merged.completed[key] = true;
+    else delete merged.completed[key];
+  }
+  Object.assign(live.data, merged.data);
+  store.set({data: live.data, completed: merged.completed});
   settleAchievements();
-  return {ready: true, ...merged};
+  await claimReached(store);
+  return {ready: true};
 }
 
 // ---------------------------------------------------------------------------
@@ -170,26 +203,44 @@ export async function toggleCloudTask(session, task, date, wanted) {
   let result = await completeCloudTask(id, date);
   if (!!result.completed !== wanted) result = await completeCloudTask(id, date);
   if (result.task_id) task.cloudId = result.task_id;
-  return {result, player: await loadPlayerState(session)};
+  settleCheck(date + '_' + task.id);
+  return {result, player: await loadPlayerState(session, date)};
 }
 
-/** Lay a loadPlayerState() answer over the live state: numbers, recent days and today's checks only. */
-export function applyPlayer(state, player, today = localDateKey()) {
+/**
+ * Lay a loadPlayerState() answer over the live state: numbers, recent days and the
+ * check-offs of `day` only (yesterday's, when the reply came in after midnight).
+ */
+export function applyPlayer(state, player, day = localDateKey()) {
   const data = {
     ...state.data, ...player.data,
-    history: mergeHistory(state.data.history, player.data.history, today),
+    history: mergeHistory(state.data.history, player.data.history),
     bestStreak: Math.max(Number(state.data.bestStreak) || 0, player.data.bestStreak)
   };
   refreshDailyState(data);
   const completed = {...state.completed};
-  const checked = new Set(player.checkedToday);
+  const checked = new Set(player.checked);
   for (const task of Object.values(data.routines).flat()) {
     if (!task.cloudId) continue; // not in the cloud yet: keep what this device says
-    const key = today + '_' + task.id;
+    const key = day + '_' + task.id;
     if (checked.has(task.cloudId)) completed[key] = true;
     else delete completed[key];
   }
   return {data, completed};
+}
+
+/** After connecting: claim what the replayed check-offs reached. The live data can change meanwhile, so only add to it. */
+async function claimReached(store) {
+  const copy = {...store.get().data};
+  const held = copy.achievementRewards;
+  copy.achievementRewards = [...held];
+  const paid = await payAchievements(copy);
+  const {data} = store.get();
+  data.achievementRewards = [...new Set([...data.achievementRewards, ...copy.achievementRewards.filter(id => !held.includes(id))])];
+  for (const {xp, coins} of paid) {
+    data.xp += xp;
+    data.coins += coins;
+  }
 }
 
 /**

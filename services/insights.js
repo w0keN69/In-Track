@@ -192,7 +192,7 @@ export function milestones(data, completed) {
     .map(t => ({name: t.name, count: byHabit.get(String(t.id))?.size || 0}))
     .sort((a, b) => b.count - a.count)[0];
   const values = {
-    checks: [...byHabit.values()].reduce((n, days) => n + days.size, 0),
+    checks: dayLog(data, completed).reduce((n, d) => n + d.done, 0), // counted like the Progress screen
     full: (data.history || []).filter(isFullDay).length,
     streak: bestStreak(data),
     habit: top?.count || 0,

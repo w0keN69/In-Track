@@ -1992,6 +1992,7 @@ html[data-theme="blaze"] .tab.home.active .tab-glyph { color: var(--base); }
   height: 100%;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
+  transform-origin: 48% 84%;   /* the runner's feet: the sprint zoom (ui/runner/scene.js) grows from here */
 }
 
 .runner-tag,

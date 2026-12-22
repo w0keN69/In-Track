@@ -71,6 +71,11 @@ function raceTime(now) {
   return Math.min(race.result.time, (now - race.startedAt) / 1000 * race.speedUp);
 }
 
+/** Real seconds since the race started (0 when no race is playing). Used by the sprint camera. */
+export function raceElapsed(now) {
+  return race.status === 'running' ? (now - race.startedAt) / 1000 : 0;
+}
+
 /** Position / speed / stamina for the scene. Standing still before a race starts. */
 export function currentRaceSample(now) {
   if (!race.result || race.status === 'ready') return {t: 0, d: 0, v: 0, st: 1};

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" style="color-scheme:dark">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -23,7 +23,7 @@
     } catch (e) {}
   </script>
   <!-- Dark page colour before anything else loads (the stylesheet then sets the theme's own). -->
-  <style>html{background:#0D0505}</style>
+  <style>html{background:#0D0505;color-scheme:dark}</style>
   <link rel="icon" type="image/png" sizes="32x32" href="public/icons/favicon-32.png">
   <link rel="apple-touch-icon" href="public/icons/apple-touch-icon.png">
   <!-- Open the cloud connections early so sign-in and sync start faster. -->
@@ -89,8 +89,8 @@
   <!-- Start-up intro: runs first so its overlay is up before the app paints; never blocks the app. -->
   <!-- Supabase URL and public key. Deferred, so it never holds up the first paint; still runs before the modules below. -->
   <script src="config.js" defer></script>
-  <script type="module" src="ui/intro.js?v=37"></script>
-  <script type="module" src="ui/app.js?v=39" onerror="showStartupError('The app JavaScript or one of its imports failed to load.')"></script>
+  <script type="module" src="ui/intro.js?v=40"></script>
+  <script type="module" src="ui/app.js?v=40" onerror="showStartupError('The app JavaScript or one of its imports failed to load.')"></script>
   <script>
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
   </script>

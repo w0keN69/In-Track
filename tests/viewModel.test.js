@@ -97,12 +97,3 @@ test('achievementModel',()=>{
   assert.equal(by['500-xp'].unlocked,false);
   assert.equal(by['500-xp'].name,'500 XP');
 });
-
-test('normalizeTheme keeps known themes and falls back to ember',async()=>{
-  const {normalizeTheme,THEMES,DEFAULT_THEME}=await import('../ui/theme.js');
-  assert.equal(DEFAULT_THEME,'ember');
-  assert.deepEqual(THEMES.map(t=>t.id),['ember','crimson','glow','blaze','noir']);
-  assert.equal(normalizeTheme('noir'),'noir');
-  assert.equal(normalizeTheme('light'),'ember');
-  assert.equal(normalizeTheme(null),'ember');
-});

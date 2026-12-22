@@ -42,6 +42,7 @@
 //     <button type="button" data-action="name" data-id="…">   on click
 //     <select data-action="name"> / <input data-action="name">  on change
 //     <input data-action="name" data-on="input">                on every keystroke
+//     <button data-action="name" data-on="press">               as soon as it is pressed (timing games)
 //     <form data-action="name">                                 on submit (default prevented)
 //   `el` is the element carrying data-action: read el.dataset.*, el.value,
 //   or new FormData(el) for forms. Clicks inside a nested data-action element
@@ -510,10 +511,24 @@ function runAction(el, event) {
   }
 }
 
+// data-on="press": run on the first touch instead of on release. The click that
+// follows a press is skipped; clicks without one (keyboard, screen reader) still count.
+let pressed = '';
+document.addEventListener('pointerdown', event => {
+  const el = event.target.closest?.('[data-action]');
+  pressed = el && el.dataset.on === 'press' ? el.dataset.action : '';
+  if (!pressed || event.button > 0 || el.getAttribute('aria-disabled') === 'true') return;
+  runAction(el, event);
+});
+
 // Clicks: buttons, rows, chips, backdrop. Form fields and forms use change/submit instead.
 document.addEventListener('click', event => {
   const el = event.target.closest('[data-action]');
   if (!el || FORM_FIELDS.has(el.tagName) || el.tagName === 'FORM') return;
+  if (el.dataset.on === 'press' && pressed === el.dataset.action) {
+    pressed = '';
+    return;
+  }
   if (el.disabled || el.getAttribute('aria-disabled') === 'true') return;
   if (el.tagName === 'A') event.preventDefault();
   runAction(el, event);

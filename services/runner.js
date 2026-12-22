@@ -6,7 +6,8 @@
 //     unlock and how close the next one is
 //   - training points and body stage
 //   - the stat build and its limits
-//   - the race simulation: stats in, distance / laps / lap times out
+//   - the race simulation: stats (and sprint taps) in, distance / laps / lap times out
+//   - the rival: a replay of the player's own best race
 //
 // IMPORTANT: nothing in this file changes XP or coins. Races give no coins
 // and the Locker sells nothing yet. Training points are read from progress
@@ -17,6 +18,7 @@
 import {levelFromXp, xpAtLevel} from './game.js';
 import {localDateKey} from '../utils/date.js';
 import {normalizeAvatar} from './avatar.js';
+import {sprintBoost, cleanSprints} from './sprint.js';
 
 // ---------------------------------------------------------------------------
 // Stats and looks
@@ -69,7 +71,7 @@ export function defaultRunner() {
     look: 'rookie',
     build: {speed: 1, stamina: 1, strength: 1, endurance: 1},
     lastRespec: null,        // local date key of the last day a stat was lowered
-    best: null,              // {distance, bestLap, time, date} of the longest race
+    best: null,              // {distance, bestLap, time, date, run} of the longest race (run: see cleanRun)
     races: [],               // last RACE_LOG races, newest first
     avatar: null             // the player's own character (services/avatar.js); null until made in the creator
   };
@@ -87,7 +89,7 @@ export function normalizeRunner(raw) {
   const build = raw.build && typeof raw.build === 'object' ? raw.build : {};
   for (const key of STAT_KEYS) r.build[key] = clampStat(build[key]);
   r.lastRespec = typeof raw.lastRespec === 'string' ? raw.lastRespec : null;
-  r.best = raw.best && typeof raw.best === 'object' ? cleanRace(raw.best) : null;
+  r.best = raw.best && typeof raw.best === 'object' ? {...cleanRace(raw.best), run: cleanRun(raw.best.run)} : null;
   r.races = Array.isArray(raw.races) ? raw.races.filter(x => x && typeof x === 'object').slice(0, RACE_LOG).map(cleanRace) : [];
   r.avatar = raw.avatar && typeof raw.avatar === 'object' ? normalizeAvatar(raw.avatar) : null;
   return r;
@@ -100,6 +102,24 @@ function cleanRace(x) {
     laps: Math.max(0, Math.floor(num(x.laps))),
     bestLap: x.bestLap == null ? null : Math.max(0, num(x.bestLap)),
     date: typeof x.date === 'string' ? x.date : null
+  };
+}
+
+/**
+ * What is needed to replay a best race as the rival: the stats, form and
+ * sprints it was run with, and how the runner looked. Null for best races
+ * saved before rivals existed.
+ */
+function cleanRun(x) {
+  if (!x || typeof x !== 'object' || !x.build || typeof x.build !== 'object') return null;
+  const build = {};
+  for (const key of STAT_KEYS) build[key] = clampStat(x.build[key]);
+  return {
+    build,
+    form: Math.max(0, Math.min(1, num(x.form))),
+    sprints: cleanSprints(x.sprints),
+    look: LOOKS.some(l => l.id === x.look) ? x.look : 'rookie',
+    stage: Math.max(0, Math.min(BODY_STAGES.length - 1, Math.round(num(x.stage))))
   };
 }
 
@@ -249,18 +269,20 @@ export function raceParams(build, form = 0) {
  * Run a whole race in fixed steps.
  * Phases: sprint (accelerate to top speed, stamina drains with effort),
  * jog (stamina empty: ease down to 35% speed for a few seconds), stop.
+ * `sprints` are the player's taps ([{t, q}], see services/sprint.js). They make
+ * the runner faster for a moment but never change stamina or how long the race
+ * lasts, so a tap can be added mid-race without changing what was already run.
  * Returns totals plus `samples` every 0.25 s for the animation:
  *   {t, d, v, st} = time (s), distance (m), speed (m/s), stamina left (0..1).
  */
-export function simulateRace(build, form = 0) {
+export function simulateRace(build, form = 0, sprints = []) {
   const p = raceParams(build, form);
   const dt = 0.05;
   const jogSpeed = p.topSpeed * 0.35;
-  let t = 0, d = 0, v = 0, st = p.stamina, jogLeft = 6, phase = 'sprint';
-  const samples = [{t: 0, d: 0, v: 0, st: 1}];
-  const lapTimes = [];
-  let lapStart = 0;
 
+  // 1. Pace and stamina from the stats alone: [speed, stamina] per step.
+  const pace = [];
+  let v = 0, st = p.stamina, jogLeft = 6, phase = 'sprint';
   for (let step = 0; step < 200000; step++) {
     if (phase === 'sprint') {
       v = Math.min(p.topSpeed, v + p.accel * dt);
@@ -274,7 +296,19 @@ export function simulateRace(build, form = 0) {
     } else {
       v = Math.max(0, v - 2 * dt);
     }
+    pace.push([v, st]);
+    if (phase === 'stop' && v === 0) break;
+  }
 
+  // 2. Run it, adding the sprint taps.
+  const raceTime = pace.length * dt;
+  let t = 0, d = 0;
+  const samples = [{t: 0, d: 0, v: 0, st: 1}];
+  const lapTimes = [];
+  let lapStart = 0;
+  pace.forEach(([base, left], step) => {
+    v = sprints.length ? base * sprintBoost(sprints, t, raceTime) : base;
+    st = left;
     const before = d;
     d += v * dt;
     t += dt;
@@ -285,8 +319,7 @@ export function simulateRace(build, form = 0) {
       lapStart = cross;
     }
     if (step % 5 === 4) samples.push({t: round(t, 2), d: round(d, 2), v: round(v, 3), st: round(st / p.stamina, 4)});
-    if (phase === 'stop' && v === 0) break;
-  }
+  });
   // Always end on the exact finish: standing still, at the final distance.
   const end = {t: round(t, 2), d: round(d, 2), v: 0, st: round(st / p.stamina, 4)};
   if (samples[samples.length - 1].t !== end.t) samples.push(end);
@@ -318,15 +351,52 @@ export function sampleAt(samples, t) {
 }
 
 /**
- * Save a finished race into data.runner (best + recent log).
+ * The rival: a replay of the best race so far, or null before the first race.
+ * Best races saved before rivals existed have no `run`, so today's stats are
+ * replayed instead, stretched to that race's real distance and time. The same
+ * stretching keeps the rival honest if the race numbers above ever change.
+ */
+export function rivalFor(best, today) {
+  if (!best || !(best.distance > 0) || !(best.time > 0)) return null;
+  const run = best.run || {...today, sprints: []};
+  const sim = simulateRace(run.build, run.form, run.sprints);
+  const kd = best.distance / sim.distance, kt = best.time / sim.time;
+  const same = kd === 1 && kt === 1;
+  return {
+    distance: best.distance,
+    look: run.look,
+    stage: run.stage,
+    samples: same ? sim.samples : sim.samples.map(s => ({t: s.t * kt, d: s.d * kd, v: s.v * kd / kt, st: s.st}))
+  };
+}
+
+/**
+ * Save a race into data.runner (best + recent log). `run` is what a later
+ * rival needs to replay it: {build, form, sprints, look, stage}.
  * Returns true when it beat the previous longest distance. No XP, no coins.
  */
-export function recordRace(runner, result, date = localDateKey()) {
+export function recordRace(runner, result, date = localDateKey(), run = null) {
   const entry = cleanRace({...result, date});
   const isBest = !runner.best || entry.distance > runner.best.distance;
-  if (isBest) runner.best = entry;
+  if (isBest) runner.best = {...entry, run: cleanRun(run)};
   runner.races = [entry].concat(runner.races || []).slice(0, RACE_LOG);
   return isBest;
+}
+
+/**
+ * Replace the race just recorded with its new result after a sprint tap.
+ * A race is saved the moment it starts (so closing the app never loses it) and
+ * corrected on every tap. `previous` = {result, date, best}: what was recorded
+ * and the best race before it. If the newest race in the log is not that one
+ * (data was restored meanwhile), nothing is touched and it returns null.
+ */
+export function amendRace(runner, previous, result, run = null) {
+  const old = cleanRace({...previous.result, date: previous.date});
+  const same = x => !!x && x.date === old.date && x.distance === old.distance && x.time === old.time;
+  if (!same(runner.races?.[0])) return null;
+  runner.races = runner.races.slice(1);
+  if (same(runner.best) && !same(previous.best)) runner.best = previous.best;
+  return recordRace(runner, result, previous.date, run);
 }
 
 /** "1:05.3" for seconds, or "–" when missing. */

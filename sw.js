@@ -1,6 +1,6 @@
 // In Track service worker.
 // Bump CACHE (and the ?v= in index.html) whenever any asset below changes.
-const CACHE = 'in-track-v37';
+const CACHE = 'in-track-v38';
 
 // Every file the app loads at runtime (app shell + ES modules).
 const ASSETS = [
@@ -53,6 +53,7 @@ const ASSETS = [
   './services/game.js',
   './services/migration.js',
   './services/runner.js',
+  './services/sprint.js',
   './services/storage.js',
   './ui/app.js',
   './ui/focus.js',
@@ -65,6 +66,7 @@ const ASSETS = [
   './ui/theme.js',
   './ui/viewModel.js',
   './ui/runner/avatar.js',
+  './ui/runner/effects.js',
   './ui/runner/race.js',
   './ui/runner/scene.js',
   './ui/runner/sprites.js',

@@ -14,9 +14,15 @@
 //
 // The race sheet's scene ("race") takes speed from ui/runner/race.js; other
 // scenes show the runner jogging.
+//
+// Depth comes from flat strips that scroll at different speeds (far = slow,
+// near = fast). Each strip is drawn once at start-up and then copied with one
+// drawImage per frame, which keeps low-end phones smooth. The sprint zoom is a
+// CSS transform on the canvas, so the pixels stay crisp and it costs no drawing.
 
 import {SPRITE, runnerSource} from './sprites.js';
-import {currentRaceSample, raceTick} from './race.js';
+import {currentRaceSample, currentRival, currentSprint, raceElapsed, raceTick} from './race.js';
+import {sprintLevel, cameraFor, rivalOffset, ease, addDust, stepDust, speedLines} from './effects.js';
 
 export const SCENE_W = 256;
 export const SCENE_H = 144;
@@ -27,10 +33,20 @@ const RUNNER_Y = TRACK_TOP + 36 - SPRITE.GROUND_Y;     // so the feet land in th
 const PX_PER_METRE = 14;                               // scroll speed of the track
 const IDLE_SPEED = 4.5;                                // m/s for the jogging preview
 
-const scenes = new Map();   // scene name -> {scroll, frameClock, frame}
+// Where the feet touch the track in the run cycle (frame numbers and x inside the sprite cell).
+const LANDING = [0, 3], LAND_X = 100;
+const PUSH_OFF = [2, 5], PUSH_X = 66;
+
+const RIVAL_LIFT = 13;       // the rival runs one lane further away, so their feet are higher up
+const START_GAP = 46;        // how far beside you the rival waits before the start
+
+const scenes = new Map();   // scene name -> {scroll, frameClock, frame, tick, level, puffs, rivalClock, rivalX}
 let layers = null;          // pre-drawn static pieces (built once)
 let running = false;
 let lastTime = 0;
+
+// Low-end phones (html.lite, set in index.html) get fewer dust puffs and speed lines, and no zoom.
+const isLite = () => document.documentElement.classList.contains('lite');
 
 const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -99,20 +115,50 @@ function drawCanvas(canvas, now, dt) {
   if (!ctx) return;
   let st = scenes.get(name);
   if (!st) {
-    st = {scroll: 0, frameClock: 0, frame: 1, tick: 0};
+    st = {scroll: 0, frameClock: 0, frame: 1, tick: 0, level: 0, puffs: [], rivalClock: 3, rivalX: null};
     scenes.set(name, st);
   }
 
   const race = name === 'race' ? currentRaceSample(now) : null;
   const speed = race ? race.v : IDLE_SPEED;
-  st.scroll += speed * PX_PER_METRE * dt;
+  const moving = speed > 0.2;
+  const moved = speed * PX_PER_METRE * dt;
+  st.scroll += moved;
   st.tick += dt;
-  // Run cycle: faster legs at higher speed; standing still shows one pose.
-  if (speed > 0.2) {
+
+  // Sprint camera (race only): eased, so it glides in and out.
+  if (race) st.level = ease(st.level, sprintLevel({elapsed: raceElapsed(now), v: race.v, st: race.st, sprint: currentSprint(now)}), dt);
+  const camera = cameraFor(st.level);
+  const lite = isLite();
+  if (race && !lite) zoomCanvas(canvas, camera.zoom);
+
+  // Run cycle: faster legs at higher speed; standing still shows both feet under the body.
+  const before = st.frame;
+  if (moving) {
     st.frameClock += dt * (4 + speed * 1.3);
     st.frame = Math.floor(st.frameClock) % SPRITE.FRAMES;
   } else {
-    st.frame = 2;
+    st.frame = 1;
+  }
+
+  // The rival has their own leg clock, half a cycle off so the two are easy to tell apart.
+  const rival = race ? currentRival(now) : null;
+  if (rival) {
+    st.rivalClock += rival.v > 0.2 ? dt * (4 + rival.v * 1.3) : 0;
+    // On the start line they stand beside you, then glide to their real place.
+    const target = rival.waiting ? START_GAP : rivalOffset(rival.gap, rival.distance);
+    st.rivalX = st.rivalX === null || rival.waiting || reduceMotion() ? target : ease(st.rivalX, target, dt, 6);
+  }
+
+  // Dust when a foot pushes off or lands (only on the first draw of that frame).
+  stepDust(st.puffs, dt, moved);
+  if (moving && dt > 0 && st.frame !== before) {
+    const power = Math.max(0, st.level);
+    const x = RUNNER_X + camera.lead;
+    const y = RUNNER_Y + SPRITE.GROUND_Y;
+    const more = lite ? 1 : 2;
+    if (PUSH_OFF.includes(st.frame)) addDust(st.puffs, x + PUSH_X, y, power, more + Math.round(power * 2 * more));
+    else if (LANDING.includes(st.frame)) addDust(st.puffs, x + LAND_X, y, power, 1);
   }
 
   drawScene(ctx, {
@@ -122,8 +168,25 @@ function drawCanvas(canvas, now, dt) {
     look: canvas.dataset.look || 'rookie',
     usePreview: canvas.dataset.preview === '1',
     stage: Math.max(0, Math.min(SPRITE.STAGES - 1, Number(canvas.dataset.stage) || 0)),
-    moving: speed > 0.2
+    lead: camera.lead,
+    puffs: st.puffs,
+    rival: rival && {
+      look: rival.look,
+      stage: rival.stage,
+      frame: rival.v > 0.2 ? Math.floor(st.rivalClock) % SPRITE.FRAMES : 1,
+      x: Math.round(RUNNER_X + camera.lead + st.rivalX)
+    },
+    lines: race && dt > 0 ? speedLines(st.level, st.scroll, SCENE_W, lite ? 4 : 9) : [],
+    cheer: !!race && moving
   });
+}
+
+/** Zoom in on the runner. The canvas sits in a box that hides the overflow; the HUD is not scaled. */
+function zoomCanvas(canvas, zoom) {
+  const z = zoom.toFixed(3);
+  if (canvas.dataset.zoom === z) return;
+  canvas.dataset.zoom = z;
+  canvas.style.transform = z === '1.000' ? '' : `scale(${z})`;
 }
 
 // ---------------------------------------------------------------------------
@@ -133,9 +196,18 @@ function drawCanvas(canvas, now, dt) {
 const SKY = ['#3A0805', '#5A0C08', '#8B0F0A', '#B82410', '#E8380D', '#F26B1D', '#F58A1F', '#F5A623', '#FFC46B'];
 const CROWD = ['#8B0F0A', '#F26B1D', '#2A0604', '#F5A623', '#B82410', '#3A0805', '#E6E0D6'];
 const SUN = {x: 168, y: 58, r: 26};
-const STAND_PERIOD = 280;   // crowd pattern repeats every 40 px, roof struts every 14: 280 fits both
-const BOARD_PERIOD = 64;
-const TEXTURE_W = 512;
+
+// Scroll speed of each strip compared with the runner's lane (1). Far = slow, near = fast.
+const DEPTH = {clouds: 0.05, skyline: 0.12, stands: 0.35, lights: 0.45, boards: 0.75, fans: 1.7};
+
+// The track in bands, one per lane, so near lanes slide past faster than far ones.
+const LANES = [
+  {top: 0, h: 12, depth: 0.82},
+  {top: 12, h: 15, depth: 0.9, number: '2'},
+  {top: 27, h: 19, depth: 1, number: '3'},      // the runner's lane
+  {top: 46, h: SCENE_H - TRACK_TOP - 46, depth: 1.2}
+];
+const FANS_H = 17;
 
 function makeCanvas(w, h) {
   const c = document.createElement('canvas');
@@ -155,7 +227,24 @@ function seeded(seed) {
   return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
 }
 
-/** Build the parts that never change once: sky + sun, stands strip, ad boards strip, track grain. */
+/**
+ * A strip that repeats every `period` pixels. `paint` draws one period; it is
+ * then copied until the strip is wide enough to scroll without a gap or jump.
+ */
+function makeStrip(period, h, paint) {
+  const one = makeCanvas(period, h);
+  paint(one.getContext('2d'), period);
+  const canvas = makeCanvas(SCENE_W + period, h);
+  const g = canvas.getContext('2d');
+  for (let x = 0; x < canvas.width; x += period) g.drawImage(one, x, 0);
+  return {canvas, period};
+}
+
+function drawStrip(g, strip, scroll, y) {
+  g.drawImage(strip.canvas, -(Math.floor(scroll) % strip.period), y);
+}
+
+/** Build every part that never changes, once. */
 function buildLayers() {
   // Sky bands from deep red to gold with a dithered edge, then the striped sun.
   const sky = makeCanvas(SCENE_W, HORIZON);
@@ -188,49 +277,135 @@ function buildLayers() {
     }
   }
 
-  // Stands: roof, struts and a speckled crowd, drawn wide enough to scroll.
-  const standsW = SCENE_W + STAND_PERIOD;
-  const stands = makeCanvas(standsW, HORIZON + 9);
-  const s = stands.getContext('2d');
-  s.fillStyle = '#2A0604';
-  s.beginPath();
-  s.moveTo(0, 50); s.lineTo(standsW, 44); s.lineTo(standsW, 52); s.lineTo(0, 54);
-  s.fill();
-  for (let x = 0; x < standsW; x += 14) px(s, x, 46, '#4A0A06', 2, 8);
-  px(s, 0, 52, '#5A0C08', standsW, HORIZON + 9 - 52);
-  for (let y = 55; y < HORIZON + 6; y += 3) {
-    px(s, 0, y + 2, '#3A0805', standsW, 1);
-    for (let x = 0; x < standsW; x += 2) {
-      const xs = x % 40;
-      const h = (xs * 131 + y * 17) % 97;
-      if (h < 60) px(s, x, y, CROWD[(xs * 7 + y) % CROWD.length], 1, 2);
+  // Far city skyline, hazy in front of the sun.
+  const skyline = makeStrip(320, 24, (k, w) => {
+    const rnd = seeded(11);
+    for (let x = 0; x < w;) {
+      const bw = 8 + Math.floor(rnd() * 14);
+      const bh2 = 7 + Math.floor(rnd() * 13);
+      px(k, x, 24 - bh2, '#A8260F', bw, bh2);
+      px(k, x, 24 - bh2, '#C93A14', bw, 1);                 // sunlit roof edge
+      for (let wy = 24 - bh2 + 3; wy < 22; wy += 4) {
+        for (let wx = x + 2; wx < x + bw - 2; wx += 3) if (rnd() < 0.35) px(k, wx, wy, '#F58A1F');
+      }
+      x += bw + (rnd() < 0.3 ? 4 : 0);
     }
-  }
+  });
+
+  // Stands: roof, struts and a speckled crowd. Two versions with every other
+  // row one pixel up or down; swapping them makes the crowd bounce in a race.
+  const stands = [0, 1].map(jump => makeStrip(280, HORIZON + 9, (k, w) => {
+    px(k, 0, 46, '#2A0604', w, 7);
+    px(k, 0, 46, '#6A1408', w, 1);
+    for (let x = 0; x < w; x += 14) px(k, x, 47, '#4A0A06', 2, 7);
+    px(k, 0, 52, '#5A0C08', w, HORIZON + 9 - 52);
+    for (let y = 55, row = 0; y < HORIZON + 6; y += 3, row++) {
+      px(k, 0, y + 2, '#3A0805', w, 1);
+      for (let x = 0; x < w; x += 2) {
+        const xs = x % 40;
+        const up = jump && (x / 2 + row) % 2 ? 1 : 0;
+        if ((xs * 131 + y * 17) % 97 < 60) px(k, x, y - up, CROWD[(xs * 7 + y) % CROWD.length], 1, 2);
+      }
+    }
+  }));
+
+  // Floodlight towers, a little closer than the stands.
+  const lights = makeStrip(190, 56, k => {
+    px(k, 40, 10, '#1E0503', 2, 46);
+    px(k, 34, 6, '#1E0503', 14, 7);
+    for (let x = 35; x < 47; x += 2) { px(k, x, 7, '#FFF2D0'); px(k, x, 10, '#FFF2D0'); }
+  });
 
   // Advertising boards: our own app name only.
-  const boardsW = SCENE_W + BOARD_PERIOD * 2;
-  const boards = makeCanvas(boardsW, 8);
-  const b = boards.getContext('2d');
-  px(b, 0, 0, '#1A0806', boardsW, 8);
-  b.font = 'bold 6px monospace';
-  b.textBaseline = 'top';
-  for (let i = 0; i * BOARD_PERIOD < boardsW; i++) {
-    const bx = i * BOARD_PERIOD;
-    px(b, bx + 2, 1, i % 2 ? '#E8380D' : '#8B0F0A', 58, 6);
-    b.fillStyle = '#FFE9B0';
-    b.fillText(i % 2 ? 'IN TRACK' : 'GO GO GO', bx + 8, 1);
-  }
+  const boards = makeStrip(128, 8, (k, w) => {
+    px(k, 0, 0, '#1A0806', w, 8);
+    k.font = 'bold 6px monospace';
+    k.textBaseline = 'top';
+    ['GO GO GO', 'IN TRACK'].forEach((text, i) => {
+      px(k, i * 64 + 2, 1, i ? '#E8380D' : '#8B0F0A', 60, 6);
+      k.fillStyle = '#FFE9B0';
+      k.fillText(text, i * 64 + 14, 1);
+    });
+  });
 
-  // Rubber grain on the track.
-  const grain = makeCanvas(TEXTURE_W, SCENE_H - TRACK_TOP);
-  const t = grain.getContext('2d');
-  const rnd = seeded(3);
-  const tones = ['#9C2A0C', '#C43C14', '#A3300E'];
-  for (let i = 0; i < 520; i++) {
-    px(t, Math.floor(rnd() * TEXTURE_W), 1 + Math.floor(rnd() * (SCENE_H - TRACK_TOP - 1)), tones[i % 3]);
-  }
+  // One strip per lane: rubber grain, the white line at its top and the lane numbers.
+  const lanes = LANES.map((lane, i) => makeStrip(320, lane.h, (k, w) => {
+    px(k, 0, 0, '#B8320F', w, lane.h);
+    const rnd = seeded(3 + i);
+    const tones = ['#9C2A0C', '#C43C14', '#A3300E'];
+    for (let n = 0; n < lane.h * 6; n++) {
+      px(k, Math.floor(rnd() * w), Math.floor(rnd() * lane.h), tones[n % 3], 1 + (i > 1 ? n % 3 : 0));
+    }
+    px(k, 0, 0, '#F5D7B8', w, 1);
+    if (lane.number) {
+      k.font = 'bold 8px monospace';
+      k.textBaseline = 'top';
+      k.fillStyle = '#F5D7B8';
+      for (let x = 30; x < w; x += 80) k.fillText(lane.number, x, 3);
+    }
+    if (i === 1) for (let x = 0; x < w; x += 80) px(k, x, 7, '#E0B090', 7, 1);
+    if (i === 3) for (let x = 20; x < w; x += 80) px(k, x, 6, '#D9693A', 10, 1);
+  }));
 
-  return {sky, stands, boards, grain};
+  // Warm light on the track under the sun (does not scroll).
+  const glow = makeCanvas(80, 7);
+  const gl = glow.getContext('2d');
+  for (let y = 0; y < 7; y++) for (let x = (y + 1) % 2; x < 80; x += 2) px(gl, x, y, '#D9501A');
+
+  // Nearest layer: dark heads of fans at the rail, some with an arm or flag up.
+  const fans = makeStrip(420, FANS_H, (k, w) => {
+    const rnd = seeded(29);
+    for (let x = 4; x < w - 16;) {
+      const top = 7 + Math.floor(rnd() * 3);
+      px(k, x + 1, top, '#1A0504', 6, 7);                   // head
+      px(k, x, top + 1, '#1A0504', 8, 5);
+      px(k, x - 2, top + 7, '#1A0504', 12, FANS_H);         // shoulders
+      px(k, x + 2, top, '#8B2A10', 4, 1);                   // light on the hair
+      const pose = rnd();
+      if (pose < 0.3) {
+        px(k, x + 9, 2, '#1A0504', 2, FANS_H);              // raised arm
+        px(k, x + 9, 1, '#8B2A10', 2, 1);
+      } else if (pose < 0.42) {
+        px(k, x + 9, 0, '#1A0504', 1, FANS_H);              // small flag
+        px(k, x + 10, 0, '#B82410', 7, 4);
+      }
+      x += rnd() < 0.3 ? 46 + Math.floor(rnd() * 40) : 14;  // little groups with gaps between
+    }
+  });
+
+  return {sky, skyline, stands, lights, boards, lanes, glow, fans};
+}
+
+/**
+ * The runner's shadow on the track: their own shape, flattened and leaning
+ * towards us because the sun is behind them. Made once per picture and stage.
+ */
+const SHADOW_H = 17, SHADOW_LEAN = 22;
+const shadows = new WeakMap();
+function castShadow(src) {
+  let rows = shadows.get(src.img);
+  if (!rows) shadows.set(src.img, rows = new Map());
+  let c = rows.get(src.sy);
+  if (c) return c;
+  const cell = SPRITE.FRAME_W - SPRITE.PAD;                 // the body without the trail room
+  const w = cell + SHADOW_LEAN;
+  c = makeCanvas(w * SPRITE.FRAMES, SHADOW_H);
+  const k = c.getContext('2d');
+  k.imageSmoothingEnabled = false;
+  for (let f = 0; f < SPRITE.FRAMES; f++) {
+    // One sprite row per shadow row, feet first, sliding left as it gets further from the feet.
+    for (let y = 0; y < SHADOW_H; y++) {
+      const part = y / SHADOW_H;
+      const row = Math.round((SPRITE.GROUND_Y - 1) * (1 - part));
+      k.drawImage(src.img, src.sx + f * SPRITE.FRAME_W + SPRITE.PAD, src.sy + row, cell, 1,
+        f * w + SHADOW_LEAN - Math.round(part * SHADOW_LEAN), y, cell, 1);
+    }
+  }
+  k.globalCompositeOperation = 'source-in';
+  k.fillStyle = '#4A0E06';
+  k.fillRect(0, 0, c.width, c.height);
+  rows.set(src.sy, c);
+  return c;
 }
 
 function disc(g, cx, cy, r, col) {
@@ -240,50 +415,48 @@ function disc(g, cx, cy, r, col) {
   }
 }
 
-/** Draw one frame of the whole scene. */
-function drawScene(g, {scroll, tick, frame, look, usePreview, stage, moving}) {
+/** The runner's frames washed in pale gold, for the rival. Made once per picture and stage. */
+const ghosts = new WeakMap();
+function ghostStrip(src) {
+  let rows = ghosts.get(src.img);
+  if (!rows) ghosts.set(src.img, rows = new Map());
+  let c = rows.get(src.sy);
+  if (c) return c;
+  const w = SPRITE.FRAME_W * SPRITE.FRAMES;
+  c = makeCanvas(w, SPRITE.FRAME_H);
+  const k = c.getContext('2d');
+  k.drawImage(src.img, src.sx, src.sy, w, SPRITE.FRAME_H, 0, 0, w, SPRITE.FRAME_H);
+  k.globalCompositeOperation = 'source-atop';
+  k.fillStyle = 'rgba(255, 233, 176, .6)';
+  k.fillRect(0, 0, w, SPRITE.FRAME_H);
+  rows.set(src.sy, c);
+  return c;
+}
+
+/** Draw one frame of the whole scene, far to near. */
+function drawScene(g, {scroll, tick, frame, look, usePreview, stage, lead, puffs, rival, lines, cheer}) {
   if (!layers) layers = buildLayers();
   g.imageSmoothingEnabled = false;
 
   // Sky, sun and slow clouds.
   g.drawImage(layers.sky, 0, 0);
   [[18, 50], [24, 30], [34, 70], [41, 40]].forEach(([y, len], i) => {
-    const x = ((i * 83 - scroll / 6) % (SCENE_W + 80) + (SCENE_W + 80)) % (SCENE_W + 80) - 60;
-    px(g, Math.round(x), y, i % 2 ? '#FF9A4A' : '#C93A14', len, 1);
-    px(g, Math.round(x) + 6, y + 1, '#E8380D', len - 14, 1);
+    const span = SCENE_W + 80;
+    const x = Math.round(((i * 83 - scroll * DEPTH.clouds) % span + span) % span - 60);
+    px(g, x, y, i % 2 ? '#FF9A4A' : '#C93A14', len, 1);
+    px(g, x + 6, y + 1, '#E8380D', len - 14, 1);
   });
 
-  // Stands and floodlights (parallax: they move at about a third of the track speed).
-  const off = Math.floor(scroll * 0.35);
-  g.drawImage(layers.stands, -(off % STAND_PERIOD), 0);
-  for (const lx of [40, 214]) {
-    let x = lx - (off % SCENE_W);
-    if (x < -10) x += SCENE_W;
-    px(g, x, 10, '#1E0503', 2, 44);
-    px(g, x - 6, 6, '#1E0503', 14, 7);
-    for (let gx = x - 5; gx < x + 7; gx += 2) { px(g, gx, 7, '#FFF2D0'); px(g, gx, 10, '#FFF2D0'); }
-  }
+  // Skyline, stands (bouncing while they cheer), floodlights and ad boards.
+  drawStrip(g, layers.skyline, scroll * DEPTH.skyline, 24);
+  drawStrip(g, layers.stands[cheer ? Math.floor(tick * 5) % 2 : 0], scroll * DEPTH.stands, 0);
+  if (cheer) cameraFlashes(g, tick);
+  drawStrip(g, layers.lights, scroll * DEPTH.lights, 0);
+  drawStrip(g, layers.boards, scroll * DEPTH.boards, HORIZON + 6);
 
-  // Ad boards and the track, at full speed.
-  const s = Math.floor(scroll);
-  g.drawImage(layers.boards, -(s % BOARD_PERIOD) - BOARD_PERIOD, HORIZON + 6);
-  px(g, 0, TRACK_TOP, '#B8320F', SCENE_W, SCENE_H - TRACK_TOP);
-  const gx = -(s % TEXTURE_W);
-  g.drawImage(layers.grain, gx, TRACK_TOP);
-  g.drawImage(layers.grain, gx + TEXTURE_W, TRACK_TOP);
-  for (const y of [TRACK_TOP, TRACK_TOP + 12, TRACK_TOP + 27, TRACK_TOP + 46]) px(g, 0, y, '#F5D7B8', SCENE_W, 1);
-  g.font = 'bold 8px monospace';
-  g.textBaseline = 'top';
-  for (let i = -1; i < 5; i++) {
-    const x = i * 80 - (s % 80);
-    px(g, x, TRACK_TOP + 19, '#E0B090', 7, 1);
-    g.fillStyle = '#F5D7B8';
-    g.fillText('3', x + 30, TRACK_TOP + 29);
-  }
-  // Warm light on the track under the sun.
-  for (let y = TRACK_TOP + 1; y < TRACK_TOP + 8; y++) {
-    for (let x = SUN.x - 40 + (y % 2); x < SUN.x + 40; x += 2) px(g, x, y, '#D9501A');
-  }
+  // The track, lane by lane.
+  LANES.forEach((lane, i) => drawStrip(g, layers.lanes[i], scroll * lane.depth, TRACK_TOP + lane.top));
+  g.drawImage(layers.glow, SUN.x - 40, TRACK_TOP + 1);
 
   // Drifting embers.
   for (let i = 0; i < 14; i++) {
@@ -292,16 +465,51 @@ function drawScene(g, {scroll, tick, frame, look, usePreview, stage, moving}) {
     px(g, Math.floor(ex), ey, i % 3 ? '#FFE9B0' : '#FFC46B');
   }
 
-  // The runner (shadow and trail are part of the sprite), then dust from the back foot.
-  const src = runnerSource(look, stage, {usePreview});
-  if (src.ready) {
-    g.drawImage(src.img, src.sx + frame * SPRITE.FRAME_W, src.sy, SPRITE.FRAME_W, SPRITE.FRAME_H,
-      RUNNER_X, RUNNER_Y, SPRITE.FRAME_W, SPRITE.FRAME_H);
-  }
-  if (moving) {
-    const f = Math.floor(tick * 10);
-    for (let j = 0; j < 4; j++) {
-      px(g, RUNNER_X + SPRITE.PAD + 20 - ((f * 4 + j * 6) % 22), RUNNER_Y + SPRITE.GROUND_Y - (j % 3), '#F5D7B8');
+  // Speed lines behind the runner.
+  g.globalAlpha = 0.55;
+  for (const l of lines) px(g, l.x, l.y, '#FFE9B0', l.w, 1);
+  g.globalAlpha = 1;
+
+  // The rival (your best race), see-through, one lane further away.
+  if (rival && rival.x > -SPRITE.FRAME_W && rival.x < SCENE_W) {
+    const them = runnerSource(rival.look, rival.stage);
+    if (them.ready) {
+      g.globalAlpha = 0.62;
+      g.drawImage(ghostStrip(them), rival.frame * SPRITE.FRAME_W, 0, SPRITE.FRAME_W, SPRITE.FRAME_H,
+        rival.x, RUNNER_Y - RIVAL_LIFT, SPRITE.FRAME_W, SPRITE.FRAME_H);
+      g.globalAlpha = 1;
     }
+  }
+
+  // The runner with their shadow (the trail is part of the sprite).
+  const src = runnerSource(look, stage, {usePreview});
+  const x = RUNNER_X + lead;
+  if (src.ready) {
+    const shadow = castShadow(src);
+    const w = shadow.width / SPRITE.FRAMES;
+    g.globalAlpha = 0.5;
+    g.drawImage(shadow, frame * w, 0, w, SHADOW_H, x + SPRITE.PAD - SHADOW_LEAN, RUNNER_Y + SPRITE.GROUND_Y, w, SHADOW_H);
+    g.globalAlpha = 1;
+    g.drawImage(src.img, src.sx + frame * SPRITE.FRAME_W, src.sy, SPRITE.FRAME_W, SPRITE.FRAME_H,
+      x, RUNNER_Y, SPRITE.FRAME_W, SPRITE.FRAME_H);
+  }
+
+  // Dust from the feet, shrinking as it settles.
+  for (const p of puffs) {
+    const size = p.age > p.life * 0.6 ? Math.max(1, p.size - 1) : p.size;
+    px(g, Math.round(p.x), Math.round(p.y) - size, p.age < p.life / 2 ? '#F5D7B8' : '#DE8A5C', size, size);
+  }
+
+  // Fans at the near rail, sliding past fastest of all.
+  drawStrip(g, layers.fans, scroll * DEPTH.fans, SCENE_H - FANS_H + (cheer ? Math.floor(tick * 4) % 2 : 1));
+}
+
+/** Tiny camera flashes that pop up in the stands during a race. */
+function cameraFlashes(g, tick) {
+  const beat = Math.floor(tick * 6);
+  for (let i = 0; i < 2; i++) {
+    const n = (beat * 7919 + i * 104729) % 1009;
+    if (n % 3) continue;                                    // not on every beat
+    px(g, n % SCENE_W, 55 + (n % 6) * 3, '#FFFFFF', 2, 2);
   }
 }

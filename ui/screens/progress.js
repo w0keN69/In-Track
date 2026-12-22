@@ -13,7 +13,7 @@ import {esc, plural} from '../helpers.js';
 import {icon} from '../icons.js';
 import {formatDate} from '../../utils/date.js';
 import {allTasks} from '../../services/game.js';
-import {dayLog, habitStats, indexChecks, monthGrid, weekCompare} from '../../services/insights.js';
+import {dayLog, indexChecks, monthGrid, restDates, taskStats, weekCompare} from '../../services/insights.js';
 import {bestStreak} from '../../services/runner.js';
 
 const num = value => Number(value) || 0;
@@ -24,7 +24,7 @@ export function render(ctx) {
   return [
     `<header class="header"><h1 class="title">Progress</h1></header>`,
     chart(log),
-    calendar(log),
+    calendar(log, restDates(data)),
     habitList(data, completed),
     `<div class="section-head"><h2 class="section-title">All time</h2></div>`,
     tiles(data, log),
@@ -86,7 +86,7 @@ function versusLastWeek({now, before, lastWeek}) {
 }
 
 /** Five weeks, one square per day: the fuller the day, the stronger the colour. */
-function calendar(log) {
+function calendar(log, rested) {
   const cells = monthGrid(log);
   const level = c => (c.full ? 'full' : c.share >= .5 ? 'most' : c.done ? 'some' : '');
   const active = cells.filter(c => c.done).length;
@@ -98,10 +98,10 @@ function calendar(log) {
       </div>
       <div class="day-grid" role="img" aria-label="${plural(cells.filter(c => c.full).length, 'full day')} and ${plural(active, 'active day')} in the last five weeks">
         ${'MTWTFSS'.split('').map(d => `<span>${d}</span>`).join('')}
-        ${cells.map(c => `<i class="day-cell ${level(c)}${c.isToday ? ' today' : ''}${c.future ? ' future' : ''}"></i>`).join('')}
+        ${cells.map(c => `<i class="day-cell ${level(c)}${rested.has(c.date) ? ' rest' : ''}${c.isToday ? ' today' : ''}${c.future ? ' future' : ''}"></i>`).join('')}
       </div>
       <p class="day-legend muted" aria-hidden="true">
-        <i class="day-cell some"></i>Some <i class="day-cell most"></i>Most <i class="day-cell full"></i>Full day
+        <i class="day-cell some"></i>Some <i class="day-cell most"></i>Most <i class="day-cell full"></i>Full day${cells.some(c => rested.has(c.date)) ? ' <i class="day-cell rest"></i>Rest day' : ''}
       </p>
     </section>`;
 }
@@ -110,9 +110,9 @@ function calendar(log) {
 function habitList(data, completed) {
   const {byHabit} = indexChecks(completed);
   const habits = allTasks(data)
-    .map(t => ({name: t.name, ...habitStats(byHabit.get(String(t.id)))}))
+    .map(t => ({name: t.name, ...taskStats(data, t, byHabit)}))
     .filter(h => h.total)
-    .sort((a, b) => b.last30 - a.last30 || b.chain - a.chain);
+    .sort((a, b) => b.last30 / b.planned30 - a.last30 / a.planned30 || b.chain - a.chain);
   if (!habits.length) return '';
   return `
     <div class="section-head"><h2 class="section-title">Your habits</h2><span class="muted section-note">last 30 days</span></div>
@@ -121,12 +121,12 @@ function habitList(data, completed) {
         <div class="row habit-rate">
           <div class="row-main">
             <div class="row-title">${esc(h.name)}</div>
-            <div class="bar thin" role="progressbar" aria-label="Days done of the last 30" aria-valuemin="0" aria-valuemax="30"
-              aria-valuenow="${h.last30}"><i style="width:${Math.round(h.last30 / 30 * 100)}%"></i></div>
+            <div class="bar thin" role="progressbar" aria-label="Days done of the ${h.planned30} planned in the last 30" aria-valuemin="0" aria-valuemax="${h.planned30}"
+              aria-valuenow="${h.last30}"><i style="width:${Math.round(h.last30 / h.planned30 * 100)}%"></i></div>
           </div>
           <div class="row-end">
-            <span class="rate-days">${h.last30}<small> of 30</small></span>
-            ${h.chain >= 2 ? `<span class="habit-chain">${icon('flame', 14)}${h.chain}<span class="visually-hidden"> days in a row</span></span>` : ''}
+            <span class="rate-days">${h.last30}<small> of ${h.planned30}</small></span>
+            ${h.chain >= 2 ? `<span class="habit-chain">${icon('flame', 14)}${h.chain}<span class="visually-hidden"> in a row</span></span>` : ''}
           </div>
         </div>`).join('')}
     </div>`;

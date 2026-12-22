@@ -424,7 +424,9 @@ export const actions = {
         const p = JSON.parse(reader.result);
         if (p?.app !== 'In Track' || !p.data?.routines || typeof p.data.routines !== 'object') throw Error('Invalid backup');
         if (confirm('Import this In Track backup? Your current local progress will be replaced.')) {
+          const {rules} = api.store.get().data; // which rules count depends on this device's account, not on the file
           api.store.replace(p.data, p.completed);
+          api.store.get().data.rules = rules;
           api.cloud.keepMine();
           api.save();
           if (api.cloud.ready()) api.cloud.connect(); // XP and coins keep following the account

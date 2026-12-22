@@ -10,6 +10,7 @@
 //   toggleTask   check / uncheck a habit       data-id, data-cloud-id
 //   setFilter    routine chip filter           data-filter (routine name, or '' for All)
 //   toggleGroup  collapse / expand a routine   data-routine
+//   toggleLater  show / hide the habits planned for other days
 //   showHabit    jump to one habit             data-habit
 //   dismissRecap hide last week's card
 // The add / edit / routine sheets and their actions live in ui/sheets/habit.js.
@@ -19,12 +20,13 @@ import {esc, plural, cloudErrorMessage, formatRemaining, ALL_FILTER} from '../he
 import {icon} from '../icons.js';
 import {toggleTask as gameToggle, allTasks, XP, DAILY_BONUS} from '../../services/game.js';
 import {
-  addDays, comeback, habitStats, indexChecks, lastWeekRecap, mondayOf, newMoments, nextGoal, progressState
+  comeback, indexChecks, lastWeekRecap, newMoments, nextGoal, progressState, taskStats
 } from '../../services/insights.js';
 import {toggleCloudTask, applyPlayer, payAchievements} from '../../services/cloudLink.js';
 import {noteCheck, offlineNotes, settleCheck} from '../../services/offline.js';
 import {saveState} from '../../services/storage.js';
-import {localDateKey} from '../../utils/date.js';
+import {dueTasks, isDue} from '../../services/schedule.js';
+import {addDays, localDateKey, mondayOf} from '../../utils/date.js';
 import {runnerCard} from '../sheets/runner.js';
 import {isBigMoment} from '../sheets/moment.js';
 import {buzz, floatFrom} from '../feedback.js';
@@ -43,6 +45,7 @@ export function render(ctx) {
   const model = todayModel(data, completed, ctx.ui.filter);
   const player = playerModel(data);
   const {byHabit} = indexChecks(completed);
+  const chainOf = new Map(allTasks(data).map(t => [t.id, taskStats(data, t, byHabit).chain]));
 
   return [
     header(ctx),
@@ -50,8 +53,9 @@ export function render(ctx) {
     welcomeCard(data, completed, ctx.ui.welcomeBack),
     playerStrip(player, nextGoal(data, completed)),
     chips(model),
-    model.total ? model.groups.map((g, i) => groupSection(g, i, ctx.ui, byHabit)).join('') : emptyState(),
-    model.total ? bonusCard(model) : ''
+    model.habits ? model.groups.map((g, i) => groupSection(g, i, ctx.ui, chainOf)).join('') : emptyState(),
+    model.total ? bonusCard(model) : model.habits ? dayOffCard(player) : '',
+    laterSection(model.later, ctx.ui, chainOf)
   ].join('');
 }
 
@@ -102,8 +106,9 @@ function comebackCard(c, started = false) {
   return `
     <section class="card welcome-card" aria-label="Fresh start">
       <h2 class="card-title">Welcome back</h2>
-      <p class="muted">${c.best >= 2 ? `Your best is still ${c.best} days in a row. ` : ''}A missed day doesn't undo your progress:
+      <p class="muted">${c.best >= 2 ? `Your best is still ${c.best} days in a row${c.fullDays > 1 ? `, with ${c.fullDays} full days in total` : ''}. ` : ''}A missed day doesn't undo your progress:
         you were active on ${plural(c.activeDays, 'day')} of the last 30, and your runner kept all ${plural(c.points, 'training point')}.</p>
+      ${c.bonus ? `<p class="next-goal">${icon('coin', 16)}<span>${started ? `Comeback bonus earned: +${c.bonus} coins` : `Comeback bonus: +${c.bonus} coins for your first habit`}</span></p>` : ''}
       ${started
         ? '<button type="button" class="btn block" disabled>You\'re going again</button>'
         : `<button type="button" class="btn primary block" data-action="showHabit" data-habit="${esc(c.task.id)}">Start with: ${esc(c.task.name)}</button>`}
@@ -120,8 +125,20 @@ function recapCard(r) {
     </section>`;
 }
 
+/**
+ * One line under the bar about the streak: which rest days are left, or, when there is
+ * no streak, what is still there (never a bare zero).
+ */
+function streakNote(p) {
+  if (!p.streak) return p.best ? `Best streak ${plural(p.best, 'day')}, ${plural(p.fullDays, 'full day')} so far` : '';
+  if (!p.rest) return '';
+  const left = p.rest.left ? `${plural(p.rest.left, 'rest day')} left this week` : 'No rest days left this week';
+  return p.rest.used ? `Streak kept by ${plural(p.rest.used, 'rest day')}. ${left}` : left;
+}
+
 /** Level badge, XP bar inside the current level, the closest goal, streak and coins. */
 function playerStrip(p, goal) {
+  const note = streakNote(p);
   return `
     <section class="card player-strip" aria-label="Your progress">
       <div class="level-badge" aria-hidden="true">${p.level}</div>
@@ -133,9 +150,10 @@ function playerStrip(p, goal) {
         <div class="bar" role="progressbar" aria-label="XP towards level ${p.level + 1}"
           aria-valuemin="0" aria-valuemax="${p.xpNeeded}" aria-valuenow="${p.xpInLevel}"><i style="width:${p.pct}%"></i></div>
         ${goal ? `<p class="next-goal">${icon('flag', 14)}<span>${esc(goal.text)}</span></p>` : ''}
+        ${note ? `<p class="next-goal quiet">${icon(p.streak ? 'shield' : 'flame', 14)}<span>${esc(note)}</span></p>` : ''}
       </div>
       <div class="player-stats">
-        <span class="player-stat streak">${icon('flame', 16)}<b>${p.streak}</b><span class="visually-hidden"> day streak</span></span>
+        ${p.streak || !p.best ? `<span class="player-stat streak">${icon('flame', 16)}<b>${p.streak}</b><span class="visually-hidden"> day streak</span></span>` : ''}
         <span class="player-stat coins">${icon('coin', 16)}<b>${p.coins}</b><span class="visually-hidden"> coins</span></span>
       </div>
     </section>`;
@@ -157,7 +175,7 @@ function chips(model) {
 }
 
 /** One routine: collapsible header (icon, name, done/total, chevron) and its habit rows. */
-function groupSection(group, index, ui, byHabit) {
+function groupSection(group, index, ui, chainOf) {
   // Picked with its chip: always show the habits, also when the routine was folded.
   const open = !ui.collapsed.has(group.name) || ui.filter === group.name;
   return `
@@ -170,11 +188,12 @@ function groupSection(group, index, ui, byHabit) {
           <span class="group-chevron">${icon('chevron', 18)}</span>
         </button>
       </h2>
-      ${open ? groupBody(group, byHabit) : ''}
+      ${open ? groupBody(group, chainOf) : ''}
     </section>`;
 }
 
-function groupBody(group, byHabit) {
+function groupBody(group, chainOf) {
+  if (!group.tasks.length && group.habits) return '<div class="card group-empty"><span>Nothing planned here today.</span></div>';
   if (!group.tasks.length) {
     return `
       <div class="card group-empty">
@@ -182,10 +201,36 @@ function groupBody(group, byHabit) {
         <button type="button" class="pill-btn" data-action="openAdd" data-routine="${esc(group.name)}">${icon('plus', 16)} Add</button>
       </div>`;
   }
-  return `<div class="card flush">${group.tasks.map(t => habitRow(t, habitStats(byHabit.get(String(t.id))).chain)).join('')}</div>`;
+  return `<div class="card flush">${group.tasks.map(t => habitRow(t, chainOf.get(t.id))).join('')}</div>`;
 }
 
-/** Check circle on the left; the rest of the row opens the edit sheet. `chain` = days in a row for this habit. */
+/** Habits planned for other days, folded away at the bottom. Doing one anyway earns its normal reward. */
+function laterSection(later, ui, chainOf) {
+  if (!later.length) return '';
+  return `
+    <section class="habit-group later-group">
+      <h2 class="group-heading">
+        <button type="button" id="group-later" class="group-head" data-action="toggleLater" aria-expanded="${ui.showLater}">
+          <span class="group-icon">${icon('today', 18)}</span>
+          <span class="group-name">Not planned today</span>
+          <span class="group-count">${later.length}</span>
+          <span class="group-chevron">${icon('chevron', 18)}</span>
+        </button>
+      </h2>
+      ${ui.showLater ? `<div class="card flush">${later.map(t => habitRow(t, chainOf.get(t.id))).join('')}</div>` : ''}
+    </section>`;
+}
+
+/** Every habit is planned for other days. */
+function dayOffCard(p) {
+  return `
+    <section class="card day-off">
+      <h2 class="card-title">Nothing planned today</h2>
+      <p class="muted">${p.streak ? `Your ${p.streak} day streak waits for you, without using a rest day.` : 'Enjoy your day off.'}</p>
+    </section>`;
+}
+
+/** Check circle on the left; the rest of the row opens the edit sheet. `chain` = times in a row for this habit. */
 function habitRow(task, chain) {
   const priority = Object.prototype.hasOwnProperty.call(PRIORITY_LABELS, task.priority) ? task.priority : '';
   const priorityMark = priority
@@ -199,8 +244,8 @@ function habitRow(task, chain) {
       <button type="button" class="habit-open" data-action="openEdit" data-id="${esc(task.id)}">
         <span class="row-main">
           <span class="row-title">${esc(task.name)}</span>
-          <span class="row-sub">${DIFFICULTY_LABELS[task.difficulty]} · +${task.xp} XP${chain >= 2
-            ? `<span class="habit-chain">${icon('flame', 14)}${chain}<span class="visually-hidden"> days in a row</span></span>` : ''}</span>
+          <span class="row-sub">${DIFFICULTY_LABELS[task.difficulty]} · +${task.xp} XP${task.days ? ' · ' + esc(task.days) : ''}${chain >= 2
+            ? `<span class="habit-chain">${icon('flame', 14)}${chain}<span class="visually-hidden"> in a row</span></span>` : ''}</span>
         </span>
         <span class="row-end">${priorityMark}${icon('chevron', 16)}</span>
       </button>
@@ -300,7 +345,8 @@ function holdCelebration(api, checking) {
  * After a check-off was paid: open the celebration sheet for a finished day, a
  * new level, rank or body; a toast for achievements and milestones; otherwise
  * nothing more, so checking off a list stays quick.
- * `pay` = {xp, habit, dayBonus, streakBonus, achievements} as actually paid (coins, except xp).
+ * `pay` = {xp, habit, dayBonus, streakBonus, questBonus, weeklyBonus, comebackBonus,
+ * achievements} as actually paid (coins, except xp).
  */
 function celebrate(api, before, pay) {
   const s = api.store.get();
@@ -310,11 +356,11 @@ function celebrate(api, before, pay) {
   const firstTime = dayDone && celebratedDay !== localDateKey();
 
   if (firstTime || moments.some(isBigMoment)) {
-    const total = allTasks(s.data).length;
+    const total = dueTasks(s.data, localDateKey()).length;
     upcoming = {
       timer: upcoming?.timer,
       data: {
-        day: dayDone ? {streak: after.streak, done: total, total} : null,
+        day: dayDone ? {streak: after.streak, done: total, total, rested: after.streak > 1 ? before.resting : 0} : null,
         rewards: pay,
         moments: [...(upcoming?.data.moments || []), ...moments]
       }
@@ -322,11 +368,28 @@ function celebrate(api, before, pay) {
     openLater(api);
     return;
   }
-  if (dayDone) api.toast('Day complete: +' + (pay.habit + pay.dayBonus + pay.streakBonus + pay.achievements) + ' coins');
-  else if (moments.length) {
-    const names = {achievement: 'Achievement', milestone: 'Milestone'};
-    api.toast(moments.map(m => (names[m.kind] || 'New') + ': ' + m.title).join(' · '));
+  if (dayDone) {
+    const coins = [pay.habit, pay.achievements, ...BONUSES.map(name => pay[name])].reduce((sum, n) => sum + n, 0);
+    return api.toast('Day complete: +' + coins + ' coins');
   }
+  const names = {achievement: 'Achievement', milestone: 'Milestone'};
+  const news = moments.map(m => (names[m.kind] || 'New') + ': ' + m.title);
+  if (pay.questBonus) news.unshift('Daily quest done: +' + pay.questBonus + ' coins');
+  if (pay.comebackBonus) news.unshift('Comeback bonus: +' + pay.comebackBonus + ' coins');
+  if (news.length) api.toast(news.join(' · '));
+}
+
+/** The extra coins a check-off can pay: as named by the game rules, and by the cloud's complete_task. */
+const BONUSES = ['dayBonus', 'streakBonus', 'questBonus', 'weeklyBonus', 'comebackBonus'];
+const CLOUD_BONUSES = {
+  dayBonus: 'daily_bonus', streakBonus: 'streak_bonus', questBonus: 'quest_bonus', weeklyBonus: 'weekly_bonus', comebackBonus: 'comeback_bonus'
+};
+
+/** `pay` for celebrate(): `coins` in total, of which `bonus(name)` were extras; the rest is the habit's own reward. */
+function payment(xp, coins, bonus, achievements) {
+  const extras = Object.fromEntries(BONUSES.map(name => [name, Number(bonus(name)) || 0]));
+  const habit = coins - Object.values(extras).reduce((sum, n) => sum + n, 0);
+  return {xp, habit, ...extras, achievements: coinsOf(achievements)};
 }
 
 const coinsOf = achievements => achievements.reduce((sum, a) => sum + a.coins, 0);
@@ -357,10 +420,7 @@ function toggleLocally(api, id, {quiet = false} = {}) {
   api.render();
   if (result.xpGain > 0) {
     if (!quiet) tapFeedback(id, task);
-    celebrate(api, before, {
-      xp: result.xpGain, habit: result.coinGain - result.dayBonus - result.streakBonus,
-      dayBonus: result.dayBonus, streakBonus: result.streakBonus, achievements: coinsOf(result.newAchievements)
-    });
+    celebrate(api, before, payment(result.xpGain, result.coinGain, name => result[name], result.newAchievements));
   } else {
     api.toast('Unchecked: its rewards were taken back');
   }
@@ -419,11 +479,7 @@ async function toggleInCloud(api, id) {
         xp: claimed.xp, coins: claimed.coins, achievementRewards: claimed.achievementRewards
       });
       api.store.set({data: s.data, completed: next.completed});
-      const dayBonus = Number(result.daily_bonus) || 0, streakBonus = Number(result.streak_bonus) || 0;
-      pay = {
-        xp: Number(result.xp_gain) || 0, habit: (Number(result.coin_gain) || 0) - dayBonus - streakBonus,
-        dayBonus, streakBonus, achievements: coinsOf(paid)
-      };
+      pay = payment(Number(result.xp_gain) || 0, Number(result.coin_gain) || 0, name => result[CLOUD_BONUSES[name]], paid);
     });
     pendingCloud.delete(key);
     const s = api.store.get();
@@ -484,6 +540,7 @@ export const actions = {
     if (!routine) return;
     api.ui.filter = ALL_FILTER;
     api.ui.collapsed.delete(routine);
+    if (!isDue(data, findTask(data, id), localDateKey())) api.ui.showLater = true;
     api.render();
     const button = checkButton(id);
     if (!button) return;
@@ -501,6 +558,11 @@ export const actions = {
 
   setFilter(el, _event, api) {
     api.ui.filter = el.dataset.filter || ALL_FILTER;
+    api.render();
+  },
+
+  toggleLater(_el, _event, api) {
+    api.ui.showLater = !api.ui.showLater;
     api.render();
   },
 

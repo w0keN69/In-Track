@@ -15,27 +15,16 @@
 //   progressState() / newMoments()  what changed after a check-off, to celebrate it
 
 import {
-  XP, allTasks, isFullDay, levelFromXp, xpToNextLevel, milestoneBonus, DAILY_BONUS, ACHIEVEMENTS
+  XP, allTasks, isFullDay, levelFromXp, xpToNextLevel, milestoneBonus, streakPath, comebackWaiting,
+  dailyQuestProgress, weeklyQuestProgress, DAILY_BONUS, DAILY_QUEST_BONUS, WEEKLY_QUEST_BONUS, COMEBACK_BONUS, ACHIEVEMENTS
 } from './game.js';
+import {dueTasks, hasNewRules, isDue} from './schedule.js';
 import {BODY_STAGES, bestStreak, bodyStage, rankModel, trainingPoints, formatDistance} from './runner.js';
-import {localDateKey} from '../utils/date.js';
+import {addDays, localDateKey, mondayOf} from '../utils/date.js';
 
 // ---------------------------------------------------------------------------
-// Dates and check-offs
+// Check-offs per habit and per day
 // ---------------------------------------------------------------------------
-
-/** The date key `days` after (or before, when negative) another one. Noon, so clock changes can't skip a day. */
-export function addDays(key, days) {
-  const [y, m, d] = key.split('-').map(Number);
-  return localDateKey(new Date(y, m - 1, d + days, 12));
-}
-
-/** Monday of the week a date key is in. */
-export function mondayOf(key) {
-  const [y, m, d] = key.split('-').map(Number);
-  const weekday = new Date(y, m - 1, d, 12).getDay() || 7;
-  return addDays(key, 1 - weekday);
-}
 
 const DATE_KEY = /^\d{4}-\d{2}-\d{2}_/;
 
@@ -57,8 +46,8 @@ export function indexChecks(completed) {
  * One entry per day with something done, oldest first:
  *   {date, done, total, share (0..1), xp, full, streak, coins}
  * History only stores full days when signed out, so partly done days are
- * worked out from the check-offs. For those, `total` is an estimate (today's
- * number of habits), and a habit deleted since then counts as an easy one.
+ * worked out from the check-offs. For those, `total` is an estimate (the habits
+ * planned for that weekday now), and a habit deleted since then counts as an easy one.
  */
 export function dayLog(data, completed, today = localDateKey()) {
   const tasks = allTasks(data);
@@ -79,7 +68,7 @@ export function dayLog(data, completed, today = localDateKey()) {
     const full = !!saved && isFullDay(saved);
     const useSaved = saved && !isToday;
     const done = useSaved ? Math.max(Number(saved.done) || 0, counted.length) : counted.length;
-    const total = Math.max(done, useSaved && Number(saved.total) ? Number(saved.total) : tasks.length);
+    const total = Math.max(done, useSaved && Number(saved.total) ? Number(saved.total) : dueTasks(data, date).length);
     const checkXp = counted.reduce((sum, id) => sum + (xpOf.get(id) || XP.easy), 0);
     return {
       date, done, total, full,
@@ -97,24 +86,58 @@ export function dayLog(data, completed, today = localDateKey()) {
 
 /**
  * A habit's record from its set of dates:
- *   chain  days in a row up to today (or yesterday, while today is still open)
- *   best   longest chain ever, total  times done, last30  days done of the last 30
+ *   chain   times in a row up to today (while today is still open: up to the day before)
+ *   best    longest chain ever, total  times done
+ *   last30  days done of the last 30, planned30  days it was planned for (or done) in those 30
+ * `planned(date)` tells whether the habit was planned that day: other days never break a chain.
  */
-export function habitStats(dates, today = localDateKey()) {
-  const days = dates || new Set();
-  let chain = 0;
-  for (let day = days.has(today) ? today : addDays(today, -1); days.has(day); day = addDays(day, -1)) chain++;
+export function habitStats(dates, today = localDateKey(), planned = () => true) {
+  const days = dates || new Set(), sorted = [...days].sort();
+  /** Was no planned day missed between two dates (both left out)? */
+  const unbroken = (from, to) => {
+    for (let day = addDays(from, 1); day < to; day = addDays(day, 1)) if (planned(day)) return false;
+    return true;
+  };
 
   let best = 0, run = 0, previous = null;
-  for (const day of [...days].sort()) {
-    run = previous && addDays(previous, 1) === day ? run + 1 : 1;
+  for (const day of sorted) {
+    run = previous && unbroken(previous, day) ? run + 1 : 1;
     best = Math.max(best, run);
     previous = day;
   }
+  // The latest run still counts when nothing planned was missed since.
+  const last = sorted.filter(day => day <= today).pop();
+  const chain = last && previous === last && unbroken(last, today) ? run : 0;
 
-  let last30 = 0;
-  for (let i = 0; i < 30; i++) if (days.has(addDays(today, -i))) last30++;
-  return {chain, best, total: days.size, last30};
+  let last30 = 0, planned30 = 0;
+  for (let i = 0; i < 30; i++) {
+    const day = addDays(today, -i), done = days.has(day);
+    if (done) last30++;
+    if (done || planned(day)) planned30++;
+  }
+  return {chain, best, total: days.size, last30, planned30};
+}
+
+/** habitStats() of one of the player's habits, with its own planned weekdays. */
+export function taskStats(data, task, byHabit, today = localDateKey()) {
+  return habitStats(byHabit.get(String(task.id)), today, day => isDue(data, task, day));
+}
+
+/**
+ * Dates a rest day held the streak: planned days between two full days of the same
+ * streak, and the ones today's streak is leaning on. A Set of date keys.
+ */
+export function restDates(data, today = localDateKey()) {
+  const rested = new Set(hasNewRules(data) ? streakPath(data, today).days : []);
+  const full = (data.history || []).filter(isFullDay).sort((a, b) => (a.date < b.date ? -1 : 1));
+  full.forEach((day, i) => {
+    const before = full[i - 1];
+    if (!before || !(day.streak > 1) || Number(day.streak) !== Number(before.streak) + 1) return;
+    for (let date = addDays(before.date, 1); date < day.date; date = addDays(date, 1)) {
+      if (dueTasks(data, date).length) rested.add(date);
+    }
+  });
+  return rested;
 }
 
 /** `weeks` rows of seven days, Monday first, ending with this week: {date, done, isToday, future}. */
@@ -180,6 +203,7 @@ const TRACKS = [
   {id: 'checks', name: 'Habits done', steps: [10, 25, 50, 100, 250, 500, 1000, 2500, 5000], unit: n => String(n)},
   {id: 'full', name: 'Full days', steps: [1, 7, 14, 30, 60, 100, 200, 365], unit: n => String(n)},
   {id: 'streak', name: 'Best streak', steps: [3, 7, 14, 30, 66, 100, 200, 365], unit: n => n + ' days'},
+  {id: 'comeback', name: 'Comebacks', steps: [1, 3, 5, 10, 25], unit: times},
   {id: 'habit', name: 'Most done habit', steps: [10, 25, 50, 100, 250, 500, 1000], unit: times},
   {id: 'focus', name: 'Focus time', steps: [60, 300, 600, 1500, 3000, 6000], unit: n => (n < 60 ? n + ' min' : Math.floor(n / 60) + ' h')},
   {id: 'race', name: 'Longest race', steps: [400, 1000, 2000, 5000, 10000], unit: formatDistance}
@@ -195,6 +219,7 @@ export function milestones(data, completed) {
     checks: dayLog(data, completed).reduce((n, d) => n + d.done, 0), // counted like the Progress screen
     full: (data.history || []).filter(isFullDay).length,
     streak: bestStreak(data),
+    comeback: Number(data.comebacks) || 0,
     habit: top?.count || 0,
     focus: (data.focusSessions || []).reduce((n, f) => n + (Number(f.minutes) || 0), 0),
     race: Number(data.runner?.best?.distance) || 0
@@ -226,24 +251,32 @@ const count = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
  * Closest = fewest habits still to check. Finishing the day wins a tie.
  */
 export function nextGoal(data, completed, today = localDateKey()) {
-  const tasks = allTasks(data);
-  if (!tasks.length) return null;
+  if (!allTasks(data).length) return null;
+  const tasks = dueTasks(data, today);
   const open = tasks.filter(t => !completed[today + '_' + t.id]);
   const goals = [];
   const dayDone = data.lastDailyBonusDate === today || !open.length;
+  const quest = dailyQuestProgress(data, completed, today), questPays = hasNewRules(data) && !quest.paid;
 
   if (!dayDone) {
-    // The streak after finishing today. It only carries on from yesterday.
-    const streak = (data.lastComplete === addDays(today, -1) ? Number(data.streak) || 0 : 0) + 1;
-    const bonus = DAILY_BONUS + milestoneBonus(streak);
+    // The streak after finishing today, if it can still carry on.
+    const streak = (streakPath(data, today).safe ? Number(data.streak) || 0 : 0) + 1;
+    const week = weeklyQuestProgress(data, today);
+    const weekly = hasNewRules(data) && !week.paid && week.done + 1 >= week.target ? WEEKLY_QUEST_BONUS : 0;
+    const bonus = DAILY_BONUS + milestoneBonus(streak) + weekly + (questPays ? DAILY_QUEST_BONUS : 0);
     goals.push({
       kind: 'day', steps: open.length,
       text: `${open.length} left for ${streak > 1 ? 'day ' + streak : 'a full day'}: +${bonus} coins`
     });
   }
 
+  if (questPays && quest.target > quest.done) {
+    const left = quest.target - quest.done;
+    goals.push({kind: 'quest', steps: left, text: `${left} more for today's quest: +${DAILY_QUEST_BONUS} coins`});
+  }
+
   // Averages of what is still open (or of a whole day, once today is done).
-  const ahead = open.length ? open : tasks;
+  const ahead = open.length ? open : allTasks(data);
   const averageXp = ahead.reduce((n, t) => n + (XP[t.difficulty] || XP.easy), 0) / ahead.length;
   const xpLeft = xpToNextLevel(data.xp);
   goals.push({
@@ -260,12 +293,13 @@ export function nextGoal(data, completed, today = localDateKey()) {
     });
   }
 
-  if (dayDone) {
+  const tomorrow = dueTasks(data, addDays(today, 1));
+  if (dayDone && tasks.length && tomorrow.length) {
     // Today is finished: what waits tomorrow, unless something bigger is very close.
     const streak = (Number(data.streak) || 0) + 1;
     const bonus = milestoneBonus(streak);
     goals.push({
-      kind: 'tomorrow', steps: bonus ? 1 : tasks.length,
+      kind: 'tomorrow', steps: bonus ? 1 : tomorrow.length,
       text: `Tomorrow: day ${streak} of your streak${bonus ? ', +' + bonus + ' extra coins' : ''}`
     });
   }
@@ -279,14 +313,14 @@ export function nextGoal(data, completed, today = localDateKey()) {
 /**
  * Shown the first morning after a streak ended, until the first habit is
  * checked. Null when there is nothing to come back from.
- *   {key, best, activeDays, points, task}
+ *   {key, best, activeDays, fullDays, points, bonus (coins for the first habit), task}
  * `key` marks which break this is, so it is offered once (data.journey.comeback).
  * `task` is the easiest habit: the smallest possible first step.
  */
 export function comeback(data, completed, today = localDateKey()) {
   if (Number(data.streak) > 0) return null;
-  const tasks = allTasks(data);
-  if (!tasks.length || tasks.some(t => completed[today + '_' + t.id])) return null;
+  const tasks = dueTasks(data, today);
+  if (!tasks.length || allTasks(data).some(t => completed[today + '_' + t.id])) return null;
 
   const log = dayLog(data, completed, today).filter(d => d.done > 0 && d.date < today);
   const lastFull = log.filter(d => d.full).pop();
@@ -303,7 +337,9 @@ export function comeback(data, completed, today = localDateKey()) {
   return {
     key, best,
     activeDays: log.filter(d => d.date >= from).length,
+    fullDays: log.filter(d => d.full).length,
     points: trainingPoints(data, completed),
+    bonus: comebackWaiting(data) ? COMEBACK_BONUS : 0,
     task: tasks.reduce((a, b) => ((XP[b.difficulty] || XP.easy) < (XP[a.difficulty] || XP.easy) ? b : a))
   };
 }
@@ -321,6 +357,7 @@ export function progressState(data, completed) {
     stage: bodyStage(points), points,
     rank: rank.number, rankId: rank.id, rankName: rank.name,
     streak: Number(data.streak) || 0,
+    resting: streakPath(data).days.length, // rest days the streak is leaning on right now
     achievements: (data.achievementRewards || []).slice(),
     milestones: milestones(data, completed)
   };

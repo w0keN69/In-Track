@@ -33,7 +33,7 @@ test('unchecking on a milestone day takes the milestone coins back too', () => {
   const data = player(2), completed = {}, before = data.coins;
   toggleTask(data, completed, 'a');
   toggleTask(data, completed, 'b');
-  assert.equal(data.coins, before + 2 + 2 + 25 + 10);
+  assert.equal(data.coins, before + 2 + 2 + 25 + 10 + 5, '2 habits, day, milestone, daily quest');
   toggleTask(data, completed, 'b');
   assert.equal(data.coins, before + 2);
 });

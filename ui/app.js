@@ -73,6 +73,7 @@
 import {createStore} from '../core/store.js';
 import {loadState, saveState, persistStorage} from '../services/storage.js';
 import {refreshDailyState} from '../services/game.js';
+import {dueTasks} from '../services/schedule.js';
 import {getSession, hasSavedSession, isCloudConfigured, onAuthStateChange} from '../services/auth.js';
 import {closeDay, connectCloud} from '../services/cloudLink.js';
 import {contentChanged, syncContent, EMPTY_BASE} from '../services/contentSync.js';
@@ -111,6 +112,7 @@ export const ui = {
   sheetData: null,       // data passed to openSheet(name, data)
   filter: ALL_FILTER,    // Today routine chip filter: a routine name, or ALL_FILTER ('') for all
   collapsed: new Set(),  // routine names whose group is collapsed on Today
+  showLater: false,      // Today: the habits planned for other days are unfolded
   welcomeBack: null,     // comeback() card kept on Today after the first check-off, until the player leaves the tab
   shopTab: 'Locker',     // Shop segment: 'Locker' (runner looks) or 'Rewards'
   profilePage: ''        // Profile settings sub-page ('theme', 'cloud', 'migration', 'backup'), '' = main page
@@ -588,7 +590,9 @@ function checkNewDay() {
 function refreshCollapsed() {
   const {data, completed} = store.get();
   const today = localDateKey();
-  for (const [name, tasks] of Object.entries(data.routines)) {
+  const planned = new Set(dueTasks(data, today));
+  for (const [name, all] of Object.entries(data.routines)) {
+    const tasks = all.filter(t => planned.has(t));
     if (tasks.length && tasks.every(t => completed[today + '_' + t.id])) ui.collapsed.add(name);
   }
 }
@@ -798,11 +802,14 @@ async function init() {
   // Load and show local data first. Cloud/CDN availability must never block the app UI.
   const saved = await loadState();
   if (saved?.data) {
-    refreshDailyState(saved.data);
     const completed = saved.completed && typeof saved.completed === 'object' ? saved.completed : {};
     store.replace(saved.data, completed);
-    refreshCollapsed();
   }
+  // Not known yet which rules count: with an account, the old ones until the account has answered.
+  const {data} = store.get();
+  if (data.rules === null) data.rules = api.cloud.expected() ? 1 : 2;
+  refreshDailyState(data);
+  refreshCollapsed();
   render();
 
   // Runner character: load its art, then redraw so the Locker and Profile show it.

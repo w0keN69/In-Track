@@ -112,7 +112,7 @@ export function race(ctx) {
     <button type="button" class="btn primary block" data-action="startRace">${icon('bolt', 20)} Start race</button>
     <div class="card race-ready">
       <div class="runner-stats">${statBars(m)}</div>
-      <p class="race-form">${icon('flame', 16)} Today's form: ${m.formDone} of ${m.formTotal} habits done
+      <p class="race-form">${icon('flame', 16)} ${m.formTotal ? `Today's form: ${m.formDone} of ${m.formTotal} habits done` : m.form ? 'Nothing planned today: fresh legs' : 'Add habits to build your form'}
         <b>+${formPct}% stamina</b></p>
     </div>`;
 }

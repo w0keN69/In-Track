@@ -4,6 +4,8 @@
 // trusted server-side gameplay/import RPCs are available.
 
 import {getClient} from './auth.js';
+import {loadAccountRules} from './cloudSync.js';
+import {cleanDays} from './schedule.js';
 
 function requireUser(session){
   const user=session?.user;
@@ -64,6 +66,7 @@ export async function migrateLocalContent(session,localData){
   if(routineError)throw routineError;
   const routineMap=new Map((cloudRoutines||[]).map(r=>[r.local_id,r.id]));
 
+  const storesDays=await loadAccountRules()>=2; // the column for planned weekdays
   const taskRows=[];
   routines.forEach(([name,tasks],routineIndex)=>{
     const routineId=routineMap.get(routineLocalId(name,routineIndex));
@@ -73,7 +76,7 @@ export async function migrateLocalContent(session,localData){
         priority:task.priority||'medium',difficulty:task.difficulty||'easy',
         xp_reward:task.difficulty==='hard'?20:task.difficulty==='medium'?10:5,
         coin_reward:task.difficulty==='hard'?10:task.difficulty==='medium'?5:2,
-        sort_order:index,archived:false
+        sort_order:index,archived:false,...(storesDays?{days:cleanDays(task.days)}:{})
       });
     });
   });

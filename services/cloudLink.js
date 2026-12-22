@@ -14,7 +14,8 @@
 //     so training points and body stage can't go backwards.
 //   - An empty account never overwrites a device that has progress.
 
-import {ACHIEVEMENTS, achievementUnlocked, allTasks, isFullDay, refreshDailyState} from './game.js';
+import {ACHIEVEMENTS, achievementUnlocked, isFullDay, refreshDailyState} from './game.js';
+import {dueTasks} from './schedule.js';
 import {completeCloudTask} from './cloudGame.js';
 import {completeCloudFocus, latestFocusSession, unlockCloudAchievement} from './cloudRewards.js';
 import {loadCloudState, loadPlayerState} from './cloudSync.js';
@@ -41,6 +42,9 @@ export function mergeHistory(local, cloud, today = localDateKey()) {
   return [...days.values()].sort((a, b) => String(a.date).localeCompare(String(b.date)));
 }
 
+/** Only a medal hangs on this number, so the higher one is kept (as with the best streak). */
+const mostComebacks = (a, b) => Math.max(Number(a.comebacks) || 0, Number(b.comebacks) || 0);
+
 /**
  * The device's progress with the cloud's laid over it. Everything else (habits,
  * notes, name, runner, focus log, reward timers) stays as it is here.
@@ -53,6 +57,7 @@ export function mergeCloud(local, cloud, {today = localDateKey(), unpaid = []} =
     profile: local.data.profile,
     history: mergeHistory(local.data.history, cloud.data.history, today),
     bestStreak: Math.max(Number(local.data.bestStreak) || 0, Number(cloud.data.bestStreak) || 0),
+    comebacks: mostComebacks(local.data, cloud.data),
     achievementRewards: [...new Set([...held, ...(cloud.data.achievementRewards || [])])],
     journey: {...local.data.journey}
   };
@@ -166,6 +171,9 @@ export async function connectCloud(session, store) {
     }
   }
 
+  // From here on the account's own rules count, also for which days a habit is planned.
+  store.get().data.rules = cloud.data.rules;
+
   // Content first: a check-off needs its habit to exist. Only days finished offline go
   // before new habits, or the account would see "7 of 8 done" and end the streak.
   let sentEarly = false;
@@ -230,7 +238,8 @@ export function applyPlayer(state, player, day = localDateKey()) {
   const data = {
     ...state.data, ...player.data,
     history: mergeHistory(state.data.history, player.data.history),
-    bestStreak: Math.max(Number(state.data.bestStreak) || 0, player.data.bestStreak)
+    bestStreak: Math.max(Number(state.data.bestStreak) || 0, player.data.bestStreak),
+    comebacks: mostComebacks(state.data, player.data)
   };
   refreshDailyState(data);
   const completed = {...state.completed};
@@ -245,7 +254,7 @@ export function applyPlayer(state, player, day = localDateKey()) {
 }
 
 /**
- * Deleting the last open habit finishes the day too, but the account only looks at
+ * Deleting the last open habit (or planning it for other days) finishes the day too, but the account only looks at
  * that when a habit is checked. So when every habit left is done there and the day is
  * still open, one of them is taken off and put back: its reward stays the same, and
  * the account pays the daily bonus and moves the streak on by its own rules.
@@ -253,14 +262,14 @@ export function applyPlayer(state, player, day = localDateKey()) {
 export async function closeDay(session, store) {
   const today = localDateKey();
   const isDone = done => {
-    const tasks = allTasks(store.get().data);
+    const tasks = dueTasks(store.get().data, today);
     return tasks.length > 0 && tasks.every(done);
   };
   if (!isDone(t => store.get().completed[today + '_' + t.id])) return;
   let player = await loadPlayerState(session, today);
   const checked = new Set(player.checked);
   if (player.data.lastDailyBonusDate !== today && isDone(t => checked.has(t.cloudId))) {
-    const task = allTasks(store.get().data)[0], key = today + '_' + task.id;
+    const task = dueTasks(store.get().data, today)[0], key = today + '_' + task.id;
     noteCheck(key, true); // if the connection drops halfway, the check-off is put back later
     await completeCloudTask(task.cloudId, today);
     await completeCloudTask(task.cloudId, today);

@@ -5,6 +5,7 @@
 import {getClient} from './auth.js';
 import {localDateKey} from '../utils/date.js';
 import {textHash} from '../utils/hash.js';
+import {cleanDays} from './schedule.js';
 
 function requireClient(){
   return getClient().then(client=>{if(!client)throw new Error('Cloud is not configured.');return client;});
@@ -30,10 +31,40 @@ const historyRow=h=>({
   full:!!h.daily_quest_completed||Number(h.tasks_completed)>=Number(h.tasks_total)
 });
 
-/** The numbers the server decides: XP, coins, streak, and whether today's bonus was paid. */
-function playerFields(player,streak,history){
-  const today=localDateKey();
+// Which game rules the account's database has (services/schedule.js). Known after the first
+// load; until supabase/2026-12-22_rest_days_and_quests.sql has been run it stays 1, and
+// nothing that file adds is sent.
+let accountRules=1;
+const noteRules=player=>{accountRules=Number(player?.rules)>=2?2:1;return accountRules;};
+export async function loadAccountRules(){
+  const {data,error}=await (await requireClient()).rpc('get_player_state');
+  if(error)throw error;
+  return noteRules(data);
+}
+
+/** Rest days, comeback, quests and the undo record, as the server keeps them (columns: see the SQL file). */
+function ruleFields(row,paidDays){
+  if(accountRules<2)return {rules:1,lostStreak:0,dayUndo:null};
+  const undo=row?.undo, restOf=(week,used)=>({week:week||null,used:Number(used)||0});
   return {
+    rules:2,rest:restOf(row?.rest_week,row?.rest_used),
+    lostStreak:0, // refreshDailyState() works it out again from the streak
+    comebackDay:row?.comeback_date?{date:row.comeback_date,streak:Number(row.comeback_streak)||0}:null,
+    comebacks:Number(row?.comebacks)||0,
+    questDay:paidDays.includes(localDateKey())?localDateKey():null,questWeek:row?.week_paid||null,
+    dayUndo:undo?{
+      date:undo.date,streak:Number(undo.streak)||0,lastComplete:undo.last||null,
+      rest:restOf(undo.rest_week,undo.rest_used),questWeek:undo.week_paid||null,coins:Number(undo.coins)||0
+    }:null
+  };
+}
+
+/** The numbers the server decides: XP, coins, streak, and whether today's bonus was paid. `days` = daily_progress rows. */
+function playerFields(player,streak,history,days){
+  const today=localDateKey();
+  noteRules(player);
+  return {
+    ...ruleFields(streak,(days||[]).filter(d=>d.quest_paid).map(d=>d.progress_date)),
     xp:Number(player?.xp)||0,coins:Number(player?.coins)||0,
     streak:Number(streak?.current_streak)||0,lastComplete:streak?.last_completed_date||null,
     bestStreak:Number(streak?.longest_streak)||0,
@@ -69,7 +100,8 @@ export async function loadCloudContent(session){
   return {
     routines:[...routineIds.keys()],
     tasks:allTasks.filter(t=>!t.archived&&nameOf.has(t.routine_id)).map(t=>({
-      id:id(t),cloudId:t.id,routine:nameOf.get(t.routine_id),name:t.name,priority:t.priority,difficulty:t.difficulty
+      id:id(t),cloudId:t.id,routine:nameOf.get(t.routine_id),name:t.name,priority:t.priority,difficulty:t.difficulty,
+      ...(cleanDays(t.days)?{days:cleanDays(t.days)}:{})
     })),
     rewards:rewards.map(r=>({id:id(r),cloudId:r.id,name:r.name,cost:r.coin_cost,timeLimit:r.time_limit_minutes??null})),
     focusPresets:presets.map(p=>({id:id(p),cloudId:p.id,name:p.name,work:p.focus_minutes,break:p.break_minutes,rounds:p.rounds})),
@@ -102,7 +134,7 @@ export async function loadCloudState(session){
     if(id)completed[c.completion_date+'_'+id]=true;
   }
   return {
-    data:{history,...playerFields(player,streak,history),achievementRewards:(achievements||[]).map(a=>a.achievement_id)},
+    data:{history,...playerFields(player,streak,history,dailyHistory),achievementRewards:(achievements||[]).map(a=>a.achievement_id)},
     completed,content
   };
 }
@@ -123,7 +155,7 @@ export async function loadPlayerState(session,day=localDateKey()){
   ]);
   for(const e of [pErr,sErr,dErr,cErr])if(e)throw e;
   const history=(days||[]).map(historyRow).reverse();
-  return {data:{...playerFields(player,streak,history),history},checked:(checks||[]).map(c=>c.task_id)};
+  return {data:{...playerFields(player,streak,history,days),history},checked:(checks||[]).map(c=>c.task_id)};
 }
 
 export async function saveCloudProfile(session,name){
@@ -143,7 +175,8 @@ const XP_REWARD={easy:5,medium:10,hard:20}, COIN_REWARD={easy:2,medium:5,hard:10
 const TABLES={
   tasks:{table:'tasks',archive:true,row:(t,routineId,order)=>({
     routine_id:routineId(t.routine),name:t.name,priority:t.priority,difficulty:t.difficulty,
-    xp_reward:XP_REWARD[t.difficulty],coin_reward:COIN_REWARD[t.difficulty],sort_order:order,archived:false
+    xp_reward:XP_REWARD[t.difficulty],coin_reward:COIN_REWARD[t.difficulty],sort_order:order,archived:false,
+    ...(accountRules>=2?{days:cleanDays(t.days)}:{}) // the column only exists there
   })},
   rewards:{table:'rewards',row:r=>({name:r.name,coin_cost:r.cost,time_limit_minutes:r.timeLimit,active:true})},
   focusPresets:{table:'focus_presets',row:p=>({name:p.name,focus_minutes:p.work,break_minutes:p.break,rounds:p.rounds})},

@@ -2,9 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  addDays, mondayOf, dayLog, habitStats, habitCalendar, monthGrid, weekCompare, lastWeekRecap,
+  dayLog, habitStats, habitCalendar, monthGrid, weekCompare, lastWeekRecap,
   milestones, nextGoal, comeback, progressState, newMoments
 } from '../services/insights.js';
+import {addDays, mondayOf} from '../utils/date.js';
 import {defaultData, clone} from '../data/defaults.js';
 
 const TODAY = '2026-12-23'; // a Wednesday
@@ -39,10 +40,10 @@ test('dayLog ignores keys that are not check-offs and unchecked ones', () => {
 test('habit chain runs up to yesterday while today is still open', () => {
   const days = new Set(['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13']);
   const s = habitStats(days, TODAY);
-  assert.deepEqual(s, {chain: 3, best: 4, total: 7, last30: 7});
+  assert.deepEqual(s, {chain: 3, best: 4, total: 7, last30: 7, planned30: 30});
   assert.equal(habitStats(new Set([...days, TODAY]), TODAY).chain, 4);
   assert.equal(habitStats(new Set(['2026-12-21']), TODAY).chain, 0);
-  assert.deepEqual(habitStats(undefined, TODAY), {chain: 0, best: 0, total: 0, last30: 0});
+  assert.deepEqual(habitStats(undefined, TODAY), {chain: 0, best: 0, total: 0, last30: 0, planned30: 30});
 });
 
 test('calendars end with this week', () => {

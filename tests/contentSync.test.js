@@ -113,3 +113,26 @@ test('a damaged base is dropped, a good one survives saving', () => {
   assert.equal(normalizeData({cloudBase: {user: 'u'}}).cloudBase, null);
   assert.equal(normalizeData({}).cloudBase, null);
 });
+
+test('planned weekdays travel both ways, also back to "every day"', () => {
+  const days = (list, over = {}) => flat({routines: {M: [habit('a', 'a', list ? {days: list} : {}), habit('b')]}, ...over});
+  const mwf = snapshot(days([1, 3, 5]));
+  assert.notEqual(mwf.tasks.a, base.tasks.a);
+  // Changed there, taken over here; and set back to every day there.
+  assert.deepEqual(mergeContent(base, flat(), days([1, 3, 5])).tasks[0].days, [1, 3, 5]);
+  assert.equal(mergeContent(mwf, days([1, 3, 5]), flat()).tasks[0].days, undefined);
+  // Set back to every day here.
+  assert.equal(mergeContent(mwf, flat(), days([1, 3, 5])).tasks[0].days, undefined);
+});
+
+test('an account that cannot store weekdays yet: they stay on this device, and are sent once it can', () => {
+  const data = app({rules: 1, routines: {M: [habit('a', 'a', {days: [1, 3]}), habit('b')]}});
+  data.cloudBase = {user: 'u1', ...base};
+  assert.equal(contentChanged(data, 'u1'), false, 'nothing it could send');
+  const kept = contentData(mergeContent(base, flatContent(data), flat()));
+  assert.deepEqual(kept.routines.M[0].days, [1, 3]);
+  assert.equal('ownDays' in kept.routines.M[0], false);
+  data.rules = 2;
+  assert.equal(contentChanged(data, 'u1'), true);
+  assert.deepEqual(mergeContent(base, flatContent(data), flat()).tasks[0].days, [1, 3]);
+});

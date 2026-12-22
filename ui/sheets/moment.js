@@ -2,8 +2,8 @@
 //
 // Module contract (full version at the top of ui/app.js):
 //   moment(ctx) -> sheet content. ctx.ui.sheetData = {
-//     day:     {streak, done, total} when today was just finished, else null
-//     rewards: {habit, dayBonus, streakBonus, achievements, xp}   what this check-off paid
+//     day:     {streak, done, total, rested (rest days that held the streak)} when today was just finished, else null
+//     rewards: {habit, dayBonus, streakBonus, questBonus, weeklyBonus, comebackBonus, achievements, xp}   what this check-off paid
 //     moments: newMoments() from services/insights.js
 //   }
 //
@@ -35,7 +35,7 @@ export function moment(ctx) {
   const list = day ? moments : moments.slice(1);
   const title = day ? (day.streak > 1 ? `Day ${day.streak} done` : 'Full day done') : headline?.title || 'Nice work';
   const sub = day
-    ? `All ${plural(day.total, 'habit')} finished${day.streak > 1 ? `, ${day.streak} days in a row` : ''}.`
+    ? `All ${plural(day.total, 'habit')} finished. ${day.rested ? `Your streak was kept by ${plural(day.rested, 'rest day')}.` : day.streak > 1 ? `${day.streak} full days on one streak.` : ''}`
     : headline?.detail || '';
 
   // Offer a kit that was just unlocked, as long as it isn't on yet.
@@ -52,7 +52,8 @@ export function moment(ctx) {
       ${scene('moment', runner, 'Your runner on the track')}
       <span class="sparks" aria-hidden="true">${Array.from({length: SPARKS}, (_, i) => `<i style="--i:${i}"></i>`).join('')}</span>
     </div>
-    ${day ? rewardRow(rewards) + weekStrip(data, completed) : ''}
+    ${day || rewards?.questBonus || rewards?.comebackBonus ? rewardRow(rewards) : ''}
+    ${day ? weekStrip(data, completed) : ''}
     ${list.length ? `<div class="card flush">${list.map(momentRow).join('')}</div>` : ''}
     ${goal ? `<p class="next-goal moment-next">${icon('flag', 16)}<span>${esc(goal.text)}</span></p>` : ''}
     <div class="btn-row sheet-cta">
@@ -71,6 +72,9 @@ function rewardRow(r) {
     ['Habit', r.habit],
     ['Full day', r.dayBonus],
     ['Streak bonus', r.streakBonus],
+    ['Daily quest', r.questBonus],
+    ['Weekly quest', r.weeklyBonus],
+    ['Comeback', r.comebackBonus],
     ['Achievements', r.achievements]
   ].filter(([, coins]) => coins > 0);
   const total = parts.reduce((n, [, coins]) => n + coins, 0);

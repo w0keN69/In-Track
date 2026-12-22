@@ -19,6 +19,7 @@
 import {defaultData} from '../data/defaults.js';
 import {textHash} from '../utils/hash.js';
 import {loadCloudContent, pushCloudContent} from './cloudSync.js';
+import {cleanDays, hasNewRules} from './schedule.js';
 
 /** The kinds of items that have an id. Routines are matched by name instead. */
 export const KINDS = ['tasks', 'rewards', 'focusPresets', 'notes'];
@@ -36,17 +37,23 @@ const itemId = (item, prefix, index) => String(item.id ?? prefix + index);
 /**
  * {routines: [names], tasks, rewards, focusPresets, notes: [items]}: a flat copy of
  * the content in the app's data, with every value in the form the database accepts.
+ * The planned weekdays of a habit are kept aside as `ownDays` while the account's
+ * database can't store them: they stay on this device and don't count as a change.
  */
 export function flatContent(data) {
-  const routines = [], tasks = [];
+  const routines = [], tasks = [], daysField = hasNewRules(data) ? 'days' : 'ownDays';
   for (const [name, list] of Object.entries(data.routines || {})) {
     const routine = clip(name, 80);
     if (!routines.includes(routine)) routines.push(routine);
-    (list || []).forEach((t, i) => tasks.push({
-      ...t, id: itemId(t, 't_' + routines.length + '_', i), routine, name: clip(t.name, 160),
-      priority: oneOf(t.priority, ['high', 'medium', 'low'], 'medium'),
-      difficulty: oneOf(t.difficulty, ['easy', 'medium', 'hard'], 'easy')
-    }));
+    (list || []).forEach(({days: planned, ...t}, i) => {
+      const days = cleanDays(planned);
+      tasks.push({
+        ...t, id: itemId(t, 't_' + routines.length + '_', i), routine, name: clip(t.name, 160),
+        priority: oneOf(t.priority, ['high', 'medium', 'low'], 'medium'),
+        difficulty: oneOf(t.difficulty, ['easy', 'medium', 'hard'], 'easy'),
+        ...(days ? {[daysField]: days} : {})
+      });
+    });
   }
   return {
     routines, tasks,
@@ -67,7 +74,10 @@ export function flatContent(data) {
 /** Back into the app's own shape (habits grouped by routine). */
 export function contentData(content) {
   const routines = Object.fromEntries(content.routines.map(name => [name, []]));
-  for (const {routine, ...task} of content.tasks) routines[routine].push(task);
+  for (const {routine, ownDays, ...task} of content.tasks) {
+    const days = task.days || ownDays;
+    routines[routine].push(days ? {...task, days} : task);
+  }
   return {routines, rewards: content.rewards, focusPresets: content.focusPresets, notes: content.notes};
 }
 
@@ -77,7 +87,8 @@ export function contentData(content) {
 
 /** Only what is stored in the account counts as a change. */
 const FIELDS = {
-  tasks: t => [t.routine, t.name, t.priority, t.difficulty],
+  // Without planned days the code is the same as before they existed, so older bases stay valid.
+  tasks: t => [t.routine, t.name, t.priority, t.difficulty, ...(t.days ? [t.days.join('')] : [])],
   rewards: r => [r.name, r.cost, r.timeLimit],
   focusPresets: p => [p.name, p.work, p.break, p.rounds],
   notes: n => [n.title, n.body, n.pinned]
@@ -124,6 +135,13 @@ const noteCopy = note => ({
   title: (note.title + ' (other version)').slice(-120)
 });
 
+/** One version of an item over the other. A habit planned every day has no `days`: that has to win as well. */
+function lay(under, over) {
+  const item = {...under, ...over};
+  if (!over.days) delete item.days;
+  return item;
+}
+
 /**
  * `base` null: the two sides never met. Shared items follow the account and nothing
  * counts as deleted. `notMine` holds fingerprints of items that don't belong in the account.
@@ -140,7 +158,7 @@ function mergeItems(kind, base, mine, cloud, notMine) {
       const changedHere = !!known && known[theirs.id] !== print;
       const changedThere = !!known && !!known[theirs.id] && known[theirs.id] !== theirPrint;
       if (kind === 'notes' && changedHere && changedThere && print !== theirPrint) merged.push(noteCopy(theirs));
-      merged.push(changedHere ? {...theirs, ...own, cloudId: theirs.cloudId} : {...own, ...theirs});
+      merged.push(changedHere ? {...lay(theirs, own), cloudId: theirs.cloudId} : lay(own, theirs));
     } else {
       const deletedHere = !!known && known[theirs.id] === fingerprint(kind, theirs);
       if (!deletedHere) merged.push(theirs);

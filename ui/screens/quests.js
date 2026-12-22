@@ -5,13 +5,13 @@
 //   render(ctx) -> HTML string for the whole screen, starting with its header.
 //   actions     -> {name(el, event, api)} handlers merged into the app registry.
 //
-// This screen is read-only: no actions. Rewards are granted by services/game.js
-// when a habit is checked, so the grid only shows state. Milestones have no
+// This screen is read-only: no actions. Quests and achievements are paid by
+// themselves when a habit is checked (services/game.js), so it only shows state. Milestones have no
 // reward: they are lifetime goals that carry on after the achievements are done.
 
 import {raceState} from '../runner/race.js';
 import {questModel, achievementModel} from '../viewModel.js';
-import {esc, isoWeekYear} from '../helpers.js';
+import {esc, isoWeekYear, plural} from '../helpers.js';
 import {icon} from '../icons.js';
 import {milestones} from '../../services/insights.js';
 
@@ -72,22 +72,25 @@ function questScroller(q) {
   return `
     <h2 class="visually-hidden">This week's quests</h2>
     <div class="quest-scroller" role="list" tabindex="0" aria-label="Quests">
-      ${questCard('daily', '🎯', 'Daily quest', 'Complete 3 habits', `${q.daily.done} of ${q.daily.target} habits`, q.daily.pct)}
-      ${questCard('weekly', '⚡', 'Weekly quest', 'Earn 100 XP', `${q.weekly.xp} of ${q.weekly.target} XP this week`, q.weekly.pct)}
+      ${questCard('daily', '🎯', 'Daily quest', q.daily.target ? `Complete ${plural(q.daily.target, 'habit')}` : 'Day off',
+        q.daily.target ? `${q.daily.done} of ${plural(q.daily.target, 'habit')} today` : 'No habits planned today', q.daily)}
+      ${questCard('weekly', '⚡', 'Weekly quest', `Finish ${plural(q.weekly.target, 'full day')}`,
+        `${q.weekly.done} of ${plural(q.weekly.target, 'full day')} this week`, q.weekly)}
     </div>`;
 }
 
-/** Colourful emoji top with a LIVE badge (DONE once finished), then title, progress meta and bar. */
-function questCard(kind, emoji, label, title, meta, pct) {
+/** Colourful emoji top with a LIVE badge (DONE once finished), then title, reward, progress and bar. */
+function questCard(kind, emoji, label, title, meta, {pct, coins, paid, finished}) {
   return `
     <div class="quest-card ${kind}" role="listitem">
       <div class="quest-art">
-        ${pct >= 100 ? `<span class="live quest-done">${icon('check', 14)} Done</span>` : '<span class="live">Live</span>'}
+        ${finished ? `<span class="live quest-done">${icon('check', 14)} Done</span>` : '<span class="live">Live</span>'}
         <span class="quest-emoji" aria-hidden="true">${emoji}</span>
       </div>
       <div class="quest-body">
         <p class="quest-label muted">${esc(label)}</p>
         <h3 class="quest-title">${esc(title)}</h3>
+        ${coins ? `<p class="quest-reward${paid ? ' paid' : ''}">${icon(paid ? 'check' : 'coin', 16)} +${coins} coins${paid ? ' earned' : ''}</p>` : ''}
         <p class="quest-meta muted">${esc(meta)}</p>
         <div class="bar" role="progressbar" aria-label="${esc(title)}"
           aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>

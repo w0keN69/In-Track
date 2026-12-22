@@ -75,6 +75,7 @@ import {loadCloudState, syncLocalContent} from '../services/cloudSync.js';
 import {esc, ALL_FILTER} from './helpers.js';
 import {icon} from './icons.js';
 import {applyTheme, getTheme} from './theme.js';
+import {watchKeyboard} from './viewport.js';
 
 import * as todayScreen from './screens/today.js';
 import * as progressScreen from './screens/progress.js';
@@ -582,6 +583,7 @@ function signalReady() {
 async function init() {
   // Colour theme first (index.html already set it; this also syncs the browser bar colour).
   applyTheme(getTheme());
+  watchKeyboard(); // keeps sheets above the on-screen keyboard
   // Load and show local data first. Cloud/CDN availability must never block the app UI.
   const saved = await loadState();
   if (saved?.data) {

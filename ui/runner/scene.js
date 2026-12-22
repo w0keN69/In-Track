@@ -43,7 +43,14 @@ const START_GAP = 46;        // how far beside you the rival waits before the st
 const scenes = new Map();   // scene name -> {scroll, frameClock, frame, tick, level, puffs, rivalClock, rivalX}
 let layers = null;          // pre-drawn static pieces (built once)
 let running = false;
-let lastTime = 0;
+let lastTime = 0;           // when the scenes were last drawn
+
+// Shortest time between two drawings, in ms. The jogging preview is pixel art
+// that looks the same at 30 pictures a second, so it does not need the 60 to 120
+// a phone screen can show; that saves battery. A race is drawn up to about 60
+// to 90 times a second, or 30 on low-end phones.
+const CALM_GAP = 30;
+const RACE_GAP = 10;
 
 // Low-end phones (html.lite, set in index.html) get fewer dust puffs and speed lines, and no zoom.
 const isLite = () => document.documentElement.classList.contains('lite');
@@ -95,14 +102,19 @@ function sceneCanvases() {
 }
 
 function loop(now) {
-  const dt = Math.min(0.1, (now - lastTime) / 1000);   // cap so a background tab does not jump
-  lastTime = now;
-  raceTick(now);
+  raceTick(now);   // every frame, so the sprint marker always moves smoothly
   const canvases = sceneCanvases();
   if (!canvases.length) {
     running = false;
     return;
   }
+  const racing = canvases.some(c => c.dataset.runnerScene === 'race') && currentRaceSample(now);
+  if (now - lastTime < (racing && !isLite() ? RACE_GAP : CALM_GAP)) {
+    requestAnimationFrame(loop);
+    return;
+  }
+  const dt = Math.min(0.1, (now - lastTime) / 1000);   // cap so a background tab does not jump
+  lastTime = now;
   const still = reduceMotion();
   for (const canvas of canvases) drawCanvas(canvas, now, still ? 0 : dt);
   requestAnimationFrame(loop);

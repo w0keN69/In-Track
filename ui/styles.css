@@ -83,6 +83,9 @@
   --tabbar-h: 62px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);    /* notch when the phone is on its side */
+  --safe-right: env(safe-area-inset-right, 0px);
+  --kb: 0px;                   /* height of the open keyboard (ui/viewport.js) */
 
   /* Elevation (floating things only) */
   --shadow-fab: 0 10px 28px -4px rgba(232, 56, 13, .65);
@@ -770,7 +773,8 @@ select.field {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
+  flex-wrap: wrap;             /* narrow phones: the XP count moves to its own line */
+  gap: 0 8px;
   margin-bottom: 6px;
 }
 
@@ -961,9 +965,11 @@ select.field {
 /* "Create Custom Habit" stays reachable at the bottom while the tiles scroll. */
 .sheet-cta {
   position: sticky;
-  bottom: 0;
-  margin: 0 calc(var(--gutter) * -1);
-  padding: 14px var(--gutter) 4px;
+  /* reaches through the sheet's bottom padding, so nothing shows below the button */
+  bottom: calc(-24px - var(--safe-bottom));
+  z-index: 1;
+  margin: 0 calc(var(--gutter) * -1) calc(-24px - var(--safe-bottom));
+  padding: 14px var(--gutter) calc(16px + var(--safe-bottom));
   background: linear-gradient(rgba(20, 7, 6, 0), var(--sheet-bg) 14px);
 }
 
@@ -1202,13 +1208,13 @@ select.field {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 0;
+  bottom: var(--kb);           /* on top of the keyboard while it is open */
   display: flex;
   flex-direction: column;
   width: 100%;
   max-width: var(--col);
   max-height: 88vh;
-  max-height: 88dvh;
+  max-height: min(88dvh, calc(100dvh - var(--safe-top) - var(--kb) - 12px));
   margin: 0 auto;
   border-radius: 20px 20px 0 0;
   background: var(--sheet-bg);
@@ -1219,7 +1225,7 @@ select.field {
 /* Focus and Notes: nearly the whole screen. */
 .sheet.full {
   height: calc(100vh - 12px);
-  height: calc(100dvh - var(--safe-top) - 12px);
+  height: calc(100dvh - var(--safe-top) - var(--kb) - 12px);
   max-height: none;
 }
 
@@ -2145,7 +2151,7 @@ html[data-theme="blaze"] .tab.home.active .tab-glyph { color: var(--base); }
 .sprint-zone { position: absolute; top: 0; bottom: 0; }
 .sprint-zone.good { background: #A8450F; }
 .sprint-zone.perfect { background: #FFC93C; }
-.sprint-marker { position: absolute; inset: 0; will-change: transform; }
+.sprint-marker { position: absolute; top: 0; right: 0; bottom: 0; left: 0; will-change: transform; }
 .sprint-marker::before {
   content: "";
   position: absolute;
@@ -2506,7 +2512,7 @@ html[data-theme="noir"] .card.gradient::after { display: none; }
 /* Picture tiles: 4 across on a phone, 5 on wider screens */
 .creator-tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
   gap: 8px;
 }
 .creator-tile {
@@ -2544,7 +2550,7 @@ html[data-theme="noir"] .card.gradient::after { display: none; }
 .creator-tile-name {
   max-width: 100%;
   overflow: hidden;
-  font-size: 12px;
+  font-size: 11px;             /* fits "Determined" in the narrowest tile */
   font-weight: 600;
   line-height: 1.2;
   text-align: center;
@@ -2730,3 +2736,151 @@ html.lite[data-theme="glow"] .theme-option {
 html.lite[data-theme="glow"] .tile { background: rgba(60, 22, 14, .88); }
 /* film grain is a full-screen blend layer: skip it */
 html.lite[data-theme="glow"] body::after { display: none; }
+
+/* ==========================================================================
+   Every phone: small screens, fingers, and phones held sideways
+   ========================================================================== */
+
+/* Narrow phones: the two labels on the stadium picture no longer fit side by side. */
+@media (max-width: 359px) {
+  .runner-card .runner-pb { top: 36px; }
+}
+@media (max-width: 299px) {
+  .player-strip { gap: 8px; padding: 12px 10px; }
+  .level-badge { width: 36px; height: 36px; }
+}
+
+/* Touch screens: small controls keep their look but react to taps a little
+   outside their edge, so they are at least about 40px to hit. */
+@media (pointer: coarse) {
+  .chip { height: 40px; }
+  .creator-stages .chip { height: 38px; }
+  .slider { height: 44px; margin: -8px 0; touch-action: pan-y; }   /* pan-y: swiping up or down still scrolls */
+
+  .icon-btn.small,
+  .pill-btn,
+  .note-pin { position: relative; }
+  .icon-btn.small::after,
+  .pill-btn::after,
+  .note-pin::after,
+  .sheet-close::after,
+  .swatch:not(.custom)::after {
+    content: '';
+    position: absolute;
+    top: -6px;
+    right: -3px;
+    bottom: -6px;
+    left: -3px;
+  }
+  .sheet-close::after { right: -6px; left: -6px; }
+  .swatch:not(.custom)::after { top: -4px; right: -4px; bottom: -4px; left: -4px; }
+}
+
+/*
+  Phone on its side: wide but very short. The tab bar gets thinner, sheets use
+  nearly the full height, and the race, focus and creator sheets put the picture
+  on the left and the controls on the right, so nothing needed is off screen.
+  min-width keeps this off for an upright phone whose keyboard is open.
+*/
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 540px) {
+  :root { --tabbar-h: 46px; }
+  .header { padding-top: calc(var(--safe-top) + 12px); }
+
+  /* Tab bar: icon beside its name, home button level with the others. */
+  .tabbar-inner { max-width: 600px; }
+  .tab { flex-direction: row; gap: 6px; font-size: 12px; }
+  .tab.home .tab-glyph { width: 36px; height: 36px; margin-top: 0; box-shadow: none; }
+  .tab .badge { display: none; }   /* would cover the name; the coins are also on Today and Shop */
+
+  /* The + button moves beside the column instead of covering the list. */
+  .fab { right: max(calc(var(--safe-right) + 12px), calc((100% - var(--col)) / 2 - 72px)); }
+
+  .sheet {
+    max-width: min(640px, calc(100% - var(--safe-left) - var(--safe-right)));
+    max-height: calc(100vh - 8px);
+    max-height: calc(100dvh - var(--safe-top) - var(--kb) - 8px);
+  }
+  .sheet.full { max-height: none; }
+  .sheet-grab { display: none; }
+  .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+  .sheet[data-sheet="race"],
+  .sheet[data-sheet="focus"],
+  .sheet[data-sheet="creator"] { max-width: min(760px, calc(100% - var(--safe-left) - var(--safe-right))); }
+
+  /* Two columns. The last row takes the spare height, so the right column stays packed.
+     Rows are max-content because plain auto rows squash anything with its own scrolling. */
+  .sheet[data-sheet="race"] .sheet-body,
+  .sheet[data-sheet="focus"] .sheet-body,
+  .sheet[data-sheet="creator"] .sheet-body {
+    display: grid;
+    align-content: start;
+    align-items: start;
+    gap: 12px 20px;
+  }
+  .sheet[data-sheet="race"] .sheet-body > *,
+  .sheet[data-sheet="focus"] .sheet-body > *,
+  .sheet[data-sheet="creator"] .sheet-body > * { grid-column: 2; min-width: 0; }
+
+  /* Race: picture left; numbers, sprint button and results right. */
+  .sheet[data-sheet="race"] .sheet-body {
+    grid-template-columns: minmax(0, 11fr) minmax(0, 10fr);
+    grid-template-rows: repeat(4, max-content) 1fr;
+  }
+  .sheet[data-sheet="race"] .sheet-title { grid-column: 1 / -1; }
+  .sheet[data-sheet="race"] .runner-view {
+    position: sticky;
+    top: 0;
+    grid-column: 1;
+    grid-row: 2 / -1;
+  }
+  .race-skip { margin-top: 0; }
+  /* Results: buttons and note under the picture, so "Race again" is always in reach. */
+  .sheet[data-sheet="race"] .runner-view.is-done { position: relative; grid-row: 2; }
+  .sheet[data-sheet="race"] .race-result { grid-row: 2 / -1; }
+  .sheet[data-sheet="race"] .sheet-cta {
+    position: static;
+    grid-column: 1;
+    grid-row: 3;
+    margin: 0;
+    padding: 0;
+    background: none;
+  }
+  .sheet[data-sheet="race"] .is-done ~ .race-note { grid-column: 1; grid-row: 4; }
+
+  /* Focus: ring left; title, buttons and lists right. */
+  .sheet[data-sheet="focus"] .sheet-body {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
+    grid-template-rows: repeat(7, max-content) 1fr;
+  }
+  .sheet[data-sheet="focus"] .focus-ring {
+    position: sticky;
+    top: 0;
+    grid-column: 1;
+    grid-row: 1 / -1;
+    width: 100%;
+    max-width: 260px;
+    max-width: min(260px, calc(100dvh - 64px - var(--safe-bottom)));
+  }
+
+  /* Creator: preview and tabs left, options right, buttons across the bottom. */
+  .sheet[data-sheet="creator"] .sheet-body {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    grid-template-rows: max-content minmax(max-content, 1fr) max-content;
+  }
+  .sheet[data-sheet="creator"] .sheet-title { grid-column: 1 / -1; }
+  .creator-intro { display: none; }
+  .creator-top {
+    top: 0;
+    grid-row: 2;
+    margin: 0;
+    padding: 0;
+    box-shadow: none;
+  }
+  .sheet[data-sheet="creator"] .creator-top { grid-column: 1; }
+  .creator-view { width: 100%; max-width: calc((100vh - 226px) * 16 / 9); }
+  .creator-label { flex: none; }
+  .sheet[data-sheet="creator"] .creator-panel { grid-row: 2; }
+  .sheet[data-sheet="creator"] .creator-bar { grid-column: 1 / -1; }
+  .creator-bar { padding-top: 6px; padding-bottom: calc(6px + var(--safe-bottom)); }
+}

@@ -43,7 +43,12 @@ const START_GAP = 46;        // how far beside you the rival waits before the st
 const scenes = new Map();   // scene name -> {scroll, frameClock, frame, tick, level, puffs, rivalClock, rivalX}
 let layers = null;          // pre-drawn static pieces (built once)
 let running = false;
-let lastTime = 0;
+let lastTime = 0;           // when the scenes were last drawn
+
+// Low-end phones draw the jogging preview about 30 times a second instead of 60
+// or more, which saves battery and keeps scrolling smooth. Races, and every
+// other phone, always run at the screen's full speed.
+const LITE_PREVIEW_GAP = 30;   // ms between two drawings
 
 // Low-end phones (html.lite, set in index.html) get fewer dust puffs and speed lines, and no zoom.
 const isLite = () => document.documentElement.classList.contains('lite');
@@ -95,14 +100,19 @@ function sceneCanvases() {
 }
 
 function loop(now) {
-  const dt = Math.min(0.1, (now - lastTime) / 1000);   // cap so a background tab does not jump
-  lastTime = now;
-  raceTick(now);
+  raceTick(now);   // every frame, so the sprint marker always moves smoothly
   const canvases = sceneCanvases();
   if (!canvases.length) {
     running = false;
     return;
   }
+  const racing = canvases.some(c => c.dataset.runnerScene === 'race');
+  if (isLite() && !racing && now - lastTime < LITE_PREVIEW_GAP) {
+    requestAnimationFrame(loop);
+    return;
+  }
+  const dt = Math.min(0.1, (now - lastTime) / 1000);   // cap so a background tab does not jump
+  lastTime = now;
   const still = reduceMotion();
   for (const canvas of canvases) drawCanvas(canvas, now, still ? 0 : dt);
   requestAnimationFrame(loop);

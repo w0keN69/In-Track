@@ -88,7 +88,7 @@ export function race(ctx) {
   const best = r.prevBest ? formatDistance(r.prevBest.distance) : '';
   const head = `
     <h2 class="sheet-title">Race</h2>
-    <div class="runner-view big">
+    <div class="runner-view big${r.status === 'done' ? ' is-done' : ''}">
       ${scene('race', m, 'Race view: your runner on the track' + (r.rival ? ', next to a see-through copy of your best race' : ''))}
       ${running && r.rival ? '<span class="runner-tag" data-race-gap>Level with your best</span>' : ''}
       ${!running && r.rival ? `<span class="runner-pb">${icon('flag', 14)} Best ${esc(best)}</span>` : ''}
@@ -141,7 +141,7 @@ function raceResult(r, best) {
         </div>
       </section>
       <p class="race-note muted">Races give no coins: habits stay the only way to earn.</p>
-      <div class="btn-row">
+      <div class="btn-row sheet-cta">
         <button type="button" class="btn" data-action="openTrain">Train</button>
         <button type="button" class="btn primary" data-action="startRace">Race again</button>
       </div>`;

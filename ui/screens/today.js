@@ -1,6 +1,6 @@
-// Today screen: the track runner card, a welcome-back, last-week or level-up card
-// when there is one, player strip with the next goal, routine filter chips, today's
-// habits grouped by routine and the daily bonus card.
+// Today screen: the track runner card (with level, XP, streak, coins and the next
+// goal), a welcome-back, last-week or level-up card when there is one, routine filter
+// chips, today's habits grouped by routine and the daily bonus card.
 //
 // Module contract (full version at the top of ui/app.js):
 //   render(ctx) -> HTML string for the whole screen, starting with its header.
@@ -52,10 +52,9 @@ export function render(ctx) {
 
   return [
     header(ctx),
-    runnerCard(ctx),
+    runnerCard(ctx, player, nextGoal(data, completed)),
     welcomeCard(data, completed, ctx.ui.welcomeBack),
     levelUpCard(data, completed, ctx.ui.welcomeBack),
-    playerStrip(player, nextGoal(data, completed)),
     chips(model),
     model.habits ? model.groups.map((g, i) => groupSection(g, i, ctx.ui, chainOf)).join('') : emptyState(),
     model.total ? bonusCard(model) : model.habits ? dayOffCard(player) : '',
@@ -143,40 +142,6 @@ function levelUpCard(data, completed, held) {
         <button type="button" class="btn" data-action="stayAtLevel" data-id="${id}">Master ${esc(offer.from)} first</button>
         <button type="button" class="btn primary" data-action="levelUp" data-id="${id}">Level up</button>
       </div>
-    </section>`;
-}
-
-/**
- * One line under the bar about the streak: which rest days are left, or, when there is
- * no streak, what is still there (never a bare zero).
- */
-function streakNote(p) {
-  if (!p.streak) return p.best ? `Best streak ${plural(p.best, 'day')}, ${plural(p.fullDays, 'full day')} so far` : '';
-  if (!p.rest) return '';
-  const left = p.rest.left ? `${plural(p.rest.left, 'rest day')} left this week` : 'No rest days left this week';
-  return p.rest.used ? `Streak kept by ${plural(p.rest.used, 'rest day')}. ${left}` : left;
-}
-
-/** Level badge, XP bar inside the current level, the closest goal, streak and coins. */
-function playerStrip(p, goal) {
-  const note = streakNote(p);
-  return `
-    <section class="card player-strip" aria-label="Your progress">
-      <div class="level-badge" aria-hidden="true">${p.level}</div>
-      <div class="player-xp">
-        <div class="player-xp-head">
-          <span class="player-level">Level ${p.level}</span>
-          <span class="player-xp-count">${p.xpInLevel} / ${p.xpNeeded} XP</span>
-        </div>
-        <div class="bar" role="progressbar" aria-label="XP towards level ${p.level + 1}"
-          aria-valuemin="0" aria-valuemax="${p.xpNeeded}" aria-valuenow="${p.xpInLevel}"><i style="width:${p.pct}%"></i></div>
-        ${goal ? `<p class="next-goal">${icon('flag', 14)}<span>${esc(goal.text)}</span></p>` : ''}
-      </div>
-      <div class="player-stats">
-        ${p.streak || !p.best ? `<span class="player-stat streak">${icon('flame', 16)}<b>${p.streak}</b><span class="visually-hidden"> day streak</span></span>` : ''}
-        <span class="player-stat coins">${icon('coin', 16)}<b>${p.coins}</b><span class="visually-hidden"> coins</span></span>
-      </div>
-      ${note ? `<p class="next-goal streak-note">${icon(p.streak ? 'shield' : 'flame', 14)}<span>${esc(note)}</span></p>` : ''}
     </section>`;
 }
 

@@ -32,7 +32,7 @@ import {dueTasks, isDue} from '../../services/schedule.js';
 import {addDays, localDateKey, mondayOf} from '../../utils/date.js';
 import {runnerCard} from '../sheets/runner.js';
 import {isBigMoment} from '../sheets/moment.js';
-import {buzz, floatFrom, warmPopFont} from '../feedback.js';
+import {buzz, floatFrom} from '../feedback.js';
 import {focusState} from '../focus.js';
 import {cheerRunner} from '../runner/scene.js';
 
@@ -323,9 +323,6 @@ function showCheck(api, key, done) {
 
 /** What a check-off says. Only words: the XP and coins earned are unchanged, and the XP is still on the habit's row. */
 const CHECK_MESSAGE = '1% better';
-
-// Loaded early so the first tap of the day already has the retro font.
-warmPopFont();
 
 /** The instant answer to a tap: the circle pops, "1% better" floats up, the runner speeds up. */
 function tapFeedback(id) {

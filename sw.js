@@ -41,7 +41,6 @@ const ASSETS = [
   './public/intro/dot.png',
   './public/intro/line.png',
   './public/fonts/kanit-latin-900-italic.woff2',
-  './public/fonts/orbitron-latin-800-normal.woff2',
   './core/store.js',
   './data/defaults.js',
   './utils/date.js',

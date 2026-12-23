@@ -3222,46 +3222,24 @@ html[data-theme="blaze"] .rank-tag.current { color: var(--base); }
    Theme variables only, so every colour theme works here.
    ========================================================================== */
 
-/* "1% better" rising from a tapped check circle (added to <body> by ui/feedback.js).
-   A small neon sign: --base is dark and --amber is bright in every theme, so it
-   reads the same on the white themes too. Font: Orbitron (SIL OFL, public/fonts/). */
-@font-face {
-  font-family: "Orbitron";
-  src: url("../public/fonts/orbitron-latin-800-normal.woff2") format("woff2");
-  font-weight: 800;
-  font-display: swap;
-}
+/* "1% better" rising from a tapped check circle (added to <body> by ui/feedback.js). */
 .float-reward {
   position: fixed;
   z-index: 90;
-  padding: 7px 14px 7px 12px;
-  border-left: 3px solid var(--glow);
-  /* cut corners, like a sci-fi label */
-  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px));
-  background: linear-gradient(100deg, rgba(var(--main-rgb), .5), rgba(var(--main-rgb), .12)), var(--base);
-  color: var(--amber);
-  font-family: "Orbitron", var(--font);
-  font-size: 18px;
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  background: var(--accent-fill);
+  color: #fff;
+  font-size: 14px;
   font-weight: 800;
-  line-height: 1.2;
-  letter-spacing: .05em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  text-shadow: 0 0 10px rgba(var(--glow-rgb), .9);
   pointer-events: none;
-  animation: float-up 1.2s var(--ease-out) both, neon-glitch .3s steps(1) .06s;
+  animation: float-up 1s var(--ease-out) both;
 }
 @keyframes float-up {
   0% { opacity: 0; transform: translateY(0) scale(.8); }
-  20% { opacity: 1; transform: translateY(-28px) scale(1.08); }
-  75% { opacity: 1; transform: translateY(-44px) scale(1); }
-  100% { opacity: 0; transform: translateY(-56px) scale(1); }
-}
-/* A split-second colour split as the sign switches on */
-@keyframes neon-glitch {
-  0% { text-shadow: -3px 0 var(--main), 3px 0 var(--glow); }
-  35% { text-shadow: 3px 0 var(--main), -2px 0 var(--glow); }
-  70% { text-shadow: -1px 0 var(--main), 1px 0 var(--glow); }
+  20% { opacity: 1; transform: translateY(-22px) scale(1.05); }
+  70% { opacity: 1; transform: translateY(-38px) scale(1); }
+  100% { opacity: 0; transform: translateY(-50px) scale(1); }
 }
 
 /* The closest goal, one line under the XP bar. */
@@ -3493,11 +3471,11 @@ html[data-theme="blaze"] .rank-tag.current { color: var(--base); }
 .train-estimate { margin-top: 8px; font-size: 14px; }
 
 /* Blaze puts dark ink on its amber gradient, like its buttons. */
-html[data-theme="blaze"] .week-dot.full i { color: var(--base); }
+html[data-theme="blaze"] :is(.float-reward, .week-dot.full i) { color: var(--base); }
 
-/* Reduced motion: nothing moves, but "1% better" and the habit to start with are still shown. */
+/* Reduced motion: nothing moves, but the reward and the habit to start with are still shown. */
 @media (prefers-reduced-motion: reduce) {
-  .float-reward { animation: float-still 1.2s step-end !important; }
+  .float-reward { animation: float-still 1s step-end !important; }
   .row.spotlight { animation: spotlight-still 1.6s step-end !important; }
 }
 @keyframes float-still {

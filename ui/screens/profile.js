@@ -1,4 +1,4 @@
-// Profile screen: name and runner on the main page, plus a Settings list
+// Profile screen: a top card (runner, name, level) on the main page, plus a Settings list
 // whose rows open their own sub-pages inside the Profile tab:
 //   Theme · Daily reminder · Cloud & backup (account, migration, backup and reset).
 // Which sub-page is showing lives in ui.profilePage ('' = the main page).
@@ -23,7 +23,7 @@
 //   openSettings  show one settings sub-page (button)  data-page: a SETTINGS_PAGES id
 //   closeSettings back from a sub-page to the main Profile page
 
-import {esc, formatDateTime, cloudErrorMessage} from '../helpers.js';
+import {esc, cloudErrorMessage} from '../helpers.js';
 import {icon} from '../icons.js';
 import {playerModel} from '../viewModel.js';
 import {defaultData, clone} from '../../data/defaults.js';
@@ -63,7 +63,6 @@ export function render(ctx) {
   return [
     header(),
     heroCard(d, ctx.s.completed, ctx.auth),
-    profileSection(d),
     settingsList(ctx.auth)
   ].join('');
 }
@@ -134,7 +133,11 @@ function settingsPage(page, ctx) {
     ${bodies[page.id]()}`;
 }
 
-/** Top card: avatar (initial or user icon), name, level and local/cloud status. */
+/**
+ * Top card: your runner's face, your name (tap it to change it), level and
+ * local/cloud status, with a small Save button in the corner.
+ * The name field's id stays fixed so focus and what you typed survive a re-render.
+ */
 function heroCard(d, completed, auth) {
   const name = (d.profile?.name || '').trim();
   const p = playerModel(d);
@@ -142,17 +145,19 @@ function heroCard(d, completed, auth) {
   const face = playerPortrait(d, completed);
   const email = auth?.user?.email || '';
   return `
-    <section class="card profile-hero" aria-label="Your profile">
+    <form class="card profile-hero" data-action="saveProfile" aria-label="Your profile" novalidate>
       <button type="button" class="profile-avatar${face ? ' has-runner' : ''}" data-action="openCreator" aria-label="Edit your runner">
         ${face ? `<img src="${face}" alt="" draggable="false">` : name ? esc(Array.from(name)[0].toUpperCase()) : icon('user', 34)}
         <span class="profile-avatar-edit" aria-hidden="true">${icon('edit', 14)}</span>
       </button>
       <div class="profile-hero-text">
-        <h2 class="profile-name">${name ? esc(name) : 'Your In Track profile'}</h2>
+        <input class="profile-name" id="profileName" name="name" maxlength="40" autocomplete="nickname"
+          enterkeyhint="done" value="${esc(name)}" placeholder="Your name" aria-label="Your name">
         <p class="profile-level">Level ${esc(p.level)} · ${esc(p.xp)} XP</p>
         <p class="muted profile-where">${auth ? esc(email) : 'Local profile'}</p>
       </div>
-    </section>`;
+      <button type="submit" class="icon-btn profile-save" aria-label="Save profile">${icon('save', 22)}</button>
+    </form>`;
 }
 
 /** Theme picker: one card per look, grouped by family, with a small colour preview. Device-only setting. */
@@ -170,29 +175,6 @@ function themeSection() {
       <h2 class="group-title theme-family">${esc(f.name)}</h2>
       <div class="theme-grid">${THEMES.filter(t => t.family === f.id).map(option).join('')}
       </div>`).join('')}
-    </section>`;
-}
-
-/** Name field + Save. The id stays fixed so focus survives a re-render. */
-function profileSection(d) {
-  const has = !!d.profile?.name;
-  const created = d.profile?.createdAt ? formatDateTime(d.profile.createdAt) : 'Not created';
-  const updated = d.profile?.updatedAt ? formatDateTime(d.profile.updatedAt) : 'Not saved yet';
-  return `
-    <section>
-      <h2 class="group-title">Profile</h2>
-      <form class="card form" data-action="saveProfile" novalidate>
-        <div>
-          <label class="field-label" for="profileName">Name</label>
-          <input class="field" id="profileName" name="name" maxlength="40" autocomplete="nickname"
-            value="${esc(d.profile?.name || '')}" placeholder="Your name">
-        </div>
-        <button type="submit" class="btn primary block">${has ? 'Save profile' : 'Create profile'}</button>
-        <div class="profile-meta">
-          <span class="muted">Profile created</span><b>${esc(created)}</b>
-          <span class="muted">Last updated</span><b>${esc(updated)}</b>
-        </div>
-      </form>
     </section>`;
 }
 
@@ -379,6 +361,7 @@ export const actions = {
     try {
       if (auth) await saveCloudProfile(auth, name);
       api.save();
+      document.activeElement?.blur();   // saved: put the phone keyboard away
       api.render();
       api.toast(auth ? 'Profile saved to cloud' : 'Profile saved');
     } catch (e) {

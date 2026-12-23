@@ -79,6 +79,15 @@ export function plural(count, singular, pluralForm = singular + 's') {
   return n + ' ' + (n === 1 ? singular : pluralForm);
 }
 
+/** A number that has to fit a small label: 9999 as it is, then 12.3k, 250k, 1M. Rounds down, never up. */
+export function shortNumber(value) {
+  const n = Number(value) || 0;
+  if (n < 10000) return String(n);
+  const [size, unit] = n < 1e6 ? [1e3, 'k'] : [1e6, 'M'];
+  const part = n / size;
+  return (part < 100 ? Math.floor(part * 10) / 10 : Math.floor(part)) + unit;
+}
+
 /**
  * Value of the "All" routine chip on Today. Empty, because a routine name can
  * never be empty, so it cannot clash with a routine (even one called "All").

@@ -21,7 +21,7 @@
 // services/runner.js (rule approved by Tiaan on 2026-12-18).
 
 import {runnerModel, playerModel} from '../viewModel.js';
-import {esc} from '../helpers.js';
+import {esc, plural, shortNumber} from '../helpers.js';
 import {icon} from '../icons.js';
 import {
   STAT_KEYS, STAT_INFO, STAT_MIN, STAT_MAX, lookModel, rankModel, checkBuild, normalizeRunner, buildCost,
@@ -59,7 +59,31 @@ function statBars(model) {
 // Today card
 // ---------------------------------------------------------------------------
 
-export function runnerCard(ctx) {
+/** Level and XP along the bottom edge of the picture, over the crowd and clear of the runner's feet. */
+function levelBar(p) {
+  return `
+    <div class="runner-level">
+      <b>Level ${p.level}</b>
+      <div class="bar" role="progressbar" aria-label="XP towards level ${p.level + 1}"
+        aria-valuemin="0" aria-valuemax="${p.xpNeeded}" aria-valuenow="${p.xpInLevel}"><i style="width:${p.pct}%"></i></div>
+      <span>${p.xpInLevel} / ${p.xpNeeded} XP</span>
+    </div>`;
+}
+
+/** Streak (with the rest days left this week) and coins. A streak that is gone is left out, never shown as a bare zero. */
+function playerPills(p) {
+  const streak = p.streak || !p.best
+    ? `<span>${icon('flame', 14)}<b>${p.streak}</b><span class="visually-hidden"> day streak</span></span>` : '';
+  const rest = p.streak && p.rest
+    ? `<span>${icon('shield', 14)}<b aria-hidden="true">${p.rest.left}</b><span class="visually-hidden">${plural(p.rest.left, 'rest day')} left this week</span></span>` : '';
+  return `
+    <div class="runner-tag runner-counts">${streak}${rest}
+      <span class="coins">${icon('coin', 14)}<b aria-hidden="true">${shortNumber(p.coins)}</b><span class="visually-hidden">${p.coins} coins</span></span>
+    </div>`;
+}
+
+/** The runner with everything about the player on the picture. `player` = playerModel(), `goal` = nextGoal() or null. */
+export function runnerCard(ctx, player, goal) {
   const m = runnerModel(ctx.s.data, ctx.s.completed);
   // A race is saved the moment it starts. Until it is over, keep showing the old best here.
   const r = raceState();
@@ -71,7 +95,10 @@ export function runnerCard(ctx) {
         ${scene('today', m, 'Your runner in the ' + m.lookName + ' kit, jogging on the track')}
         <span class="runner-tag">${esc(m.rankName)} · ${esc(m.stageName)}</span>
         <span class="runner-pb">${icon('flag', 14)} ${esc(pb)}</span>
+        ${playerPills(player)}
+        ${levelBar(player)}
       </div>
+      ${goal ? `<p class="next-goal">${icon('flag', 14)}<span>${esc(goal.text)}</span></p>` : ''}
       <div class="runner-actions">
         <button type="button" class="btn primary" data-action="openRace">${icon('bolt', 20)} Race</button>
         <button type="button" class="btn" data-action="openTrain">

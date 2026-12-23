@@ -85,6 +85,7 @@ const ASSETS = [
   './ui/runner/race.js',
   './ui/runner/scene.js',
   './ui/runner/sprites.js',
+  './ui/runner/tracks.js',
   './ui/runner/trails.js',
   './ui/screens/profile.js',
   './ui/screens/progress.js',

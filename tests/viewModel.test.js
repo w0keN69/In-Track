@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {esc,isoWeek,isoWeekYear,formatRemaining} from '../ui/helpers.js';
+import {esc,shortNumber,isoWeek,isoWeekYear,formatRemaining} from '../ui/helpers.js';
 import {playerModel,todayModel,questModel,weekBars,achievementModel} from '../ui/viewModel.js';
 import {defaultData,clone} from '../data/defaults.js';
 import {taskKey} from '../services/game.js';
@@ -114,4 +114,8 @@ test('achievementModel',()=>{
   assert.equal(by['100-xp'].unlocked,true);assert.equal(by['100-xp'].claimed,false);
   assert.equal(by['500-xp'].unlocked,false);
   assert.equal(by['500-xp'].name,'500 XP');
+});
+test('shortNumber keeps small numbers and shortens big ones, rounding down',()=>{
+  const cases=[[0,'0'],[302,'302'],[9999,'9999'],[10000,'10k'],[12399,'12.3k'],[250999,'250k'],[999999,'999k'],[1000302,'1M'],[2590000,'2.5M'],[undefined,'0']];
+  for(const [n,text] of cases)assert.equal(shortNumber(n),text);
 });

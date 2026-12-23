@@ -19,7 +19,8 @@ import {ACHIEVEMENTS, achievementUnlocked, isFullDay, refreshDailyState} from '.
 import {dueTasks} from './schedule.js';
 import {cleanOwned} from './gear.js';
 import {normalizeRunner} from './runner.js';
-import {completeCloudTask} from './cloudGame.js';
+import {completeCloudTask, sendHabitQuest, sendQuests} from './cloudGame.js';
+import {ensureQuests, hasNewQuests, mergeQuests, questNews, questTask} from './quests.js';
 import {
   completeCloudFocus, latestFocusSession, latestRedemptionId, payCloudReward, unlockCloudAchievement
 } from './cloudRewards.js';
@@ -65,6 +66,7 @@ export function mergeCloud(local, cloud, {today = localDateKey(), unpaid = []} =
     history: mergeHistory(local.data.history, cloud.data.history, today),
     bestStreak: Math.max(Number(local.data.bestStreak) || 0, Number(cloud.data.bestStreak) || 0),
     comebacks: mostComebacks(local.data, cloud.data),
+    quests: mergeQuests(local.data.quests, cloud.data.quests),
     achievementRewards: [...new Set([...held, ...(cloud.data.achievementRewards || [])])],
     journey: {...local.data.journey}
   };
@@ -133,8 +135,9 @@ async function replayChecks(cloud, only = () => true) {
  * The answer can get lost after the server saved a block. So before sending, the
  * account's newest focus session is remembered; if there is a newer one at the
  * next try, the block had arrived and is not sent (and paid) again.
+ * `rules` = the account's rules: with the new quests it is also told the player's own date.
  */
-export async function sendFocusBlocks() {
+export async function sendFocusBlocks(rules = 0) {
   const replies = new Map();
   for (const block of offlineNotes().focus) {
     const newest = await latestFocusSession();
@@ -142,7 +145,7 @@ export async function sendFocusBlocks() {
     if (block.before === undefined || block.before === newest) {
       noteFocusTry(block.id, newest);
       try {
-        reply = await payFocus(block);
+        reply = await payFocus(block, rules >= 3 ? block.date || localDateKey() : null);
       } catch (error) {
         // The server will never accept this block (its length, for example). Anything else is tried again later.
         if (!/^invalid /i.test(String(error?.message))) throw error;
@@ -154,12 +157,12 @@ export async function sendFocusBlocks() {
   return replies;
 }
 
-async function payFocus({presetId, minutes, round}) {
+async function payFocus({presetId, minutes, round}, date) {
   try {
-    return await completeCloudFocus(presetId || null, minutes, round || 1);
+    return await completeCloudFocus(presetId || null, minutes, round || 1, date);
   } catch (error) {
     if (!presetId || !/preset not found/i.test(String(error?.message))) throw error;
-    return completeCloudFocus(null, minutes, round || 1); // the preset was deleted, the work still counts
+    return completeCloudFocus(null, minutes, round || 1, date); // the preset was deleted, the work still counts
   }
 }
 
@@ -200,6 +203,9 @@ export async function connectCloud(session, store) {
     const {data, completed} = store.get();
     if (accountIsBehind({data, completed}, cloud)) return {ready: false};
     linkUser(userId);
+    // This account has not heard of the quests picked here.
+    const {quests} = store.get().data;
+    for (const part of [quests.day, quests.week, quests.habit]) if (part) part.sent = false;
     // First meeting: what was ticked here today counts for the account too.
     const today = localDateKey(), noted = offlineNotes().checks;
     for (const key of Object.keys(completed)) {
@@ -226,7 +232,7 @@ export async function connectCloud(session, store) {
   // Send what was done offline, and anything that happens while loading.
   for (let round = 0; round < 4; round++) {
     const checksSent = await replayChecks(cloud);
-    const focusSent = (await sendFocusBlocks()).size > 0;
+    const focusSent = (await sendFocusBlocks(cloud.data.rules)).size > 0;
     const redeemsSent = await sendRedeems(); // after the coins those earned
     if (!checksSent && !focusSent && !redeemsSent) break;
     if (contentChanged(store.get().data, userId)) await syncContent(session, store);
@@ -244,11 +250,38 @@ export async function connectCloud(session, store) {
   addOwnedGear(live.data, cloud.gear);
   store.set({data: live.data, completed: merged.completed});
   settleAchievements();
-  // After the gear, because only bought gear can be worn. Looks only: a problem here must not hold up progress.
-  await syncRunner(session, store).catch(error => console.warn('Runner not synced', error));
+  await pushQuests(session, store);
   await closeDay(session, store);
   await claimReached(store);
+  // After the gear, because only bought gear can be worn. Looks only: a problem here must not hold up progress.
+  await syncRunner(session, store).catch(error => console.warn('Runner not synced', error));
   return {ready: true};
+}
+
+/**
+ * Tell the account about quests picked on this device: today's, the week's rival, and days it
+ * missed. It pays whatever they have reached already. Does nothing when it knows them all. A
+ * refusal is only logged: quests must never hold up habits. No connection is passed on.
+ */
+export async function pushQuests(session, store) {
+  const today = localDateKey(), {data, completed} = store.get();
+  if (!hasNewQuests(data)) return;
+  ensureQuests(data, completed, today);
+  const news = questNews(data, today), {habit} = data.quests;
+  const newHabit = habit && !habit.sent ? questTask(data, habit.task)?.cloudId : null;
+  if (!news.length && !newHabit) return;
+  try {
+    for (const day of news) await sendQuests(day);
+    if (newHabit) await sendHabitQuest(newHabit, habit.starts);
+  } catch (error) {
+    if (!error?.code) throw error; // the database always sends a code along; a lost connection has none
+    console.error('Quests not accepted', error);
+    return;
+  }
+  const player = await loadPlayerState(session, today), live = store.get();
+  Object.assign(live.data.quests, {waiting: [], moved: false});
+  Object.assign(live.data, applyPlayer(live, player, today).data);
+  store.set({data: live.data});
 }
 
 // ---------------------------------------------------------------------------
@@ -279,6 +312,7 @@ export function applyPlayer(state, player, day = localDateKey()) {
     ...state.data, ...player.data,
     history: mergeHistory(state.data.history, player.data.history),
     bestStreak: Math.max(Number(state.data.bestStreak) || 0, player.data.bestStreak),
+    quests: mergeQuests(state.data.quests, player.data.quests),
     comebacks: mostComebacks(state.data, player.data)
   };
   refreshDailyState(data);

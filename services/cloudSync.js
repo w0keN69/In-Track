@@ -6,6 +6,7 @@ import {getClient} from './auth.js';
 import {localDateKey} from '../utils/date.js';
 import {textHash} from '../utils/hash.js';
 import {cleanDays} from './schedule.js';
+import {questsFromRows} from './quests.js';
 import {isGearRow, loadOwnedGear} from './cloudGear.js';
 
 function requireClient(){
@@ -33,10 +34,10 @@ const historyRow=h=>({
 });
 
 // Which game rules the account's database has (services/schedule.js). Known after the first
-// load; until supabase/2026-12-22_rest_days_and_quests.sql has been run it stays 1, and
-// nothing that file adds is sent.
+// load: 1 before supabase/2026-12-22_rest_days_and_quests.sql has been run, 2 before
+// 2026-12-23_better_quests.sql, then 3. Nothing a missing file adds is sent.
 let accountRules=1;
-const noteRules=player=>{accountRules=Number(player?.rules)>=2?2:1;return accountRules;};
+const noteRules=player=>{accountRules=Math.min(3,Math.max(1,Number(player?.rules)||1));return accountRules;};
 export async function loadAccountRules(){
   const {data,error}=await (await requireClient()).rpc('get_player_state');
   if(error)throw error;
@@ -48,7 +49,7 @@ function ruleFields(row,paidDays){
   if(accountRules<2)return {rules:1,lostStreak:0,dayUndo:null};
   const undo=row?.undo, restOf=(week,used)=>({week:week||null,used:Number(used)||0});
   return {
-    rules:2,rest:restOf(row?.rest_week,row?.rest_used),
+    rules:accountRules,rest:restOf(row?.rest_week,row?.rest_used),
     lostStreak:0, // refreshDailyState() works it out again from the streak
     comebackDay:row?.comeback_date?{date:row.comeback_date,streak:Number(row.comeback_streak)||0}:null,
     comebacks:Number(row?.comebacks)||0,
@@ -67,6 +68,7 @@ function playerFields(player,streak,history,days){
   return {
     ...ruleFields(streak,(days||[]).filter(d=>d.quest_paid).map(d=>d.progress_date)),
     xp:Number(player?.xp)||0,coins:Number(player?.coins)||0,
+    ...(accountRules>=3?{quests:questsFromRows(player?.quests||[])}:{}),
     streak:Number(streak?.current_streak)||0,lastComplete:streak?.last_completed_date||null,
     bestStreak:Number(streak?.longest_streak)||0,
     lastDailyBonusDate:history.some(h=>h.date===today&&h.full)?today:null

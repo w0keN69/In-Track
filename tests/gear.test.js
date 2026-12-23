@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {GEAR, SLOTS, TIERS, BAREFOOT, canBuy, cleanOwned, cleanWorn, dressGear, gearIn, gearItem, noGear} from '../services/gear.js';
+import {access, readFile} from 'node:fs/promises';
+import {GEAR, PICTURES, SLOTS, TIERS, BAREFOOT, canBuy, cleanOwned, cleanWorn, dressGear, gearIn, gearItem, noGear} from '../services/gear.js';
 import {FIELD_KIND, defaultAvatar, dressFor, setAvatarField} from '../services/avatar.js';
 import {GRIP, paintHeld} from '../ui/runner/holdArt.js';
 import {normalizeRunner} from '../services/runner.js';
@@ -22,6 +23,15 @@ test('every held item is drawn on all 6 run frames, inside the picture where the
     assert.ok(dots.length > 100, g.id);
     assert.ok(dots.every(([x, y]) => x >= 0 && x < 96 && y >= 0 && y < 96), `${g.id} is cut off on frame ${k}`);
     assert.ok(dots.some(([x, y]) => Math.abs(x - GRIP[k][0]) < 3 && Math.abs(y - GRIP[k][1]) < 3), `${g.id} misses the hand on frame ${k}`);
+  }
+});
+
+test('drawn pictures belong to an item, exist and are saved for offline use', async () => {
+  const sw = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
+  for (const [id, path] of Object.entries(PICTURES)) {
+    assert.ok(gearItem(id), id);
+    await access(new URL('../' + path, import.meta.url));
+    assert.ok(sw.includes(`'./${path}'`), path);
   }
 });
 

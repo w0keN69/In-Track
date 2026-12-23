@@ -37,6 +37,7 @@ export const GEAR = [
   item('hightop', 'shoes', 'rare', 'Gold high-tops', {shoeColor: '#FFC93C', soleColor: '#F5F0EB', shoeStripeColor: '#8B0F0A', shoeStripe: true, spikes: false}),
   item('winged', 'shoes', 'epic', 'Winged sprinters', {shoeColor: '#F5F0EB', soleColor: '#F5A623', shoeStripeColor: '#F5A623', shoeStripe: true, spikes: false}),
   item('rocket', 'shoes', 'legendary', 'Rocket boots', {shoeColor: '#2A2C36', soleColor: '#E8380D', shoeStripeColor: '#FFC93C', shoeStripe: true, spikes: false}),
+  item('emberhigh', 'shoes', 'legendary', 'Ember highs', {shoeColor: '#FFFFFF', soleColor: '#FFFFFF', shoeStripe: false, spikes: false}),
 
   item('hoops', 'kits', 'standard', 'Harbour hoops', {top: 'tee', topColor: '#F5F0EB', topDesign: 'plain', bottoms: 'shorts', shortsColor: '#173A8C', waistColor: '#F5F0EB', shortStripe: false}),
   item('checkers', 'kits', 'rare', 'Checkered flag', {top: 'singlet', topColor: '#F5F0EB', topDesign: 'plain', bottoms: 'race', shortsColor: '#1A1C22', waistColor: '#E8380D', shortStripe: true, shortStripeColor: '#F5F0EB'}),
@@ -73,6 +74,9 @@ export const GEAR = [
   item('teddy', 'holdables', 'epic', 'Teddy bear'),
   item('boombox', 'holdables', 'legendary', 'Boombox')
 ];
+
+/** Items with a drawn picture of their own for the Shop tile. The rest are cut out of the runner. */
+export const PICTURES = {emberhigh: 'public/gear/ember-high.png'};
 
 export const gearItem = id => GEAR.find(g => g.id === id) || null;
 export const gearIn = slot => GEAR.filter(g => g.slot === slot);

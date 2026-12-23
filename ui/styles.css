@@ -1710,6 +1710,7 @@ select.field {
 .gear-art.trails img { width: 140px; }
 .gear-art.holdables img { width: 80px; }
 .gear-art img { max-width: none; }
+.gear-art img.drawn { width: auto; height: 78px; max-width: 100%; object-fit: contain; image-rendering: auto; }   /* a detailed picture, made smaller */
 
 .gear-empty {
   display: flex;

@@ -1,6 +1,6 @@
 {
-  "name": "In Track",
-  "short_name": "In Track",
+  "name": "In-Track",
+  "short_name": "In-Track",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

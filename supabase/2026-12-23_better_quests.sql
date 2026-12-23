@@ -51,7 +51,9 @@ create policy "Users can view own player quests"
 on public.player_quests for select
 to authenticated
 using (user_id = auth.uid());
-revoke insert, update, delete on public.player_quests from anon, authenticated;
+revoke all on public.player_quests from anon, authenticated;
+-- New tables get no read access by themselves; without this line the account cannot load.
+grant select on public.player_quests to authenticated;
 
 -- The player's own date of a focus block (completed_at is in UTC).
 alter table public.focus_sessions add column if not exists focus_date date;

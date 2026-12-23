@@ -2,7 +2,7 @@
 
 **Build unstoppable habits, level up your runner and transform your life.**
 
-**[Open In Track](https://w0ken69.github.io/in-track/)** in your phone's browser. To use it like an app, choose "Add to Home Screen" or "Install app" in the browser menu.
+**[Open In Track](https://w0ken69.github.io/In-Track/)** in your phone's browser. To use it like an app, choose "Add to Home Screen" or "Install app" in the browser menu.
 
 ![Four screens of In Track: Today, Quests, Shop and Progress](docs/images/screens.webp)
 

@@ -28,6 +28,7 @@ import {SPRITE, runnerSource, wornGear} from './sprites.js';
 import {fitting, HOLD_FRAME} from './fitting.js';
 import {trackFor} from './tracks.js';
 import {drawGearTrail} from './trails.js';
+import {DETAIL, isDetailed} from './shoeDetail.js';
 import {currentRaceSample, currentRival, currentSprint, raceElapsed, raceTick} from './race.js';
 import {sprintLevel, cameraFor, rivalOffset, ease, addDust, stepDust, speedLines} from './effects.js';
 
@@ -171,6 +172,7 @@ function drawCanvas(canvas, now, dt) {
   if (race) st.level = ease(st.level, sprintLevel({elapsed: raceElapsed(now), v: race.v, st: race.st, sprint: currentSprint(now)}), dt);
   const camera = cameraFor(st.level);
   const lite = isLite();
+  const fine = fineness(canvas, name, fit, lite);
   if (race && !lite) zoomCanvas(canvas, camera.zoom);
 
   // Run cycle: faster legs at higher speed; standing still shows both feet under the body.
@@ -203,7 +205,9 @@ function drawCanvas(canvas, now, dt) {
     else if (LANDING.includes(st.frame)) addDust(st.puffs, x + LAND_X, y, power, 1);
   }
 
+  ctx.setTransform(fine, 0, 0, fine, 0, 0);      // everything below still counts in scene pixels
   drawScene(ctx, {
+    fine,
     scroll: st.scroll,
     tick: st.tick,
     frame: st.frame,
@@ -224,6 +228,24 @@ function drawCanvas(canvas, now, dt) {
     lines: race && dt > 0 ? speedLines(st.level, st.scroll, SCENE_W, lite ? 4 : 9) : [],
     cheer: !!race && moving
   });
+}
+
+/**
+ * How many canvas pixels one scene pixel gets, and the canvas size to match.
+ * 1 for nearly everyone. More only while shoes in full detail are in the
+ * picture: 6 in the Shop, where the camera comes close, less elsewhere and on low-end phones.
+ */
+function fineness(canvas, name, fit, lite) {
+  const shoes = fit ? fit.shoes() : canvas.dataset.preview === '1' ? [] : [wornGear()?.shoes];
+  const fine = !shoes.some(isDetailed) ? 1 : fit ? (lite ? DETAIL / 2 : DETAIL) : lite ? DETAIL / 3 : DETAIL / 2;
+  if (canvas.width !== SCENE_W * fine) {
+    canvas.width = SCENE_W * fine;
+    canvas.height = SCENE_H * fine;
+  }
+  // Shown smaller than it is, a fine canvas has to be smoothed, or details drop out. Close up it stays crisp.
+  const mode = fine > 1 && !(fit && fit.close()) ? 'auto' : '';
+  if (canvas.style.imageRendering !== mode) canvas.style.imageRendering = mode;
+  return fine;
 }
 
 /** The Quests screen's rival of the week: data-ahead = how far in front of (or behind) you, in scene pixels. */
@@ -494,7 +516,7 @@ function ghostStrip(src, {ghosts, colors}) {
 }
 
 /** Draw one frame of the whole scene, far to near. */
-function drawScene(g, {scroll, tick, frame, look, usePreview, stage, fit, trail, lead, puffs, rival, lines, cheer}) {
+function drawScene(g, {fine, scroll, tick, frame, look, usePreview, stage, fit, trail, lead, puffs, rival, lines, cheer}) {
   const track = trackArt();
   const {layers, colors} = track;
   g.imageSmoothingEnabled = false;
@@ -543,7 +565,7 @@ function drawScene(g, {scroll, tick, frame, look, usePreview, stage, fit, trail,
   }
 
   // The runner with their shadow (a rank kit's trail is part of the sprite, one from the Shop is drawn first).
-  const src = runnerSource(look, stage, fit ? {gear: fit.gear()} : {usePreview});
+  const src = runnerSource(look, stage, fit ? {gear: fit.gear(), detail: fine > 1} : {usePreview, detail: fine > 1});
   const x = RUNNER_X + lead;
   if (trail.id) drawGearTrail(g, trail.id, x + SPRITE.PAD + 34, RUNNER_Y + 53, tick, trail.grow);
   if (src.ready) {
@@ -552,8 +574,15 @@ function drawScene(g, {scroll, tick, frame, look, usePreview, stage, fit, trail,
     g.globalAlpha = 0.5;
     g.drawImage(shadow, frame * w, 0, w, SHADOW_H, x + SPRITE.PAD - SHADOW_LEAN, RUNNER_Y + SPRITE.GROUND_Y, w, SHADOW_H);
     g.globalAlpha = 1;
-    g.drawImage(src.img, src.sx + frame * SPRITE.FRAME_W, src.sy, SPRITE.FRAME_W, SPRITE.FRAME_H,
-      x, RUNNER_Y, SPRITE.FRAME_W, SPRITE.FRAME_H);
+    if (src.fine) {                                         // 3 x 2 frames, DETAIL times finer
+      const w2 = SPRITE.FRAME_W * DETAIL, h2 = SPRITE.FRAME_H * DETAIL;
+      g.imageSmoothingEnabled = fine < DETAIL;
+      g.drawImage(src.fine, frame % 3 * w2, Math.floor(frame / 3) * h2, w2, h2, x, RUNNER_Y, SPRITE.FRAME_W, SPRITE.FRAME_H);
+      g.imageSmoothingEnabled = false;
+    } else {
+      g.drawImage(src.img, src.sx + frame * SPRITE.FRAME_W, src.sy, SPRITE.FRAME_W, SPRITE.FRAME_H,
+        x, RUNNER_Y, SPRITE.FRAME_W, SPRITE.FRAME_H);
+    }
   }
 
   if (fit) fit.drawItem(g, x + SPRITE.PAD, RUNNER_Y, look, stage);

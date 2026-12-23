@@ -76,6 +76,7 @@ import {allTasks, refreshDailyState} from '../services/game.js';
 import {dueTasks} from '../services/schedule.js';
 import {getSession, hasSavedSession, isCloudConfigured, onAuthStateChange} from '../services/auth.js';
 import {closeDay, connectCloud} from '../services/cloudLink.js';
+import {followTimeZone} from '../services/reminder.js';
 import {contentChanged, syncContent, EMPTY_BASE} from '../services/contentSync.js';
 import {linkedUser, unlinkUser, noteSignOut, signedOutHere, hasOfflineWork} from '../services/offline.js';
 import {localDateKey} from '../utils/date.js';
@@ -507,6 +508,7 @@ function connect() {
       cloudReady = result.ready;
       if (!result.ready) return 'empty';
       connectedAt = Date.now();
+      followTimeZone().catch(error => console.warn('Reminder time zone not updated', error));
       if (firstTime) refreshCollapsed(); // later on, routines stay as the player left them
       renderUnlessTyping();
       const {data, completed} = store.get();

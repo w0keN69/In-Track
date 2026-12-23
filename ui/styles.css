@@ -2999,6 +2999,8 @@ html[data-theme="dark-purple"] {
 .swatch.custom:focus-within { outline: 2px solid var(--focus); outline-offset: 3px; }
 
 /* On/off switch */
+.switch-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.switch-row small { display: block; margin-top: 2px; font-size: var(--fs-sm); }
 .creator-toggle-row {
   display: flex;
   align-items: center;

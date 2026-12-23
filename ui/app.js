@@ -99,7 +99,7 @@ import * as creatorSheets from './sheets/creator.js';
 import {moment} from './sheets/moment.js';
 import {mountScenes} from './runner/scene.js';
 import {setCharacter, setPreview} from './runner/sprites.js';
-import {loadParts} from './runner/avatar.js';
+import {loadParts, playerPortrait} from './runner/avatar.js';
 
 // ---------------------------------------------------------------------------
 // State
@@ -121,7 +121,7 @@ export const ui = {
   gearZoom: true,        // the camera is close to the open section's part of the runner
   gearTry: null,         // id of the item being tried on in the Shop, not bought yet
   treatForm: false,      // the "Add a treat" form is unfolded
-  profilePage: ''        // Profile settings sub-page ('theme', 'reminder', 'cloud', 'migration', 'backup'), '' = main page
+  profilePage: ''        // Profile settings sub-page ('theme', 'reminder', 'cloud'), '' = main page
 };
 
 let authSession = null;
@@ -254,7 +254,7 @@ export function render() {
     <div class="shell"${ui.sheet ? ' inert' : ''}>
       <main class="screen" data-screen="${ui.tab}">${screens[ui.tab](ctx)}</main>
       ${ui.tab === 'Today' ? fab() : ''}
-      ${tabBar(ctx.s.data)}
+      ${tabBar(ctx.s.data, ctx.s.completed)}
     </div>
     ${ui.sheet ? sheetLayer(ui.sheet, sheets[ui.sheet](ctx), opening) : ''}`;
 
@@ -272,10 +272,10 @@ function fab() {
     </button>`;
 }
 
-function tabBar(data) {
+function tabBar(data, completed) {
   const items = TABS.map(tab => {
     const active = tab.name === ui.tab;
-    const glyph = tab.name === 'Profile' ? avatar(data.profile?.name) : icon(tab.icon, tab.home ? 26 : 24);
+    const glyph = tab.name === 'Profile' ? profileGlyph(data, completed) : icon(tab.icon, tab.home ? 26 : 24);
     return `
       <button type="button" class="tab${tab.home ? ' home' : ''}${active ? ' active' : ''}" data-action="setTab" data-tab="${tab.name}"${active ? ' aria-current="page"' : ''}>
         <span class="tab-glyph">${glyph}</span>
@@ -285,9 +285,14 @@ function tabBar(data) {
   return `<nav class="tabbar" aria-label="Sections"><div class="tabbar-inner">${items}</div></nav>`;
 }
 
-/** First letter of the player's name in a circle, or a person icon before a name is set. */
-function avatar(name) {
-  const initial = Array.from(String(name || '').trim())[0];
+/**
+ * The Profile tab: the same picture as on the Profile card (your runner's face with
+ * the gear it wears). Until there is one: the first letter of the name, or a person icon.
+ */
+function profileGlyph(data, completed) {
+  const face = playerPortrait(data, completed);
+  if (face) return `<span class="tab-avatar has-runner"><img src="${face}" alt="" draggable="false"></span>`;
+  const initial = Array.from(String(data.profile?.name || '').trim())[0];
   return initial ? `<span class="tab-avatar">${esc(initial.toUpperCase())}</span>` : icon('user', 24);
 }
 

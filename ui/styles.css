@@ -1190,6 +1190,21 @@ select.field {
 }
 .tab.active .tab-avatar { background: var(--accent-fill); color: #fff; }
 
+/* ...or their runner's face, once they have made one (same sunset backdrop as the Profile card). */
+.tab-avatar.has-runner {
+  width: 30px;
+  height: 30px;
+  margin: -3px 0 -1px;
+  overflow: hidden;
+  background: linear-gradient(#5A0C08 0 70%, #B8320F 70%);
+  box-shadow: 0 0 0 1.5px var(--muted);
+}
+.tab-avatar.has-runner img { display: block; width: 100%; height: 100%; }
+.tab.active .tab-avatar.has-runner {
+  background: linear-gradient(#5A0C08 0 70%, #B8320F 70%);
+  box-shadow: 0 0 0 2px var(--accent-ink);
+}
+
 /* Badge pinned to the top-right of a tab icon (e.g. coins on Shop). */
 .tab .badge {
   position: absolute;
@@ -3149,8 +3164,6 @@ html[data-theme="dark-purple"] {
   width: 100%;
   height: 100%;
   border-radius: 50%;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
 }
 .profile-avatar-edit {
   position: absolute;

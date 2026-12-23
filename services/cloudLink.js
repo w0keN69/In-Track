@@ -25,6 +25,7 @@ import {
 } from './cloudRewards.js';
 import {loadCloudState, loadPlayerState} from './cloudSync.js';
 import {contentChanged, syncContent} from './contentSync.js';
+import {syncRunner} from './runnerSync.js';
 import {
   offlineNotes, linkedUser, linkUser, noteCheck, noteFocusTry, noteRedeemTry, settleCheck, settleFocus,
   settleRedeem, settleAchievements
@@ -243,6 +244,8 @@ export async function connectCloud(session, store) {
   addOwnedGear(live.data, cloud.gear);
   store.set({data: live.data, completed: merged.completed});
   settleAchievements();
+  // After the gear, because only bought gear can be worn. Looks only: a problem here must not hold up progress.
+  await syncRunner(session, store).catch(error => console.warn('Runner not synced', error));
   await closeDay(session, store);
   await claimReached(store);
   return {ready: true};

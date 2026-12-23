@@ -12,7 +12,7 @@
 //   facial hair and extras as exact pixels on top.
 //
 // Saved shape: data.runner.avatar (null until the player has made one).
-// Stored on this device only, like the rest of data.runner.
+// Signed in it follows the account (services/runnerSync.js).
 
 // ---------------------------------------------------------------------------
 // Options shown in the creator

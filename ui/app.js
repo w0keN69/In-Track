@@ -74,8 +74,9 @@ import {createStore} from '../core/store.js';
 import {loadState, saveState, persistStorage} from '../services/storage.js';
 import {allTasks, refreshDailyState} from '../services/game.js';
 import {dueTasks} from '../services/schedule.js';
-import {getSession, hasSavedSession, isCloudConfigured, onAuthStateChange} from '../services/auth.js';
+import {emailLinkKind, getSession, hasSavedSession, isCloudConfigured, onAuthStateChange} from '../services/auth.js';
 import {closeDay, connectCloud} from '../services/cloudLink.js';
+import {runnerChanged, syncRunner} from '../services/runnerSync.js';
 import {followTimeZone} from '../services/reminder.js';
 import {contentChanged, syncContent, EMPTY_BASE} from '../services/contentSync.js';
 import {linkedUser, unlinkUser, noteSignOut, signedOutHere, hasOfflineWork} from '../services/offline.js';
@@ -85,6 +86,7 @@ import {icon} from './icons.js';
 import {trackGoals} from '../services/coach.js';
 import {applyTheme, getTheme} from './theme.js';
 import {watchKeyboard} from './viewport.js';
+import {followSheet, watchBackButton} from './backButton.js';
 
 import * as todayScreen from './screens/today.js';
 import * as progressScreen from './screens/progress.js';
@@ -96,6 +98,7 @@ import * as focusSheets from './sheets/focus.js';
 import * as notesSheets from './sheets/notes.js';
 import * as runnerSheets from './sheets/runner.js';
 import * as creatorSheets from './sheets/creator.js';
+import * as passwordSheets from './sheets/password.js';
 import {moment} from './sheets/moment.js';
 import {mountScenes} from './runner/scene.js';
 import {setCharacter, setPreview} from './runner/sprites.js';
@@ -170,6 +173,7 @@ const sheets = {
   race: runnerSheets.race,
   train: runnerSheets.train,
   creator: creatorSheets.creator,
+  newPassword: passwordSheets.newPassword,
   moment
 };
 
@@ -225,7 +229,7 @@ const actions = mergeActions(
   coreActions,
   todayScreen.actions, progressScreen.actions, questsScreen.actions, shopScreen.actions, profileScreen.actions,
   habitSheets.actions, focusSheets.actions, notesSheets.actions, runnerSheets.actions,
-  creatorSheets.actions
+  creatorSheets.actions, passwordSheets.actions
 );
 
 // ---------------------------------------------------------------------------
@@ -365,6 +369,7 @@ export function openSheet(name, data = null) {
   sheetOpenedAt = performance.now();
   formTouched = false;
   render();
+  followSheet();
 }
 
 /**
@@ -397,6 +402,7 @@ export function closeSheet() {
   render();
   if (layer) playLeaving(layer);
   restoreOpenerFocus();
+  followSheet();
 }
 
 /**
@@ -470,6 +476,7 @@ async function writeSave() {
   }
   try {
     if (contentChanged(now.data, linkedUser())) await runCloud(pushContent);
+    if (runnerChanged(now.data, linkedUser())) await runCloud(pushRunner);
     setSaveStatus('Synced');
   } catch (error) {
     console.error('Cloud content sync failed', error);
@@ -505,6 +512,14 @@ async function pushContent(session) {
   const cameIn = await syncContent(session, store);
   await closeDay(session, store);
   noteGoals();
+  const {data, completed} = store.get();
+  await saveState(data, completed);
+  if (cameIn) renderUnlessTyping();
+}
+
+/** The same for the runner's look, gear, training and best race. Runs inside runCloud(). */
+async function pushRunner(session) {
+  const cameIn = await syncRunner(session, store);
   const {data, completed} = store.get();
   await saveState(data, completed);
   if (cameIn) renderUnlessTyping();
@@ -552,7 +567,8 @@ function connect() {
 /** Back online, or back in the app: send what the cloud has not seen, and fetch what this device has not. */
 async function reconnect() {
   if (!isCloudConfigured() || navigator.onLine === false) return;
-  const waiting = hasOfflineWork() || contentChanged(store.get().data, linkedUser());
+  const {data} = store.get();
+  const waiting = hasOfflineWork() || contentChanged(data, linkedUser()) || runnerChanged(data, linkedUser());
   if (cloudReady && !waiting && Date.now() - connectedAt < STALE_MS) return;
   if (!authSession && linkedUser() && !signedOutHere()) await startAuth(); // started offline: the sign-in library never loaded
   if (authSession) await connect();
@@ -688,6 +704,7 @@ const api = {
     keepMine() {
       const user = authSession?.user?.id || linkedUser();
       store.get().data.cloudBase = user ? {user, ...EMPTY_BASE} : null;
+      store.get().data.runnerBase = user ? {user} : null;
     }
   }
 };
@@ -834,9 +851,13 @@ function openShortcut() {
   else if (go === 'add') openSheet('addHabit');
 }
 
+// From an email link. Read now: the sign-in library clears it from the address.
+const emailLink = emailLinkKind();
+
 async function init() {
   // Colour theme first (index.html already set it; this also syncs the browser bar colour).
   applyTheme(getTheme());
+  watchBackButton(() => !!ui.sheet, closeSheet); // Back closes an open sheet first
   watchKeyboard(); // keeps sheets above the on-screen keyboard
   // Load and show local data first. Cloud/CDN availability must never block the app UI.
   const saved = await loadState();
@@ -859,11 +880,14 @@ async function init() {
     openSheet('creator', creatorSheets.creatorData(store.get().data, true));
   }
   openShortcut();
+  followSheet(); // after a reload with a sheet open: clear its history entry
   signalReady();
   // After the ready signal: some browsers keep this pending while they ask the user.
   await persistStorage();
 
   if (isCloudConfigured()) await startAuth();
+  if (emailLink === 'recovery' && authSession) openSheet('newPassword');
+  else if (emailLink) toast('This email link has expired or was already used. Ask for a new one under Profile, Cloud & backup.');
   if (authSession && await connect() === 'failed') {
     toast(cloudErrorMessage(connect.lastError, 'Cloud data could not be loaded', navigator.onLine)
       + ' You can carry on: everything is saved on this device.');

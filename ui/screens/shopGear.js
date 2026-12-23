@@ -29,6 +29,7 @@ import {fitting} from '../runner/fitting.js';
 import {characterThumb, itemSprite, partsReady} from '../runner/avatar.js';
 import {TAG} from '../runner/gearArt.js';
 import {drawGearTrail} from '../runner/trails.js';
+import {drawHeld} from '../runner/holdArt.js';
 
 export function leaveGear(ui) {
   ui.gearSlot = null;
@@ -151,11 +152,11 @@ function tile({key, id, name, picture, active, tier = '', note}) {
 
 const pictures = new Map();
 
-/** Close-up of one item (id null: your own). Shoes and hats on their own, kits and glasses on the runner. */
+/** Close-up of one item (id null: your own). Shoes, hats and things to hold on their own, kits and glasses on the runner. */
 function art(runner, slot, id) {
   const box = inner => `<span class="gear-art ${slot}" aria-hidden="true">${inner}</span>`;
   if (!partsReady() || !runner.avatar) return box('');
-  if (!id && (slot === 'hats' || slot === 'trails')) return box(icon('none', 30));
+  if (!id && (slot === 'hats' || slot === 'trails' || slot === 'holdables')) return box(icon('none', 30));
   const gear = {...noGear(), [slot]: id};
   if (slot === 'kits' || slot === 'glasses') {
     return box(`<img src="${characterThumb(runner.avatar, {look: runner.look, stage: 2, frame: 3, crop: slot === 'kits' ? 'kit' : 'head', gear})}" alt="" draggable="false">`);
@@ -163,12 +164,13 @@ function art(runner, slot, id) {
   // Your own shoes depend on the character; everything else always looks the same.
   const key = slot + (id || JSON.stringify([runner.look, runner.avatar]));
   if (!pictures.has(key)) {
-    const [w, h, x, y] = slot === 'shoes' ? [24, 20, 45, 73] : slot === 'hats' ? [36, 24, 31, 0] : [70, 50, 0, 0];
+    const [w, h, x, y] = slot === 'shoes' ? [24, 20, 45, 73] : slot === 'hats' ? [36, 24, 31, 0] : slot === 'holdables' ? [32, 34, 0, 0] : [70, 50, 0, 0];
     const c = document.createElement('canvas');
     c.width = w;
     c.height = h;
     const g = c.getContext('2d');
     if (slot === 'trails') drawGearTrail(g, id, 66, 25, 1.3, 0.66);
+    else if (slot === 'holdables') drawHeld(g, id, w, h);
     else g.drawImage(itemSprite(runner.avatar, runner.look, 2, gear, slot === 'shoes' ? TAG.shoeNear : TAG.hat), -x, -y);
     pictures.set(key, c.toDataURL());
   }

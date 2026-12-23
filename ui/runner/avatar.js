@@ -18,7 +18,7 @@
 import {dressFor, layerPlan, tonesFor, materialColours, faceDots, glassesDots, INK} from '../../services/avatar.js';
 import {dressGear, BAREFOOT} from '../../services/gear.js';
 import {activeLook, bodyStage, normalizeRunner, trainingPoints} from '../../services/runner.js';
-import {TAG, hatHides, hatHole, paintHat, paintGlasses, kitPattern, paintNeck, reshapeShoes} from './gearArt.js';
+import {TAG, hatHides, paintHat, paintGlasses, kitPattern, reshapeShoes} from './gearArt.js';
 import {paintHeld} from './holdArt.js';
 
 const BASE = new URL('../../public/runner/parts/', import.meta.url).href;   // works from any page URL
@@ -105,8 +105,7 @@ function composeFrame(a, stage, k, pal, gear) {
   const tag = new Uint8Array(CELL * CELL);      // which item a pixel belongs to (TAG)
   const leg = new Uint8Array(CELL * CELL);      // bare leg or sock, and which one
   const sole = new Uint8Array(CELL * CELL);
-  const top = new Uint8Array(CELL * CELL);      // the runner's top, for kit patterns: 1 body, 2 sleeve
-  const chest = new Int16Array(CELL);           // front edge of the top on every row, also where an arm covers it
+  const top = new Uint8Array(CELL * CELL);      // the runner's top, for kit patterns
   const tones = new Uint8Array(CELL * CELL);
   const bare = gear?.shoes === BAREFOOT;
   const tuckAbove = hatHides(gear?.hats);       // hair under a hat
@@ -133,7 +132,6 @@ function composeFrame(a, stage, k, pal, gear) {
       continue;
     }
     if (name === 'GLASSES') {
-      paintNeck(gear?.kits, fx, fy, put);
       paintHat(gear?.hats, fx, fy, k, put);
       paintGlasses(gear?.glasses, fx, fy, k, put);
       for (const d of glassesDots(a, fx, fy)) put(d.x, d.y, colourOf(d.c));
@@ -160,23 +158,20 @@ function composeFrame(a, stage, k, pal, gear) {
         tones[i] = toneNo;
         if (side && (material === 'skin' || material === 'sock')) leg[i] = side;
         if (material === 'sole') sole[i] = side;
-        if (material === 'top') {
-          top[i] = name === 'torso' ? 1 : 2;
-          if (name === 'torso') chest[by + y] = Math.max(chest[by + y], bx + x);
-        }
+        if (material === 'top') top[i] = 1;
         if (name === 'head') head[i] = 1;
       }
     }
   }
 
-  paintKit(kitPattern(gear?.kits), rgba, top, chest, tones, k);
+  paintKit(kitPattern(gear?.kits), rgba, top, tones, k);
   if (gear?.shoes) reshapeShoes(gear.shoes, {size: CELL, solid, tag, leg, sole, tones, put}, k);
 
   // outline: every empty pixel next to the runner (4 neighbours) becomes ink
   for (let y = 0; y < CELL; y++) {
     for (let x = 0; x < CELL; x++) {
       const i = y * CELL + x;
-      if (solid[i] || hatHole(gear?.hats, x - fx, y - fy)) continue;
+      if (solid[i]) continue;
       if ((x > 0 && solid[i - 1]) || (x < CELL - 1 && solid[i + 1]) || (y > 0 && solid[i - CELL]) || (y < CELL - 1 && solid[i + CELL])) {
         rgba[i * 4] = INK[0]; rgba[i * 4 + 1] = INK[1]; rgba[i * 4 + 2] = INK[2]; rgba[i * 4 + 3] = 255;
       }
@@ -186,7 +181,7 @@ function composeFrame(a, stage, k, pal, gear) {
 }
 
 /** Colour the runner's top with a kit pattern, keeping the shading of the art. */
-function paintKit(pattern, rgba, top, chest, tones, k) {
+function paintKit(pattern, rgba, top, tones, k) {
   if (!pattern) return;
   let x0 = CELL, y0 = CELL, y1 = 0;
   for (let i = 0; i < top.length; i++) {
@@ -197,8 +192,7 @@ function paintKit(pattern, rgba, top, chest, tones, k) {
   }
   const shades = new Map();      // colour -> its tones, worked out once per frame
   for (let i = 0; i < top.length; i++) {
-    const x = i % CELL, y = Math.floor(i / CELL);
-    const colour = top[i] && pattern(x - x0, y - y0, k, y1 - y0, chest[y] - x, top[i] === 2);
+    const colour = top[i] && pattern(i % CELL - x0, Math.floor(i / CELL) - y0, k, y1 - y0);
     if (!colour) continue;
     if (!shades.has(colour)) shades.set(colour, tonesFor(colour));
     rgba.set(shades.get(colour)[tones[i]], i * 4);

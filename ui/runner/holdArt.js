@@ -165,3 +165,15 @@ export function paintHeld(id, k, put, tag) {
   }
   for (const [key, rgb] of pixels) put(...key.split(',').map(Number), rgb, tag);
 }
+
+/** The item without the hand, in the middle of a w x h tile. The pole is far too long, so its middle fills the tile. */
+export function drawHeld(g, id, w, h) {
+  const dots = [];
+  paintHeld(id, 0, (x, y, rgb) => dots.push([x, y, rgb]));
+  const xs = dots.map(d => d[0]), ys = dots.map(d => d[1]);
+  const left = Math.round((w - Math.min(...xs) - Math.max(...xs) - 1) / 2), top = Math.round((h - Math.min(...ys) - Math.max(...ys) - 1) / 2);
+  for (const [x, y, [r, green, b]] of dots) {
+    g.fillStyle = `rgb(${r},${green},${b})`;
+    g.fillRect(x + left, y + top, 1, 1);
+  }
+}

@@ -1669,7 +1669,6 @@ select.field {
 }
 .gear-grid.sections { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .gear-grid.sections > * { grid-column: span 2; }
-.gear-grid.sections > :nth-child(n + 4) { grid-column: span 3; }   /* three, then two wider ones */
 .gear-tile {
   display: flex;
   flex-direction: column;
@@ -1709,6 +1708,7 @@ select.field {
 .gear-art.glasses img { width: 108px; }
 .gear-art.kits img { width: 120px; }
 .gear-art.trails img { width: 140px; }
+.gear-art.holdables img { width: 80px; }
 .gear-art img { max-width: none; }
 
 .gear-empty {

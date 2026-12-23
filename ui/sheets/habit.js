@@ -133,7 +133,7 @@ const difficultyFace = option => `${option.label}<small>+${XP[option.value]} XP<
 
 /**
  * Seven on/off buttons, Monday first. All on = every day. Not shown while the
- * account's database can't store them yet (Profile > Cloud account says why).
+ * account's database can't store them yet (Profile > Cloud & backup says why).
  */
 function dayPicker(prefix, data, days) {
   if (!hasNewRules(data)) return '';

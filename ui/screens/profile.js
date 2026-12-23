@@ -1,6 +1,6 @@
 // Profile screen: name and runner on the main page, plus a Settings list
 // whose rows open their own sub-pages inside the Profile tab:
-//   Theme · Daily reminder · Cloud account · Cloud migration · Backup & data.
+//   Theme · Daily reminder · Cloud & backup (account, migration, backup and reset).
 // Which sub-page is showing lives in ui.profilePage ('' = the main page).
 // It is in-memory only; app.js resets it when you leave the Profile tab.
 //
@@ -35,7 +35,7 @@ import {saveCloudProfile} from '../../services/cloudSync.js';
 import {DEFAULT_TIME, loadReminder, reminderSupport, saveReminder, stopReminder} from '../../services/reminder.js';
 import {hasNewRules} from '../../services/schedule.js';
 import {THEMES, THEME_FAMILIES, getTheme, applyTheme} from '../theme.js';
-import {characterThumb} from '../runner/avatar.js';
+import {playerPortrait} from '../runner/avatar.js';
 
 // ---------------------------------------------------------------------------
 // Rendering
@@ -49,9 +49,7 @@ import {characterThumb} from '../runner/avatar.js';
 export const SETTINGS_PAGES = [
   {id: 'theme', title: 'Theme', icon: 'palette', about: 'Pick how In Track looks on this device.'},
   {id: 'reminder', title: 'Daily reminder', icon: 'bell', about: 'A notification when a habit is still open.'},
-  {id: 'cloud', title: 'Cloud account', icon: 'cloud', about: 'Sign in to keep your progress in the cloud.'},
-  {id: 'migration', title: 'Cloud migration', icon: 'sync', about: "Move this device's data into your account."},
-  {id: 'backup', title: 'Backup & data', icon: 'backup', about: 'Export, restore or reset your progress.'}
+  {id: 'cloud', title: 'Cloud & backup', icon: 'cloud', about: 'Your account, moving data to the cloud, and backups.'}
 ];
 
 /** Look up a settings page by id; unknown ids give undefined (the main page shows). */
@@ -65,7 +63,7 @@ export function render(ctx) {
   if (page) return settingsPage(page, ctx);
   return [
     header(),
-    heroCard(d, ctx.auth),
+    heroCard(d, ctx.s.completed, ctx.auth),
     profileSection(d),
     settingsList(ctx.auth)
   ].join('');
@@ -92,8 +90,7 @@ function settingsSummary(id, auth) {
     return isCloudConfigured() ? 'Not signed in' : 'Not set up · data stays on this device';
   }
   if (id === 'reminder') return !auth ? 'Sign in first' : reminder.status !== 'ready' ? 'A nudge when a habit is still open' : reminder.on ? 'Every day at ' + reminder.time : 'Off';
-  if (id === 'migration') return auth ? 'Move local data to your account' : 'Sign in first';
-  return 'Export, import or reset';
+  return '';
 }
 
 /** The Settings group on the main Profile page: one tappable row per sub-page. */
@@ -120,9 +117,9 @@ function settingsPage(page, ctx) {
   const bodies = {
     theme: () => themeSection(),
     reminder: () => reminderSection(ctx.auth),
-    cloud: () => cloudSection(ctx.auth, ctx.saveStatus) + (ctx.auth && !hasNewRules(ctx.s.data) ? waitingStep() : ''),
-    migration: () => migrationSection(ctx.auth),
-    backup: () => backupSection()
+    // everything about where your data lives, together on one page
+    cloud: () => cloudSection(ctx.auth, ctx.saveStatus) + (ctx.auth && !hasNewRules(ctx.s.data) ? waitingStep() : '')
+      + migrationSection(ctx.auth) + backupSection()
   };
   return `
     <header class="header settings-header">
@@ -139,11 +136,11 @@ function settingsPage(page, ctx) {
 }
 
 /** Top card: avatar (initial or user icon), name, level and local/cloud status. */
-function heroCard(d, auth) {
+function heroCard(d, completed, auth) {
   const name = (d.profile?.name || '').trim();
   const p = playerModel(d);
-  // Your runner's face (blank until the runner art has loaded, then the letter shows meanwhile)
-  const face = d.runner?.avatar ? characterThumb(d.runner.avatar, {crop: 'head', stage: 2}) : '';
+  // Your runner's face with the gear it wears (the letter shows until the runner art has loaded)
+  const face = playerPortrait(d, completed);
   const email = auth?.user?.email || '';
   return `
     <section class="card profile-hero" aria-label="Your profile">
@@ -251,7 +248,8 @@ function cloudSection(auth, saveStatus) {
       </div>`;
   }
   return `
-    <section aria-label="Cloud account">
+    <section>
+      <h2 class="group-title">Cloud account</h2>
       ${body}
     </section>`;
 }
@@ -324,7 +322,8 @@ function migrationSection(auth) {
        <button type="button" class="btn primary block" data-action="migrate">Migrate local data to cloud</button>`
     : '<p class="muted profile-text">Sign in to move your local In Track data into the cloud.</p>';
   return `
-    <section aria-label="Cloud migration">
+    <section>
+      <h2 class="group-title">Cloud migration</h2>
       <div class="card form">${body}</div>
     </section>`;
 }
@@ -332,7 +331,8 @@ function migrationSection(auth) {
 /** Export, Import (a label wrapping a hidden file input) and Reset. */
 function backupSection() {
   return `
-    <section aria-label="Backup and data">
+    <section>
+      <h2 class="group-title">Backup &amp; data</h2>
       <div class="card form">
         <p class="muted profile-text">Export your In Track progress before changing devices, or restore a previous backup.</p>
         <button type="button" class="btn primary block" data-action="exportBackup">Export backup</button>
@@ -355,7 +355,7 @@ let authLoading = false;
 async function joinAccount(api, done) {
   const before = api.store.get().data.xp;
   const state = await api.cloud.connect();
-  if (state === 'empty') return done + '. This account is empty: use Settings, Cloud migration to move your progress into it.';
+  if (state === 'empty') return done + '. This account is empty: use Cloud migration, under Settings, Cloud & backup, to move your progress into it.';
   if (state === 'failed') return done + ', but your account could not be loaded. Nothing on this device was changed.';
   const now = api.store.get().data.xp;
   if (now < before) return done + '. Your level now follows your account: ' + now + ' XP (this device had ' + before + ').';

@@ -1,6 +1,6 @@
 // In Track service worker.
 // Bump CACHE (and the ?v= in index.html) whenever any asset below changes.
-const CACHE = 'in-track-v55';
+const CACHE = 'in-track-v56';
 
 // Every file the app loads at runtime (app shell + ES modules).
 const ASSETS = [
@@ -14,6 +14,7 @@ const ASSETS = [
   './public/icons/icon-512.png',
   './public/icons/maskable-192.png',
   './public/icons/maskable-512.png',
+  './public/gear/ember-high.png',
   './public/runner/rookie.png',
   './public/runner/club.png',
   './public/runner/pro.png',

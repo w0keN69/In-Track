@@ -19,7 +19,7 @@
 
 import {esc, cloudErrorMessage} from '../helpers.js';
 import {icon} from '../icons.js';
-import {SLOTS, TIERS, gearItem, gearIn, slotInfo, canBuy, cleanOwned, noGear} from '../../services/gear.js';
+import {SLOTS, TIERS, PICTURES, gearItem, gearIn, slotInfo, canBuy, cleanOwned, noGear} from '../../services/gear.js';
 import {normalizeRunner} from '../../services/runner.js';
 import {buyCloudGear} from '../../services/cloudGear.js';
 import {linkedUser} from '../../services/offline.js';
@@ -157,6 +157,7 @@ function art(runner, slot, id) {
   const box = inner => `<span class="gear-art ${slot}" aria-hidden="true">${inner}</span>`;
   if (!partsReady() || !runner.avatar) return box('');
   if (!id && (slot === 'hats' || slot === 'trails' || slot === 'holdables')) return box(icon('none', 30));
+  if (PICTURES[id]) return box(`<img class="drawn" src="${PICTURES[id]}" alt="" draggable="false">`);
   const gear = {...noGear(), [slot]: id};
   if (slot === 'kits' || slot === 'glasses') {
     return box(`<img src="${characterThumb(runner.avatar, {look: runner.look, stage: 2, frame: 3, crop: slot === 'kits' ? 'kit' : 'head', gear})}" alt="" draggable="false">`);

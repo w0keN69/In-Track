@@ -205,18 +205,62 @@ export function reshapeShoes(id, f, k) {
     growSole(f, ['#FFF2C4', '#FFC93C', '#F58A1F', '#E8380D', '#E8380D'].map(c => Array(8).fill(tonesFor(c)[1])),
       (x, y, step) => noise(x, y, k) > step * 0.17);
   }
+  if (id === 'emberhigh') {
+    // red and white high-top: black collar, red heel, laces and toe, the app's habit tick on the side, flame fin on the heel
+    addCollar(f, 8, step => tonesFor(step < 6 ? '#E03B45' : '#3A3A40'), tonesFor('#3A3A40'));
+    paintShoe(f, (u, v) => v === [1, 0, 1, 2][Math.round((u - 0.38) * 13)] ? '#1A1C22' : u > 0.8 || u < 0.22 ? '#E03B45' : null,
+      u => u < 0.12 ? '#E03B45' : u < 0.22 ? '#F2742E' : u < 0.32 ? '#FFC046' : '#FFFFFF');
+    growSole(f, [tonesFor('#3A3A40')]);
+    addFin(f, k);
+  }
+}
+
+/**
+ * Colour the shoes by place. upper(u, v) and sole(u, layer) return a colour or null:
+ * u = 0 at the heel to 1 at the toe, v = pixels above the sole, layer = 0 for the
+ * lowest sole pixels. Works at every angle of the foot.
+ */
+function paintShoe(f, upper, sole) {
+  for (const side of [TAG.shoeFar, TAG.shoeNear]) {
+    const points = [], ankle = [0, 0, 0];
+    for (let i = f.size; i < f.tag.length - f.size; i++) {
+      if (f.tag[i] !== side) continue;
+      const x = i % f.size, y = Math.floor(i / f.size);
+      points.push({x, y, sole: f.sole[i] === side, tone: f.tones[i]});
+      if (around(i, f.size).some(n => f.leg[n] === side)) { ankle[0] += x; ankle[1] += y; ankle[2]++; }
+    }
+    const soles = points.filter(p => p.sole);
+    if (!soles.length || !ankle[2]) continue;
+    const ax = ankle[0] / ankle[2], ay = ankle[1] / ankle[2];
+    const far = (from) => soles.reduce((best, p) => Math.hypot(p.x - from.x, p.y - from.y) > Math.hypot(best.x - from.x, best.y - from.y) ? p : best);
+    const toe = far({x: ax, y: ay}), heel = far(toe);
+    const length = Math.hypot(toe.x - heel.x, toe.y - heel.y) || 1;
+    const dx = (toe.x - heel.x) / length, dy = (toe.y - heel.y) / length;
+    const up = Math.sign((ax - heel.x) * dy - (ay - heel.y) * dx) || 1;            // which side of the sole the foot is on
+    const height = p => ((p.x - heel.x) * dy - (p.y - heel.y) * dx) * up;
+    const top = Math.max(...soles.map(height)), low = Math.min(...soles.map(height));
+    for (const p of points) {
+      const u = ((p.x - heel.x) * dx + (p.y - heel.y) * dy) / length;
+      const v = Math.max(0, Math.round(height(p) - top));
+      const colour = p.sole ? sole(u, Math.round(height(p) - low)) : v > 5 ? null : upper(u, v);      // a high collar keeps its own colours
+      if (!colour) continue;
+      const t = tonesFor(colour);
+      f.put(p.x, p.y, t[side === TAG.shoeFar ? 2 : p.sole ? 1 : p.tone], side);
+      if (p.sole) f.sole[p.y * f.size + p.x] = side;
+    }
+  }
 }
 
 const around = (i, size) => [i - 1, i + 1, i - size, i + size];
 
-/** The lowest `height` pixels of the leg next to the shoe become shoe, with a rim on top. */
+/** The lowest `height` pixels of the leg next to the shoe become shoe, with a rim on top. `main` can differ per step. */
 function addCollar(f, height, main, rim) {
   let edge = [];
   for (let i = 0; i < f.tag.length; i++) if ((f.tag[i] === TAG.shoeNear || f.tag[i] === TAG.shoeFar) && !f.sole[i]) edge.push(i);
   for (let step = 1; step <= height; step++) {
     const next = new Map();
     for (const i of edge) for (const n of around(i, f.size)) if (f.leg[n] && f.leg[n] === f.tag[i]) next.set(n, f.leg[n]);
-    for (const [n, side] of next) f.put(n % f.size, Math.floor(n / f.size), (step === height ? rim : main)[f.tones[n]], side);
+    for (const [n, side] of next) f.put(n % f.size, Math.floor(n / f.size), (step === height ? rim : typeof main === 'function' ? main(step) : main)[f.tones[n]], side);
     edge = [...next.keys()];
   }
 }
@@ -264,5 +308,23 @@ function addWings(f, k) {
       const feather = (x - y) % 3 === 0;
       f.put(ax + x + 1, ay + Math.round(y * lift), t[side === TAG.shoeFar || feather ? 2 : x === x0 ? 0 : 1], side);
     }
+  }
+}
+
+/** A small flame that blows back from each heel and flickers with the stride. */
+const FIN = [[-2, -5, -5, '#E8481D'], [-1, -5, -3, '#E8481D'], [0, -4, 0, '#FF7A3D'], [1, -2, 0, '#FFC046'], [2, -3, 0, '#FFC046'], [3, -1, 0, '#FF7A3D']];
+function addFin(f, k) {
+  for (const side of [TAG.shoeFar, TAG.shoeNear]) {
+    let ax = Infinity, ay = 0;
+    for (let i = f.size; i < f.tag.length - f.size; i++) {
+      if (f.tag[i] !== side || f.sole[i] || !around(i, f.size).some(n => f.leg[n] === side)) continue;
+      if (i % f.size < ax) { ax = i % f.size; ay = Math.floor(i / f.size); }
+    }
+    if (ax === Infinity) continue;
+    // a foot kicked up behind has its sole above the ankle: no fin there
+    let sum = 0, count = 0;
+    for (let i = 0; i < f.sole.length; i++) if (f.sole[i] === side) { sum += Math.floor(i / f.size); count++; }
+    if (sum / count < ay) continue;
+    for (const [y, x0, x1, colour] of FIN) for (let x = x0 + (y < 0 ? k % 2 : 0); x <= x1; x++) f.put(ax + x, ay + y, tonesFor(colour)[side === TAG.shoeFar ? 2 : 1], side);
   }
 }

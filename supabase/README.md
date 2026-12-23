@@ -57,4 +57,8 @@ It adds one table (`player_quests`) and one column, and deletes nothing. Running
 
 Supabase pauses a free project after about a week without use. Reminders stop until the project is started again.
 
+## Update to run (23 December 2026): the runner on every device
+
+**SQL Editor**: paste the whole of `2026-12-23_runner_sync.sql` and press **Run**. Then open In Track first on the device that has the runner you want to keep: the account starts with that one. Until this is done, the runner stays on each device separately and everything else keeps working.
+
 For a new, empty project: run `schema.sql` first, then the steps above.

@@ -12,6 +12,7 @@
 //   saveProfile   save the display name (form)        field: profileName
 //   signIn        sign in with email + password (form) fields: authEmail, authPassword
 //   signUp        create an account (button in the sign-in form)
+//   forgotPassword  email a link to choose a new password (button in the sign-in form)
 //   signOut       sign out
 //   toggleReminder  switch the daily reminder on or off on this phone
 //   saveReminder    change its time (form)   field: reminderTime
@@ -28,7 +29,7 @@ import {icon} from '../icons.js';
 import {playerModel} from '../viewModel.js';
 import {defaultData, clone} from '../../data/defaults.js';
 import {exportBackup} from '../../services/storage.js';
-import {signUp, signIn, signOut, isCloudConfigured} from '../../services/auth.js';
+import {signUp, signIn, signOut, sendPasswordReset, isCloudConfigured} from '../../services/auth.js';
 import {offlineNotes, settleMigrated} from '../../services/offline.js';
 import {inspectCloud, migrateLocalState} from '../../services/migration.js';
 import {saveCloudProfile} from '../../services/cloudSync.js';
@@ -215,6 +216,7 @@ function cloudSection(auth, saveStatus) {
           <button type="submit" class="btn primary">Sign in</button>
           <button type="button" class="btn" data-action="signUp">Create account</button>
         </div>
+        <button type="button" class="btn ghost block" data-action="forgotPassword">Forgot password?</button>
       </form>`;
   } else {
     body = `
@@ -411,6 +413,22 @@ export const actions = {
       api.toast(cloudErrorMessage(e, 'Could not create account', navigator.onLine));
     } finally {
       authLoading = false;
+    }
+  },
+
+  /** The reply is the same for every address, so it never tells who has an account. */
+  async forgotPassword(el, _event, api) {
+    const email = String(new FormData(el.form).get('email') || '').trim();
+    if (!/^\S+@\S+$/.test(email)) {
+      document.getElementById('authEmail')?.focus();
+      return api.toast('Type your email address first');
+    }
+    try {
+      const {error} = await sendPasswordReset(email);
+      if (error) throw error;
+      api.toast('If that address has an account, an email with a link is on its way. Check your spam folder too.');
+    } catch (error) {
+      api.toast(cloudErrorMessage(error, 'Could not send the email', navigator.onLine));
     }
   },
 

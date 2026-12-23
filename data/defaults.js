@@ -35,9 +35,11 @@ export const defaultData={
   journey:{comeback:null,recap:null,achievementsLinked:false},
   // Fingerprints of the habits, rewards and notes at the last cloud sync (services/contentSync.js), null before the first.
   cloudBase:null,
+  // Fingerprints of the runner at the last cloud sync (services/runnerSync.js), null before the first.
+  runnerBase:null,
   // Level-up suggestions per habit id (services/coach.js). Local to this device.
   coach:{},
-  // Track runner mini game (look, stat build, races). Local to this device for now.
+  // Track runner mini game (look, stat build, races). Follows the account when signed in, except the list of recent races.
   runner:defaultRunner()
 };
 
@@ -79,6 +81,7 @@ export function normalizeData(raw){
   }
   const base=raw.cloudBase, isMap=value=>!!value&&typeof value==='object'&&!Array.isArray(value);
   d.cloudBase=isMap(base)&&typeof base.user==='string'&&Array.isArray(base.routines)&&['tasks','rewards','focusPresets','notes'].every(kind=>isMap(base[kind]))?base:null;
+  d.runnerBase=isMap(raw.runnerBase)&&typeof raw.runnerBase.user==='string'?raw.runnerBase:null;
   d.coach=cleanCoach(raw.coach);
   d.runner=normalizeRunner(raw.runner);
   d.selectedRoutine=d.routines[d.selectedRoutine]?d.selectedRoutine:Object.keys(d.routines)[0]||'Morning';

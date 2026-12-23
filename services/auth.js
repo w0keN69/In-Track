@@ -47,13 +47,34 @@ export async function getSession(){
 export function hasSavedSession(){
   try{return Object.keys(localStorage).some(key=>/^sb-.+-auth-token$/.test(key));}catch{return false;}
 }
+const APP_URL='https://w0ken69.github.io/productivity-rpg/';
 export async function signUp(email,password,displayName=''){
   const client=await getClient(); if(!client)throw new Error('Cloud authentication is not configured yet.');
-  return client.auth.signUp({email,password,options:{data:{display_name:displayName},emailRedirectTo:'https://w0ken69.github.io/productivity-rpg/'}});
+  return client.auth.signUp({email,password,options:{data:{display_name:displayName},emailRedirectTo:APP_URL}});
 }
 export async function signIn(email,password){
   const client=await getClient(); if(!client)throw new Error('Cloud authentication is not configured yet.');
   return client.auth.signInWithPassword({email,password});
+}
+/** Email a link that opens the app to choose a new password. */
+export async function sendPasswordReset(email){
+  const client=await getClient(); if(!client)throw new Error('Cloud authentication is not configured yet.');
+  return client.auth.resetPasswordForEmail(email,{redirectTo:APP_URL});
+}
+/** Change the password of the signed-in player. */
+export async function setPassword(password){
+  const client=await getClient(); if(!client)throw new Error('Cloud authentication is not configured yet.');
+  return client.auth.updateUser({password});
+}
+/**
+ * What an email link brought along in the address: 'recovery' (choose a new password),
+ * 'expired' (the link was used or is too old), or ''. Read it before getClient(): the
+ * sign-in library takes these details out of the address.
+ */
+export function emailLinkKind(hash=location.hash){
+  const link=new URLSearchParams(String(hash).replace(/^#/,''));
+  if(link.get('error'))return 'expired';
+  return link.get('type')==='recovery'&&link.get('access_token')?'recovery':'';
 }
 export async function signOut(){
   const client=await getClient(); if(!client)throw new Error('Cloud authentication is not configured yet.');

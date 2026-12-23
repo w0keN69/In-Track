@@ -42,7 +42,7 @@ Running the file twice does no harm. It adds to the database and deletes nothing
 3. Replace the example code with the whole of `functions/remind/index.ts`.
 4. Deploy it, then open the function's settings and switch **Verify JWT** off. The function checks its own secret.
 5. **SQL Editor**: paste the whole of `2026-12-22_daily_reminder.sql` and press **Run**.
-6. In the app: Profile > Daily reminder, choose a time, and allow notifications. On an iPhone, In Track must first be added to the Home Screen.
+6. In the app: Profile > Daily reminder, switch it on, and allow notifications. The time zone is detected automatically. On an iPhone, In Track must first be added to the Home Screen.
 
 Supabase pauses a free project after about a week without use. Reminders stop until the project is started again.
 

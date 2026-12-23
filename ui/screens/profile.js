@@ -13,8 +13,8 @@
 //   signIn        sign in with email + password (form) fields: authEmail, authPassword
 //   signUp        create an account (button in the sign-in form)
 //   signOut       sign out
-//   saveReminder  switch the daily reminder on, or change its time (form)   field: reminderTime
-//   stopReminder  switch it off on this phone
+//   toggleReminder  switch the daily reminder on or off on this phone
+//   saveReminder    change its time (form)   field: reminderTime
 //   migrate       move local data to the cloud account
 //   exportBackup  download a JSON backup
 //   importBackup  restore a JSON backup (file input, on change)
@@ -32,7 +32,7 @@ import {signUp, signIn, signOut, isCloudConfigured} from '../../services/auth.js
 import {offlineNotes, settleMigrated} from '../../services/offline.js';
 import {inspectCloud, migrateLocalState} from '../../services/migration.js';
 import {saveCloudProfile} from '../../services/cloudSync.js';
-import {loadReminder, reminderSupport, saveReminder, stopReminder} from '../../services/reminder.js';
+import {DEFAULT_TIME, loadReminder, reminderSupport, saveReminder, stopReminder} from '../../services/reminder.js';
 import {hasNewRules} from '../../services/schedule.js';
 import {THEMES, THEME_FAMILIES, getTheme, applyTheme} from '../theme.js';
 import {characterThumb} from '../runner/avatar.js';
@@ -266,7 +266,7 @@ function waitingStep() {
 }
 
 // What is known about the reminder. Asked from the account each time the page opens.
-let reminder = {status: 'idle', time: '', on: false, note: ''};
+let reminder = {status: 'idle', time: DEFAULT_TIME, zone: '', on: false, note: ''};
 
 async function refreshReminder(api) {
   reminder = {...reminder, status: 'loading', note: ''};
@@ -278,6 +278,18 @@ async function refreshReminder(api) {
   if (api.ui.tab === 'Profile' && !api.isEditing()) api.render();
 }
 
+/** Switch the reminder on here, or move it to another time. */
+async function switchOn(time, api) {
+  try {
+    const zone = await saveReminder(time);
+    reminder = {status: 'ready', time, zone, on: true, note: ''};
+    api.render();
+    api.toast('Reminder on: every day at ' + time);
+  } catch (error) {
+    api.toast(cloudErrorMessage(error, 'Could not switch the reminder on', navigator.onLine));
+  }
+}
+
 function reminderSection(auth) {
   const wrap = body => `
     <section aria-label="Daily reminder">
@@ -287,16 +299,22 @@ function reminderSection(auth) {
   if (reminder.status === 'idle' || reminder.status === 'loading') return wrap('<p class="muted profile-text">Loading…</p>');
   const problem = reminder.note || reminderSupport();
   if (problem) return wrap(`<p class="muted profile-text">${esc(problem)}</p>`);
+  const {on, time, zone} = reminder;
+  const city = zone.split('/').pop().replace(/_/g, ' ');
   return `
     <form class="card form" data-action="saveReminder" novalidate>
-      <div>
-        <label class="field-label" for="reminderTime">Time</label>
-        <input class="field" id="reminderTime" name="time" type="time" value="${esc(reminder.time || '18:00')}">
+      <div class="switch-row">
+        <span><b>Remind me every day</b><small class="muted">${on ? `At ${esc(time)}, ${esc(city)} time` : `Off. Starts at ${esc(time)}`}</small></span>
+        <button type="button" class="switch${on ? ' on' : ''}" role="switch" aria-checked="${on}" aria-label="Remind me every day" data-action="toggleReminder"><i></i></button>
       </div>
-      <p class="muted profile-text">You get one notification a day, and only when a habit planned for today is still open.
-        On Android you can tap Done in the notification itself.</p>
-      <button type="submit" class="btn primary block">${reminder.on ? 'Change time' : 'Switch on for this phone'}</button>
-      ${reminder.on ? '<button type="button" class="btn block" data-action="stopReminder">Switch off</button>' : ''}
+      ${on ? `
+      <div>
+        <label class="field-label" for="reminderTime">Time (optional)</label>
+        <input class="field" id="reminderTime" name="time" type="time" value="${esc(time)}">
+      </div>
+      <button type="submit" class="btn block">Change time</button>` : ''}
+      <p class="muted profile-text">One notification a day, only when a habit planned for today is still open.
+        Your time zone is detected automatically. On Android you can tap Done in the notification itself.</p>
     </form>`;
 }
 
@@ -411,20 +429,8 @@ export const actions = {
     }
   },
 
-  async saveReminder(form, _event, api) {
-    const time = String(new FormData(form).get('time') || '');
-    if (!/^\d{2}:\d{2}$/.test(time)) return api.toast('Pick a time first');
-    try {
-      await saveReminder(time);
-      reminder = {status: 'ready', time, on: true, note: ''};
-      api.render();
-      api.toast('Reminder on: every day at ' + time);
-    } catch (error) {
-      api.toast(cloudErrorMessage(error, 'Could not switch the reminder on', navigator.onLine));
-    }
-  },
-
-  async stopReminder(_el, _event, api) {
+  async toggleReminder(_el, _event, api) {
+    if (!reminder.on) return switchOn(reminder.time, api);
     try {
       await stopReminder();
       reminder = {...reminder, on: false};
@@ -435,12 +441,18 @@ export const actions = {
     }
   },
 
+  async saveReminder(form, _event, api) {
+    const time = String(new FormData(form).get('time') || '');
+    if (!/^\d{2}:\d{2}$/.test(time)) return api.toast('Pick a time first');
+    return switchOn(time, api);
+  },
+
   async signOut(_el, _event, api) {
     try {
       await api.cloud.settle();
       // The reminder belongs to the account. When this fails, signing out still goes on.
       await stopReminder().catch(error => console.warn('Reminder not switched off', error));
-      reminder = {status: 'idle', time: '', on: false, note: ''};
+      reminder = {status: 'idle', time: DEFAULT_TIME, zone: '', on: false, note: ''};
       const result = await signOut();
       if (result.error) throw result.error;
       api.setAuth(null);

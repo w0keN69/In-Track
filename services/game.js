@@ -1,9 +1,10 @@
 // The game rules: XP, coins, levels, the streak and its rest days, quests and achievements.
 // Signed out they run here. Signed in, the database function complete_task applies the
-// same rules (supabase/2026-12-22_rest_days_and_quests.sql); change both together.
+// same rules (supabase/2026-12-23_better_quests.sql); change both together.
 
 import {localDateKey,yesterdayKey,addDays,mondayOf,daysBetween} from '../utils/date.js';
 import {dueTasks,hasNewRules,plannedDays} from './schedule.js';
+import {ALL_QUESTS_COINS,hasNewQuests,settleQuests} from './quests.js';
 
 export const XP={easy:5,medium:10,hard:20};
 export const COINS={easy:2,medium:5,hard:10};
@@ -101,7 +102,8 @@ export function milestoneBonus(streak){
 export const comebackWaiting=data=>hasNewRules(data)&&data.lostStreak>=COMEBACK_STREAK;
 
 // ---------------------------------------------------------------------------
-// Quests
+// The first quests: one a day, one a week. Only for an account whose database does not
+// have the new ones yet (rules 1 and 2). The quests of today are in services/quests.js.
 // ---------------------------------------------------------------------------
 
 /** Today's quest: three of today's habits, or all of them when fewer are planned. */
@@ -163,7 +165,9 @@ export function grantNewAchievementRewards(data){
 // Checking off
 // ---------------------------------------------------------------------------
 
-const NO_BONUS={dayBonus:0,streakBonus:0,questBonus:0,weeklyBonus:0,comebackBonus:0};
+const NO_BONUS={dayBonus:0,streakBonus:0,questBonus:0,weeklyBonus:0,habitBonus:0,comebackBonus:0};
+/** The rules with one daily and one weekly quest. */
+const hasFirstQuests=data=>hasNewRules(data)&&!hasNewQuests(data);
 
 /** Check or uncheck a habit for today. Everything a check-off paid is taken back when it is unchecked. */
 export function toggleTask(data,completed,id){
@@ -174,6 +178,7 @@ export function toggleTask(data,completed,id){
     delete completed[k];
     data.xp=Math.max(0,data.xp-xp); data.coins=Math.max(0,data.coins-coins);
     repairBonus(data,completed);
+    settleQuests(data,completed);
     return {...NO_BONUS,bonus:false,xpGain:-xp,coinGain:-coins,levelUp:false,newAchievements:[]};
   }
   completed[k]=true; data.xp+=xp; data.coins+=coins;
@@ -204,7 +209,7 @@ function payComeback(data){
  */
 export function settleToday(data,completed){
   let questBonus=0;
-  if(hasNewRules(data)){
+  if(hasFirstQuests(data)){
     const quest=dailyQuestProgress(data,completed);
     if(quest.reached&&!quest.paid){
       questBonus=DAILY_QUEST_BONUS;
@@ -213,9 +218,12 @@ export function settleToday(data,completed){
     }
   }
   const day=finishDay(data,completed);
-  if(!questBonus&&!day)return null;
-  const paid={...NO_BONUS,...day,questBonus};
-  return {...paid,coinGain:questBonus+(day?day.coinGain:0)};
+  const quests=settleQuests(data,completed); // after the day, so its history entry gets these coins too
+  if(!questBonus&&!day&&!quests.coinGain)return null;
+  return {
+    ...NO_BONUS,...day,questBonus:questBonus+quests.questBonus,habitBonus:quests.habitBonus,
+    weeklyBonus:(day?day.weeklyBonus:0)+quests.weeklyBonus,coinGain:questBonus+(day?day.coinGain:0)+quests.coinGain
+  };
 }
 
 /**
@@ -237,7 +245,9 @@ export function finishDay(data,completed){
   data.lastComplete=today;
   const streakBonus=milestoneBonus(data.streak);
 
-  const extras=(data.questDay===today?DAILY_QUEST_BONUS:0)+(data.comebackDay?.date===today?COMEBACK_BONUS:0);
+  const dayQuests=hasNewQuests(data)&&data.quests.day?.date===today?data.quests.day:null;
+  const questCoins=dayQuests?dayQuests.list.reduce((sum,q)=>sum+(q.paid?q.coins:0),0)+(dayQuests.bonus?ALL_QUESTS_COINS:0):0;
+  const extras=questCoins+(data.questDay===today?DAILY_QUEST_BONUS:0)+(data.comebackDay?.date===today?COMEBACK_BONUS:0);
   const entry={
     date:today,done:tasks.length,total:tasks.length,xp:data.xp,coins:data.coins,streak:data.streak,
     xpEarned:tasks.reduce((sum,t)=>sum+(XP[t.difficulty]||0),0),
@@ -246,7 +256,7 @@ export function finishDay(data,completed){
   data.history=data.history.filter(h=>h.date!==today).concat(entry);
 
   let weeklyBonus=0;
-  if(hasNewRules(data)){
+  if(hasFirstQuests(data)){
     const week=weeklyQuestProgress(data,today);
     if(week.reached&&!week.paid){
       weeklyBonus=WEEKLY_QUEST_BONUS;

@@ -44,6 +44,17 @@ Running the file twice does no harm. It adds to the database and deletes nothing
 5. **SQL Editor**: paste the whole of `2026-12-22_daily_reminder.sql` and press **Run**.
 6. In the app: Profile > Daily reminder, switch it on, and allow notifications. The time zone is detected automatically. On an iPhone, In Track must first be added to the Home Screen.
 
+## Update to run (23 December 2026): better quests
+
+Run the 22 December step 1 first. Until this is done, a signed-in app keeps showing the earlier two quests and says so under Profile > Cloud & backup.
+
+1. Export a backup: In Track > Profile > Cloud & backup > Export.
+2. [Supabase dashboard](https://supabase.com/dashboard) > the In Track project > **SQL Editor** > new query.
+3. Paste the whole of `2026-12-23_better_quests.sql` and press **Run**. "Success. No rows returned" is the right answer.
+4. Close In Track and open it again.
+
+It adds one table (`player_quests`) and one column, and deletes nothing. Running it twice does no harm.
+
 Supabase pauses a free project after about a week without use. Reminders stop until the project is started again.
 
 For a new, empty project: run `schema.sql` first, then the steps above.

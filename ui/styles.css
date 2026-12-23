@@ -1412,6 +1412,59 @@ select.field {
   font-size: var(--fs-sm);
 }
 
+/* --- Quests: today's three, the rival, 30 times --------------------------- */
+
+.daily-emoji {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  background: var(--accent-soft);
+  font-size: 21px;
+}
+.daily-quest.done .row-title { color: var(--muted); }
+.daily-bonus { background: var(--accent-soft); }
+.daily-bonus .bar { margin-top: 8px; }
+
+.quest-pay {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 4px;
+  font-size: var(--fs-md);
+  font-variant-numeric: tabular-nums;
+}
+.quest-pay .icon { color: var(--coin); }
+.quest-pay.paid,
+.quest-pay.paid .icon { color: var(--accent-ink); }
+
+.duel { overflow: hidden; padding: 0; }
+.duel-view { aspect-ratio: 2 / 1; border-radius: 0; }
+.duel-view .runner-canvas { height: auto; position: absolute; bottom: 0; }   /* crops the sky, not the track */
+.duel-view .live { position: absolute; top: 12px; left: 12px; }
+.duel-body { padding: 14px 16px 16px; }
+.duel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.duel-head .quest-title { min-width: 0; overflow-wrap: anywhere; }
+.duel-lane {
+  display: grid;
+  grid-template-columns: 44px 1fr 64px;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.duel-lane b { text-align: right; font-variant-numeric: tabular-nums; }
+.duel-lane:not(.mine) .bar i { background: var(--muted); }
+.duel-state { margin-top: 10px; color: var(--accent-ink); font-size: var(--fs-sm); font-weight: 700; }
+
+.times-grid { display: grid; grid-template-columns: repeat(15, 1fr); gap: 4px; margin: 4px 0 14px; }
+.times-grid i { height: 0; padding-bottom: 100%; border-radius: 4px; background: var(--track); }
+.times-grid i.on { background: var(--accent-fill); }
+.sheet-group { color: var(--muted); font-size: var(--fs-sm); font-weight: 600; }
+
 /* --- Quests: achievements grid ------------------------------------------- */
 
 .achievements {

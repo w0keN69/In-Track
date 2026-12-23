@@ -4,8 +4,11 @@ import {
   achievementUnlocked, dailyQuestProgress, weeklyQuestProgress, xpAtLevel, isFullDay, streakPath, restDaysLeft,
   DAILY_QUEST_BONUS, WEEKLY_QUEST_BONUS
 } from '../services/game.js';
+import {
+  ALL_QUESTS_COINS, HABIT_COINS, HABIT_TIMES, habitTimes, questProgress, questTask, rivalNow, weekMetres
+} from '../services/quests.js';
 import {daysLabel, dueTasks, hasNewRules, isDue} from '../services/schedule.js';
-import {localDateKey} from '../utils/date.js';
+import {localDateKey, mondayOf} from '../utils/date.js';
 import {isoWeek, ALL_FILTER} from './helpers.js';
 import {
   STAT_KEYS, STAT_INFO, STAT_MIN, STAT_MAX, LOOKS, BODY_STAGES, normalizeRunner, trainingPoints,
@@ -76,7 +79,55 @@ export function todayModel(data, completed, filter = ALL_FILTER, dateKey = local
   };
 }
 
-/** Quests screen: today's habits and this week's full days. `coins` is 0 while the account can't pay them yet. */
+const DAILY_QUESTS = {
+  routine: {emoji: '🌅', title: q => `Finish your ${q.routine} routine`},
+  missed: {emoji: '🔁', title: (q, name) => `Bring back “${name}”`, note: q => (q.note > 1 ? `Missed the last ${q.note} times` : 'Missed last time')},
+  keep: {emoji: '🔥', title: (q, name) => `Keep “${name}” going`, note: q => `Makes ${q.note} in a row`},
+  hard: {emoji: '💪', title: () => 'Do a hard habit'},
+  count: {emoji: '✅', title: q => (q.target === 1 ? 'Complete a habit' : `Complete ${q.target} habits`)},
+  focus: {emoji: '⏱️', title: () => 'Finish one focus block'}
+};
+
+/**
+ * The Quests screen's top part, ready to show (services/quests.js has the rules):
+ *   daily   {list: [{emoji, title, note, coins, paid}], bonus: {coins, paid, pct}}, null on a day off
+ *   rival   {name, you, them, target, youPct, themPct, won, coins, tougher, daysLeft}, or null
+ *   habit   {name, from (its name at the start, when that changed), done, target, coins}, or null
+ *   medals  [{name, date}], newest first
+ */
+export function questBoard(data, completed, now = new Date()) {
+  const today = localDateKey(now), {day, week, habit, medals} = data.quests;
+  const daily = day?.date === today && day.list.length ? day.list.map(q => {
+    const p = questProgress(data, completed, q, today), kind = DAILY_QUESTS[q.kind], task = q.task && questTask(data, q.task);
+    // Its habit was deleted: then any three habits count (questProgress does the same).
+    const text = q.task && !task ? {emoji: '✅', title: () => `Complete ${p.target} habits`} : kind;
+    return {
+      emoji: text.emoji, title: text.title(q, task?.name), coins: q.coins, paid: q.paid,
+      note: q.paid ? 'Done' : text.note ? text.note(q) : `${p.done} of ${p.target} done`
+    };
+  }) : null;
+
+  let rival = null;
+  if (week?.monday === mondayOf(today)) {
+    const them = rivalNow(week, now), you = weekMetres(data, completed, today), far = Math.max(week.target, you);
+    rival = {
+      name: them.name, you, them: them.metres, target: week.target, youPct: pct(you, far), themPct: pct(them.metres, far),
+      won: week.paid, coins: week.coins, tougher: week.level > 70, daysLeft: 7 - ((now.getDay() || 7) - 1)
+    };
+  }
+  const named = h => {
+    const name = questTask(data, h.task)?.name || h.name;
+    return {name, from: h.name && h.name !== name ? h.name : ''};
+  };
+  return {
+    week: isoWeek(now), rival,
+    daily: daily && {list: daily, bonus: daily.length > 1 ? {coins: ALL_QUESTS_COINS, paid: day.bonus, count: daily.length, pct: pct(daily.filter(q => q.paid).length, daily.length)} : null},
+    habit: habit && questTask(data, habit.task) ? {...named(habit), done: Math.min(HABIT_TIMES, habitTimes(data, completed, habit)), target: HABIT_TIMES, coins: HABIT_COINS} : null,
+    medals: medals.map(m => ({name: m.name, date: m.date})).reverse()
+  };
+}
+
+/** The earlier Quests screen (an account waiting for its database update): today's habits and this week's full days. `coins` is 0 while the account can't pay them yet. */
 export function questModel(data, completed) {
   const pays = hasNewRules(data);
   const card = (quest, coins) => ({

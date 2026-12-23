@@ -20,6 +20,21 @@ export async function completeCloudTask(taskId,date){
   return {...data,task_id:cloudTaskId};
 }
 
+async function call(name,args){
+  const client=await getClient();
+  if(!client)throw new Error('Cloud is not configured.');
+  const {data,error}=await client.rpc(name,args);
+  if(error)throw error;
+  return data;
+}
+
+/** Tell the account which quests were picked for a day. It keeps the first list per day, and pays what is already reached. */
+export function sendQuests({date,list,bonusPaid=false,weekPaid=false}){
+  return call('sync_quests',{p_date:date,p_list:list,p_bonus_paid:bonusPaid,p_week_paid:weekPaid});
+}
+/** Start a 30-times quest for a habit, or stop the one that runs (without a habit). */
+export function sendHabitQuest(cloudTaskId,date){return call('set_habit_quest',{p_task_id:cloudTaskId,p_date:date});}
+
 export async function getCloudPlayerState(){
   const client=await getClient();
   if(!client)throw new Error('Cloud is not configured.');

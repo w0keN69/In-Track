@@ -33,7 +33,6 @@ import {offlineNotes, settleMigrated} from '../../services/offline.js';
 import {inspectCloud, migrateLocalState} from '../../services/migration.js';
 import {saveCloudProfile} from '../../services/cloudSync.js';
 import {DEFAULT_TIME, loadReminder, reminderSupport, saveReminder, stopReminder} from '../../services/reminder.js';
-import {hasNewRules} from '../../services/schedule.js';
 import {THEMES, THEME_FAMILIES, getTheme, applyTheme} from '../theme.js';
 import {playerPortrait} from '../runner/avatar.js';
 
@@ -117,7 +116,7 @@ function settingsPage(page, ctx) {
     theme: () => themeSection(),
     reminder: () => reminderSection(ctx.auth),
     // everything about where your data lives, together on one page
-    cloud: () => cloudSection(ctx.auth, ctx.saveStatus) + (ctx.auth && !hasNewRules(ctx.s.data) ? waitingStep() : '')
+    cloud: () => cloudSection(ctx.auth, ctx.saveStatus) + (ctx.auth && ctx.s.data.rules !== 3 ? waitingStep(ctx.s.data.rules) : '')
       + migrationSection(ctx.auth) + backupSection()
   };
   return `
@@ -236,12 +235,15 @@ function cloudSection(auth, saveStatus) {
     </section>`;
 }
 
-/** Signed in to a database without the new rules (services/schedule.js). */
-function waitingStep() {
+/** Signed in to a database without the newest rules (services/schedule.js). */
+function waitingStep(rules) {
+  const [what, file] = rules === 1
+    ? ['Rest days, days per habit and the comeback bonus start', '2026-12-22_rest_days_and_quests.sql']
+    : ['The new daily quests, the weekly rival and the 30-times quest start', '2026-12-23_better_quests.sql'];
   return `
     <section class="card form" aria-label="Database step">
-      <p class="muted profile-text"><b>One database step is waiting.</b> Rest days, days per habit, the comeback bonus and coins for quests
-        start once the file <b>2026-12-22_rest_days_and_quests.sql</b> has been run in Supabase. Until then your account keeps the earlier rules.</p>
+      <p class="muted profile-text"><b>One database step is waiting.</b> ${what} once the file <b>${file}</b>
+        has been run in Supabase. Until then your account keeps the earlier rules.</p>
     </section>`;
 }
 
@@ -467,6 +469,7 @@ export const actions = {
       const moved = offlineNotes().focus.map(block => block.id); // their XP is part of what moves now
       const result = await migrateLocalState(auth, s.data, s.completed);
       settleMigrated(moved);
+      s.data.quests.moved = true; // quests paid so far are in the coins that moved
       console.info('In Track migration', result);
       await api.cloud.connect(); // from now on this device and the account belong together
       api.toast('Migration completed. History records restored: ' + Number(result.finalized?.restored_days || 0) + '.');
@@ -552,6 +555,7 @@ export const actions = {
     if (api.getAuth()) return api.toast('Sign out first. Reset only clears this device, not your cloud account.');
     if (!confirm('Reset all In Track data?')) return;
     api.store.replace(clone(defaultData), {});
+    api.store.get().data.rules = 3; // no account any more: the current rules (services/schedule.js)
     api.cloud.forget();
     api.save();
     api.render();

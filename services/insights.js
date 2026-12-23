@@ -19,6 +19,7 @@ import {
   dailyQuestProgress, weeklyQuestProgress, DAILY_BONUS, DAILY_QUEST_BONUS, WEEKLY_QUEST_BONUS, COMEBACK_BONUS, ACHIEVEMENTS
 } from './game.js';
 import {dueTasks, hasNewRules, isDue} from './schedule.js';
+import {QUEST_COINS, hasNewQuests, questGain, questProgress} from './quests.js';
 import {BODY_STAGES, bestStreak, bodyStage, rankModel, trainingPoints, formatDistance} from './runner.js';
 import {addDays, localDateKey, mondayOf} from '../utils/date.js';
 
@@ -256,14 +257,15 @@ export function nextGoal(data, completed, today = localDateKey()) {
   const open = tasks.filter(t => !completed[today + '_' + t.id]);
   const goals = [];
   const dayDone = data.lastDailyBonusDate === today || !open.length;
-  const quest = dailyQuestProgress(data, completed, today), questPays = hasNewRules(data) && !quest.paid;
+  const quest = dailyQuestProgress(data, completed, today), questPays = hasNewRules(data) && !hasNewQuests(data) && !quest.paid;
 
   if (!dayDone) {
     // The streak after finishing today, if it can still carry on.
     const streak = (streakPath(data, today).safe ? Number(data.streak) || 0 : 0) + 1;
     const week = weeklyQuestProgress(data, today);
-    const weekly = hasNewRules(data) && !week.paid && week.done + 1 >= week.target ? WEEKLY_QUEST_BONUS : 0;
-    const bonus = DAILY_BONUS + milestoneBonus(streak) + weekly + (questPays ? DAILY_QUEST_BONUS : 0);
+    const weekly = hasNewRules(data) && !hasNewQuests(data) && !week.paid && week.done + 1 >= week.target ? WEEKLY_QUEST_BONUS : 0;
+    const bonus = DAILY_BONUS + milestoneBonus(streak) + weekly + (questPays ? DAILY_QUEST_BONUS : 0)
+      + (hasNewQuests(data) ? questGain(data, {...completed, ...Object.fromEntries(open.map(t => [today + '_' + t.id, true]))}, today) : 0);
     goals.push({
       kind: 'day', steps: open.length,
       text: `${open.length} left for ${streak > 1 ? 'day ' + streak : 'a full day'}: +${bonus} coins`
@@ -273,6 +275,14 @@ export function nextGoal(data, completed, today = localDateKey()) {
   if (questPays && quest.target > quest.done) {
     const left = quest.target - quest.done;
     goals.push({kind: 'quest', steps: left, text: `${left} more for today's quest: +${DAILY_QUEST_BONUS} coins`});
+  }
+
+  if (hasNewQuests(data) && data.quests.day?.date === today) {
+    // The daily quest with the fewest habits to go. A focus block is not a habit, so it isn't counted here.
+    const near = data.quests.day.list.filter(q => !q.paid && q.kind !== 'focus')
+      .map(q => questProgress(data, completed, q, today)).filter(p => !p.reached)
+      .map(p => p.target - p.done).sort((a, b) => a - b)[0];
+    if (near) goals.push({kind: 'quest', steps: near, text: `${near} more for a daily quest: +${QUEST_COINS} coins`});
   }
 
   // Averages of what is still open (or of a whole day, once today is done).

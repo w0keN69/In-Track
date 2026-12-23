@@ -4,11 +4,13 @@
 // Without `days` it is planned every day, so older data keeps working unchanged.
 //
 // `data.rules` says which game rules count:
-//   2  the current rules: planned weekdays, rest days, comeback bonus, paid quests
+//   3  the current rules: as 2, with the quests of services/quests.js
+//   2  planned weekdays, rest days, comeback bonus, one daily and one weekly quest: signed in to an
+//      account whose database is waiting for supabase/2026-12-23_better_quests.sql
 //   1  signed in to an account whose database does not have them yet (the SQL file
 //      supabase/2026-12-22_rest_days_and_quests.sql has not been run): everything
 //      works as before, with every habit planned every day
-// Signed out it is always 2. Signed in, the account's own answer decides.
+// Signed out it is always 3. Signed in, the account's own answer decides.
 
 import {addDays, mondayOf, weekdayOf} from '../utils/date.js';
 

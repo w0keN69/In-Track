@@ -25,7 +25,8 @@ import {
   comeback, indexChecks, lastWeekRecap, newMoments, nextGoal, progressState, taskStats
 } from '../../services/insights.js';
 import {levelUpOffer, stayAtLevel} from '../../services/coach.js';
-import {toggleCloudTask, applyPlayer, payAchievements} from '../../services/cloudLink.js';
+import {toggleCloudTask, applyPlayer, payAchievements, pushQuests} from '../../services/cloudLink.js';
+import {HABIT_TIMES} from '../../services/quests.js';
 import {noteCheck, offlineNotes, settleCheck} from '../../services/offline.js';
 import {saveState} from '../../services/storage.js';
 import {dueTasks, isDue} from '../../services/schedule.js';
@@ -360,15 +361,18 @@ function celebrate(api, before, pay) {
   }
   const names = {achievement: 'Achievement', milestone: 'Milestone'};
   const news = moments.map(m => (names[m.kind] || 'New') + ': ' + m.title);
-  if (pay.questBonus) news.unshift('Daily quest done: +' + pay.questBonus + ' coins');
+  if (pay.questBonus > 0) news.unshift('Daily quest done: +' + pay.questBonus + ' coins');
+  if (pay.weeklyBonus > 0) news.unshift('You beat your rival: +' + pay.weeklyBonus + ' coins');
+  if (pay.habitBonus > 0) news.unshift(HABIT_TIMES + ' times done: +' + pay.habitBonus + ' coins and a medal');
   if (pay.comebackBonus) news.unshift('Comeback bonus: +' + pay.comebackBonus + ' coins');
   if (news.length) api.toast(news.join(' · '));
 }
 
 /** The extra coins a check-off can pay: as named by the game rules, and by the cloud's complete_task. */
-const BONUSES = ['dayBonus', 'streakBonus', 'questBonus', 'weeklyBonus', 'comebackBonus'];
+const BONUSES = ['dayBonus', 'streakBonus', 'questBonus', 'weeklyBonus', 'habitBonus', 'comebackBonus'];
 const CLOUD_BONUSES = {
-  dayBonus: 'daily_bonus', streakBonus: 'streak_bonus', questBonus: 'quest_bonus', weeklyBonus: 'weekly_bonus', comebackBonus: 'comeback_bonus'
+  dayBonus: 'daily_bonus', streakBonus: 'streak_bonus', questBonus: 'quest_bonus', weeklyBonus: 'weekly_bonus',
+  habitBonus: 'habit_bonus', comebackBonus: 'comeback_bonus'
 };
 
 /** `pay` for celebrate(): `coins` in total, of which `bonus(name)` were extras; the rest is the habit's own reward. */
@@ -439,6 +443,7 @@ async function toggleInCloud(api, id) {
     await api.cloud.run(async session => {
       // A habit added a moment ago has to exist in the cloud before it can be checked.
       await api.cloud.pushContent(session);
+      await pushQuests(session, api.store); // so the account knows what this check-off can finish
       const live = findTask(api.store.get().data, id);
       if (!live || !(key in offlineNotes().checks)) return; // deleted, or already sent by connect()
       const {result, player} = await toggleCloudTask(session, live, today, wanted);

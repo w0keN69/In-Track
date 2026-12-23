@@ -4,7 +4,7 @@
 
 **[Open In Track](https://w0ken69.github.io/productivity-rpg/)** in your phone's browser. To use it like an app, choose "Add to Home Screen" or "Install app" in the browser menu.
 
-![Four screens of In Track: Today, Quests, Shop and Progress](docs/images/screens.png)
+![Four screens of In Track: Today, Quests, Shop and Progress](docs/images/screens.webp)
 
 ## Don't settle for a little better. Become the best version of you.
 

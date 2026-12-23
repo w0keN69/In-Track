@@ -42,8 +42,9 @@ function draw(picture) {
   if (g.roundRect) g.roundRect(EDGE, top, sceneWidth, sceneHeight, 36);
   else g.rect(EDGE, top, sceneWidth, sceneHeight);
   g.clip();
-  g.imageSmoothingEnabled = false;
-  g.drawImage(sceneStill(picture.look, picture.stage), EDGE, top, sceneWidth, sceneHeight);
+  const scene = sceneStill(picture.look, picture.stage);
+  g.imageSmoothingEnabled = scene.width > SCENE_W;      // a finer scene (detailed shoes) barely grows, so smooth it
+  g.drawImage(scene, EDGE, top, sceneWidth, sceneHeight);
   g.restore();
 
   // Without the row of days there is room for a larger headline.

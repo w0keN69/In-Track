@@ -6,6 +6,8 @@
 //   characterStrip(a, look, stage, gear) canvas with the 6 run frames side by side, each
 //                                  FRAME_W x FRAME_H like the old sprite sheets
 //                                  (shadow + trail + runner), or null before loading
+//   characterDetail(...)           the same runner, DETAIL times finer, wearing shoes in full detail;
+//                                  null when the shoes have no picture of their own
 //   itemSprite(a, look, stage, gear, tags)  one item of the gear on its own
 //   characterThumb(a, opts)        data: URL of one still frame (whole body or head),
 //                                  for the creator's option tiles; '' before loading
@@ -20,6 +22,7 @@ import {dressGear, BAREFOOT} from '../../services/gear.js';
 import {activeLook, bodyStage, normalizeRunner, trainingPoints} from '../../services/runner.js';
 import {TAG, hatHides, paintHat, paintGlasses, kitPattern, reshapeShoes} from './gearArt.js';
 import {paintHeld} from './holdArt.js';
+import {DETAIL, isDetailed, loadShoePictures, shoePicture, footPose, aboveGround, drawShoe} from './shoeDetail.js';
 
 const BASE = new URL('../../public/runner/parts/', import.meta.url).href;   // works from any page URL
 export const FRAME_W = 140;   // same cell as the old sheets (trail room + runner)
@@ -50,6 +53,7 @@ export function loadParts() {
         g.drawImage(img, 0, 0);
         layers.set(name, {px: g.getImageData(0, 0, c.width, c.height).data, width: c.width, box});
       }));
+      await loadShoePictures(loadImage, new URL('../../', import.meta.url));
       manifest = m;
       for (const fn of listeners) fn();
       listeners.clear();
@@ -86,6 +90,9 @@ function loadImage(src) {
 
 const SHOE_PARTS = new Set(['shoe', 'sole', 'shoeStripe', 'spike']);
 
+/** Which part of the body is in front of which: far arm, far leg, body, near leg, everything else. */
+const depthOf = name => name === 'armFar' ? 1 : name.startsWith('legFar') ? 2 : /^(torso|waist)/.test(name) ? 3 : name.startsWith('legNear') ? 4 : 5;
+
 /** Colour lookup for a dressed character: palette[materialNumber][tone] = [r, g, b]. */
 function palette(a) {
   const colours = materialColours(a);
@@ -96,9 +103,11 @@ function palette(a) {
  * Draw frame k of a dressed character into a 96x96 RGBA buffer.
  * Same order as the art script, then the dark outline round the whole runner.
  * `gear` = {shoes, kits, glasses, hats, holdables} ids from services/gear.js (or null).
- * Returns {rgba, tag}: tag marks the pixels of shoes, hat, glasses and what is held (TAG).
+ * Returns {rgba, tag, depth, feet}: tag marks the pixels of shoes, hat, glasses and
+ * what is held (TAG), depth what is in front (depthOf), feet how each foot stands.
+ * With `noShoes` the shoes are left out, for characterDetail to add.
  */
-function composeFrame(a, stage, k, pal, gear) {
+function composeFrame(a, stage, k, pal, gear, noShoes = false) {
   const rgba = new Uint8ClampedArray(CELL * CELL * 4);
   const solid = new Uint8Array(CELL * CELL);
   const head = new Uint8Array(CELL * CELL);
@@ -107,6 +116,9 @@ function composeFrame(a, stage, k, pal, gear) {
   const sole = new Uint8Array(CELL * CELL);
   const top = new Uint8Array(CELL * CELL);      // the runner's top, for kit patterns
   const tones = new Uint8Array(CELL * CELL);
+  const depth = new Uint8Array(CELL * CELL);
+  const feet = {[TAG.shoeFar]: {sole: [], ankle: []}, [TAG.shoeNear]: {sole: [], ankle: []}};
+  let part = 0;                                 // depth of the layer being drawn
   const bare = gear?.shoes === BAREFOOT;
   const tuckAbove = hatHides(gear?.hats);       // hair under a hat
   const [fx, fy] = manifest.anchors[k];
@@ -121,11 +133,13 @@ function composeFrame(a, stage, k, pal, gear) {
     rgba[i * 4] = rgb[0]; rgba[i * 4 + 1] = rgb[1]; rgba[i * 4 + 2] = rgb[2]; rgba[i * 4 + 3] = 255;
     solid[i] = 1;
     tag[i] = mark;
+    depth[i] = part;
     leg[i] = sole[i] = top[i] = 0;
   };
   const colourOf = c => named[c] || [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
 
   for (const [name, label] of layerPlan(a, stage)) {
+    part = depthOf(name);
     if (name === 'FACE') {
       const open = manifest.mouthOpen[k];
       for (const d of faceDots(a, fx, fy, open, (x, y) => x >= 0 && y >= 0 && x < CELL && y < CELL && head[y * CELL + x] === 1)) put(d.x, d.y, colourOf(d.c));
@@ -149,6 +163,11 @@ function composeFrame(a, stage, k, pal, gear) {
         if (!layer.px[src + 3]) continue;
         const material = manifest.materials[layer.px[src] - 1], toneNo = layer.px[src + 1];
         const isShoe = SHOE_PARTS.has(material);
+        if (noShoes && side) {
+          if (material === 'sole') feet[side].sole.push([bx + x, by + y]);
+          if (material === 'shoe') feet[side].ankle.push([bx + x, by + y]);
+          if (isShoe) continue;
+        }
         if (bare && isShoe && material !== 'shoe') continue;     // a bare foot has no sole
         if (tuckAbove !== null && name === 'hair' && by + y < fy + tuckAbove && bx + x > fx - 11) continue;
         const tone = bare && isShoe ? skin[toneNo] : pal[layer.px[src]]?.[toneNo];
@@ -165,7 +184,14 @@ function composeFrame(a, stage, k, pal, gear) {
   }
 
   paintKit(kitPattern(gear?.kits), rgba, top, tones, k);
-  if (gear?.shoes) reshapeShoes(gear.shoes, {size: CELL, solid, tag, leg, sole, tones, put}, k);
+  if (gear?.shoes && !noShoes) reshapeShoes(gear.shoes, {size: CELL, solid, tag, leg, sole, tones, put}, k);
+
+  // Without the shoe, a single dot of the foot can be left floating: take it away.
+  if (noShoes) {
+    for (let i = CELL; i < solid.length - CELL; i++) {
+      if (solid[i] && !solid[i - 1] && !solid[i + 1] && !solid[i - CELL] && !solid[i + CELL]) solid[i] = rgba[i * 4 + 3] = 0;
+    }
+  }
 
   // outline: every empty pixel next to the runner (4 neighbours) becomes ink
   for (let y = 0; y < CELL; y++) {
@@ -174,10 +200,11 @@ function composeFrame(a, stage, k, pal, gear) {
       if (solid[i]) continue;
       if ((x > 0 && solid[i - 1]) || (x < CELL - 1 && solid[i + 1]) || (y > 0 && solid[i - CELL]) || (y < CELL - 1 && solid[i + CELL])) {
         rgba[i * 4] = INK[0]; rgba[i * 4 + 1] = INK[1]; rgba[i * 4 + 2] = INK[2]; rgba[i * 4 + 3] = 255;
+        depth[i] = Math.max(...[i - 1, i + 1, i - CELL, i + CELL].map(n => solid[n] ? depth[n] : 0));
       }
     }
   }
-  return {rgba, tag};
+  return {rgba, tag, depth, feet};
 }
 
 /** Colour the runner's top with a kit pattern, keeping the shading of the art. */
@@ -299,6 +326,72 @@ export function characterStrip(avatar, look = 'rookie', stage = 0, gear = null) 
   return remember(stripCache, key, strip);
 }
 
+// Detailed runners are large pictures, so only the last few are kept.
+const detailCache = new Map();
+const DETAIL_MAX = 3;
+const FLOOR = 93;                                // the lowest row a shoe may touch
+
+/** An empty canvas of w x h runner pixels, DETAIL times finer; its context counts in runner pixels. */
+function fineCanvas(w, h) {
+  const c = document.createElement('canvas');
+  c.width = w * DETAIL;
+  c.height = h * DETAIL;
+  const g = c.getContext('2d');
+  g.scale(DETAIL, DETAIL);
+  g.imageSmoothingEnabled = false;
+  return [c, g];
+}
+
+/** One detailed shoe on its foot, without the parts hidden behind the body. `side` = TAG.shoeNear or shoeFar. */
+function fineShoe(id, side, {depth, feet}, hide = true) {
+  const pose = footPose(feet[side].sole, feet[side].ankle);
+  if (!pose) return null;
+  const [c, g] = fineCanvas(CELL, CELL);
+  drawShoe(g, id, aboveGround(pose, id, FLOOR));
+  if (side === TAG.shoeFar) {                   // in the shade, like the rest of that leg
+    g.globalCompositeOperation = 'source-atop';
+    g.fillStyle = 'rgba(48,10,22,0.42)';
+    g.fillRect(0, 0, CELL, CELL);
+  }
+  if (hide) {
+    g.globalCompositeOperation = 'destination-out';
+    g.fillStyle = '#000';
+    const own = depthOf(side === TAG.shoeFar ? 'legFar' : 'legNear');
+    for (let i = 0; i < depth.length; i++) if (depth[i] > own) g.fillRect(i % CELL, Math.floor(i / CELL), 1, 1);
+  }
+  return c;
+}
+
+/**
+ * The runner with shoes in full detail: a canvas of 3 x 2 frames, each
+ * FRAME_W x FRAME_H runner pixels and DETAIL times finer. null when the shoes
+ * have no picture (then characterStrip is all there is).
+ */
+export function characterDetail(avatar, look = 'rookie', stage = 0, gear = null) {
+  const id = gear?.shoes;
+  if (!manifest || !isDetailed(id) || !shoePicture(id)) return null;
+  const a = dressGear(dressFor(avatar, look), gear);
+  const key = JSON.stringify([a, stage, paintedGear(gear)]);
+  const known = detailCache.get(key);
+  if (known) return known;
+  const pal = palette(a);
+  const [c, g] = fineCanvas(FRAME_W * 3, FRAME_H * 2);
+  for (let k = 0; k < FRAMES; k++) {
+    const frame = composeFrame(a, stage, k, pal, gear, true);
+    const [one, f] = fineCanvas(FRAME_W, FRAME_H);
+    drawTrail(f, 0, a.trail, k, frame.rgba);
+    f.drawImage(frameCanvas(frame.rgba), PAD, 0);
+    for (const side of [TAG.shoeFar, TAG.shoeNear]) {
+      const shoe = fineShoe(id, side, frame);
+      if (shoe) f.drawImage(shoe, PAD, 0, CELL, CELL);
+    }
+    g.drawImage(one, k % 3 * FRAME_W, Math.floor(k / 3) * FRAME_H, FRAME_W, FRAME_H);
+  }
+  detailCache.set(key, c);
+  if (detailCache.size > DETAIL_MAX) detailCache.delete(detailCache.keys().next().value);
+  return c;
+}
+
 /** data: URL of a strip (for CSS backgrounds, e.g. Locker tiles), or '' before loading. */
 export function characterStripUrl(avatar, look, stage) {
   const strip = characterStrip(avatar, look, stage);
@@ -309,13 +402,17 @@ export function characterStripUrl(avatar, look, stage) {
 
 /**
  * One item on its own, cut out of frame `frame` with its outline, as a
- * CELL x CELL canvas. `tag` says which (TAG). Used to put items on and for Shop tiles.
+ * CELL x CELL canvas (finer for shoes in full detail). `tag` says which (TAG). Used to put items on and for Shop tiles.
  */
 export function itemSprite(avatar, look, stage, gear, tag, frame = 0) {
   if (!manifest) return null;
   const a = dressGear(dressFor(avatar, look), gear);
   const key = JSON.stringify(['item', a, stage, paintedGear(gear), tag, frame]);
   if (stripCache.has(key)) return stripCache.get(key);
+  if ((tag === TAG.shoeNear || tag === TAG.shoeFar) && isDetailed(gear?.shoes) && shoePicture(gear.shoes)) {
+    const fine = fineShoe(gear.shoes, tag, composeFrame(a, stage, frame, palette(a), gear, true));
+    if (fine) return remember(stripCache, key, fine);
+  }
   const {rgba, tag: tags} = composeFrame(a, stage, frame, palette(a), gear);
   const out = new Uint8ClampedArray(rgba.length);
   const isInk = i => rgba[i * 4 + 3] && INK.every((v, n) => rgba[i * 4 + n] === v);

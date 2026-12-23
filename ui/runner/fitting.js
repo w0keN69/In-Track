@@ -113,6 +113,12 @@ export const fitting = {
     return withSlot(play.slot, play.slot === 'shoes' ? BAREFOOT : null);
   },
 
+  /** Every pair of shoes in the picture now, also while they are being changed. */
+  shoes: () => play?.slot === 'shoes' ? [play.from, play.to] : [worn.shoes],
+
+  /** True while the camera is close, so the picture is shown larger than it is. */
+  close: () => camera.zoom > 2,
+
   trail: () => ({id: trail.id, grow: outCubic(clamp(trail.grow))}),
 
   speed(normal) {
@@ -176,7 +182,7 @@ export const fitting = {
           if (!art) continue;
           const away = 1 - (off ? q : outBack(q));
           g.globalAlpha = clamp(q * 3);
-          g.drawImage(art, Math.round(x + p.dx * away), Math.round(y + p.dy * away));
+          g.drawImage(art, Math.round(x + p.dx * away), Math.round(y + p.dy * away), CELL, CELL);
           g.globalAlpha = 1;
         }
       }

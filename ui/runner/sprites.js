@@ -15,7 +15,7 @@
 //   faces right; the left PAD pixels of the cell are room for a trail (Pro, Blaze).
 //   The feet touch the ground on row GROUND_Y of the cell.
 
-import {characterStrip, characterStripUrl, whenPartsReady} from './avatar.js';
+import {characterDetail, characterStrip, characterStripUrl, whenPartsReady} from './avatar.js';
 
 export const SPRITE = {
   FRAME_W: 140,
@@ -50,14 +50,15 @@ export function setPreview(avatar) { preview = avatar || null; }
 /**
  * What to draw for one runner: {img, sx, sy} where (sx, sy) is the top-left
  * of frame 0 in img; frame k is at sx + k * FRAME_W. `ready` is false until
- * img can be drawn. `gear` is what they wear on top of the look; the creator's preview
+ * img can be drawn. With `detail`, `fine` is the finer picture for shoes that have one
+ * (characterDetail in avatar.js), else null. `gear` is what they wear on top of the look; the creator's preview
  * wears none, so your own choices stay visible. `onReady` runs once when a still-loading picture arrives.
  */
-export function runnerSource(look, stage = 0, {usePreview = false, gear = worn, onReady} = {}) {
+export function runnerSource(look, stage = 0, {usePreview = false, gear = worn, detail = false, onReady} = {}) {
   const who = usePreview ? (preview || character) : character;
   if (who) {
     const strip = characterStrip(who, look, stage, usePreview ? null : gear);
-    if (strip) return {img: strip, sx: 0, sy: 0, ready: true};
+    if (strip) return {img: strip, sx: 0, sy: 0, ready: true, fine: detail && !usePreview ? characterDetail(who, look, stage, gear) : null};
     if (onReady) whenPartsReady(onReady);
   }
   const img = sheetImage(look, onReady);

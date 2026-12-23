@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {access, readFile} from 'node:fs/promises';
+import {SHOES, footPose, aboveGround} from '../ui/runner/shoeDetail.js';
 import {GEAR, PICTURES, SLOTS, TIERS, BAREFOOT, canBuy, cleanOwned, cleanWorn, dressGear, gearIn, gearItem, noGear} from '../services/gear.js';
 import {FIELD_KIND, defaultAvatar, dressFor, setAvatarField} from '../services/avatar.js';
 import {GRIP, paintHeld} from '../ui/runner/holdArt.js';
@@ -33,6 +34,29 @@ test('drawn pictures belong to an item, exist and are saved for offline use', as
     await access(new URL('../' + path, import.meta.url));
     assert.ok(sw.includes(`'./${path}'`), path);
   }
+});
+
+test('shoes worn in full detail belong to an item and are saved for offline use', async () => {
+  const sw = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
+  for (const [id, {src}] of Object.entries(SHOES)) {
+    assert.equal(gearItem(id)?.slot, 'shoes', id);
+    await access(new URL('../' + src, import.meta.url));
+    assert.ok(sw.includes(`'./${src}'`), src);
+  }
+});
+
+test('a detailed shoe follows the foot and stays on the ground', () => {
+  const sole = Array.from({length: 10}, (_, i) => [20 + i, 90]);
+  const flat = footPose(sole, [[21, 84], [22, 84]]);
+  assert.ok(Math.abs(flat.angle) < 1e-9);
+  assert.deepEqual([flat.x, flat.y], [25, 91]);              // middle of the foot, under the sole
+  const down = footPose(Array.from({length: 10}, (_, i) => [40, 60 + i]), [[34, 61]]);
+  assert.ok(Math.abs(down.angle - Math.PI / 2) < 1e-9);      // toes pointing down
+  assert.equal(footPose([], []), null);
+
+  assert.equal(aboveGround(flat, 'emberhigh', 93), flat);
+  const tilted = aboveGround({x: 0, y: 92, angle: 0.5}, 'emberhigh', 93);
+  assert.ok(tilted.y + Math.sin(0.5) * SHOES.emberhigh.length / 2 <= 93 + 1e-9);
 });
 
 test('gear only changes character fields that exist, to allowed values', () => {

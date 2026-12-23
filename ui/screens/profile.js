@@ -135,7 +135,8 @@ function settingsPage(page, ctx) {
 }
 
 /**
- * Top card: your runner's face, your name with its Save button, level and local/cloud status.
+ * Top card: your runner's face, your name (tap it to change it), level and
+ * local/cloud status, with a small Save button in the corner.
  * The name field's id stays fixed so focus and what you typed survive a re-render.
  */
 function heroCard(d, completed, auth) {
@@ -151,16 +152,12 @@ function heroCard(d, completed, auth) {
         <span class="profile-avatar-edit" aria-hidden="true">${icon('edit', 14)}</span>
       </button>
       <div class="profile-hero-text">
-        <input class="field profile-name" id="profileName" name="name" maxlength="40" autocomplete="nickname"
+        <input class="profile-name" id="profileName" name="name" maxlength="40" autocomplete="nickname"
           enterkeyhint="done" value="${esc(name)}" placeholder="Your name" aria-label="Your name">
-        <div class="profile-hero-foot">
-          <div class="profile-hero-info">
-            <p class="profile-level">Level ${esc(p.level)} · ${esc(p.xp)} XP</p>
-            <p class="muted profile-where">${auth ? esc(email) : 'Local profile'}</p>
-          </div>
-          <button type="submit" class="pill-btn solid profile-save">Save</button>
-        </div>
+        <p class="profile-level">Level ${esc(p.level)} · ${esc(p.xp)} XP</p>
+        <p class="muted profile-where">${auth ? esc(email) : 'Local profile'}</p>
       </div>
+      <button type="submit" class="icon-btn profile-save" aria-label="Save profile">${icon('save', 22)}</button>
     </form>`;
 }
 

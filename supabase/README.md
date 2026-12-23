@@ -24,7 +24,7 @@ Flow:
 
 ## Updates to run (22 December 2026)
 
-Export a backup first: In Track > Profile > Backup & data > Export. Until step 1 is done, a signed-in app keeps working with the old rules and says so under Profile > Cloud account.
+Export a backup first: In Track > Profile > Cloud & backup > Export. Until step 1 is done, a signed-in app keeps working with the old rules and says so under Profile > Cloud & backup.
 
 ### Step 1: rest days, chosen weekdays, comeback bonus and quest coins
 

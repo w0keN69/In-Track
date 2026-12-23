@@ -9,12 +9,15 @@
 //   itemSprite(a, look, stage, gear, tags)  one item of the gear on its own
 //   characterThumb(a, opts)        data: URL of one still frame (whole body or head),
 //                                  for the creator's option tiles; '' before loading
+//   playerPortrait(data, completed) the profile picture: data: URL of the player's own head,
+//                                  wearing what they wear now; '' without a character
 //
 // Results are cached by the character's settings, so calling these on every
 // render is cheap. Nothing here touches saved data.
 
 import {dressFor, layerPlan, tonesFor, materialColours, faceDots, glassesDots, INK} from '../../services/avatar.js';
 import {dressGear, BAREFOOT} from '../../services/gear.js';
+import {activeLook, bodyStage, normalizeRunner, trainingPoints} from '../../services/runner.js';
 import {TAG, hatHides, paintHat, paintGlasses, kitPattern, reshapeShoes} from './gearArt.js';
 
 const BASE = new URL('../../public/runner/parts/', import.meta.url).href;   // works from any page URL
@@ -343,5 +346,38 @@ export function characterThumb(avatar, {look = 'rookie', stage = 2, frame = 0, c
   // thumbs are many and small: keep more of them
   thumbCache.set(key, url);
   if (thumbCache.size > 400) thumbCache.delete(thumbCache.keys().next().value);
+  return url;
+}
+
+const PORTRAIT = 34;          // square cut round the head, in art pixels
+const PORTRAIT_HAT = 40;      // a little wider with a Shop hat on, so horns and crowns fit
+const PORTRAIT_ZOOM = 4;      // enlarged with hard pixels, so it stays sharp at any size on screen
+
+/**
+ * The player's profile picture, as a data: URL: their character's head with the
+ * rank look and the Shop gear that is on, just like the runner on Today.
+ * Used by the Profile card and the Profile tab, so both always match.
+ * '' when there is no character yet or the art has not loaded.
+ */
+export function playerPortrait(data, completed) {
+  const runner = normalizeRunner(data?.runner);
+  if (!runner.avatar) return '';
+  if (!manifest) { loadParts(); return ''; }
+  const look = activeLook({...data, runner}), gear = runner.worn, frame = 0;
+  const stage = bodyStage(trainingPoints(data, completed));   // the face gets leaner with training
+  const a = dressGear(dressFor(runner.avatar, look), gear);
+  const key = JSON.stringify(['portrait', a, stage, paintedGear(gear)]);
+  if (thumbCache.has(key)) return thumbCache.get(key);
+  const {rgba} = composeFrame(a, stage, frame, palette(a), gear);
+  const [fx, fy] = manifest.anchors[frame];
+  const c = document.createElement('canvas');
+  const size = gear.hats ? PORTRAIT_HAT : PORTRAIT;
+  c.width = c.height = size * PORTRAIT_ZOOM;
+  const g = c.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  g.setTransform(PORTRAIT_ZOOM, 0, 0, PORTRAIT_ZOOM, 0, 0);
+  g.drawImage(frameCanvas(rgba), size / 2 - fx, size / 2 + 2 - fy);
+  const url = c.toDataURL('image/png');
+  thumbCache.set(key, url);
   return url;
 }

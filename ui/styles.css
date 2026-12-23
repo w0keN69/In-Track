@@ -63,8 +63,8 @@
   --shout-soft: #F5F0EB;
   --shout-best: #FFD15C;
   --shout-edge: #3A0805;
-  --gear-wall: #5A0C08;                    /* behind the items in the Shop */
-  --gear-floor: #B8320F;
+  --scene-wall: #5A0C08;                    /* behind Shop items and profile pictures */
+  --scene-floor: #B8320F;
 
   --danger: #FF5A4A;
   --danger-ink: #FF8A7E;
@@ -1124,6 +1124,21 @@ select.field {
 }
 .tab.active .tab-avatar { background: var(--accent-fill); color: #fff; }
 
+/* ...or their runner's face, once they have made one (same sunset backdrop as the Profile card). */
+.tab-avatar.has-runner {
+  width: 30px;
+  height: 30px;
+  margin: -3px 0 -1px;
+  overflow: hidden;
+  background: linear-gradient(var(--scene-wall) 0 70%, var(--scene-floor) 70%);
+  box-shadow: 0 0 0 1.5px var(--muted);
+}
+.tab-avatar.has-runner img { display: block; width: 100%; height: 100%; }
+.tab.active .tab-avatar.has-runner {
+  background: linear-gradient(var(--scene-wall) 0 70%, var(--scene-floor) 70%);
+  box-shadow: 0 0 0 2px var(--accent-ink);
+}
+
 /* Badge pinned to the top-right of a tab icon (e.g. coins on Shop). */
 .tab .badge {
   position: absolute;
@@ -1632,7 +1647,7 @@ select.field {
   overflow: hidden;
   margin-bottom: 6px;
   border-radius: var(--r-sm);
-  background: linear-gradient(var(--gear-wall) 0 62%, var(--gear-floor) 62%);
+  background: linear-gradient(var(--scene-wall) 0 62%, var(--scene-floor) 62%);
   color: #fff;
 }
 .gear-art img { image-rendering: pixelated; }
@@ -2090,7 +2105,7 @@ html[data-theme="blaze"] .tab.home.active .tab-glyph { color: var(--base); }
   position: relative;
   overflow: hidden;
   border-radius: var(--r-md);
-  background: var(--gear-wall);
+  background: var(--scene-wall);
   aspect-ratio: 16 / 9;
 }
 .runner-canvas {
@@ -2575,8 +2590,8 @@ html[data-theme^="white-"] {
   --shout-soft: #16181D;
   --shout-best: var(--main);
   --shout-edge: #FFFFFF;
-  --gear-wall: var(--deep);
-  --gear-floor: var(--main);
+  --scene-wall: var(--deep);
+  --scene-floor: var(--main);
   --card: #FFFFFF;
   --text: #16181D;
   --ink-rgb: 22, 24, 29;
@@ -2762,8 +2777,8 @@ html[data-theme^="dark-"] {
   --shout-soft: var(--text);
   --shout-best: var(--amber);
   --shout-edge: var(--base);
-  --gear-wall: var(--card-3);
-  --gear-floor: var(--deep);
+  --scene-wall: var(--card-3);
+  --scene-floor: var(--deep);
   --focus: rgba(var(--amber-rgb), .7);
   --page-glow: radial-gradient(120% 50% at 50% -8%, rgba(var(--main-rgb), .28) 0%, rgba(var(--main-rgb), 0) 65%);
   --hero-bar: linear-gradient(90deg, var(--glow), var(--amber));
@@ -3001,7 +3016,7 @@ html[data-theme="dark-purple"] {
   height: 56px;
   overflow: hidden;
   border-radius: 10px;
-  background: linear-gradient(#5A0C08 0 70%, #B8320F 70%);
+  background: linear-gradient(var(--scene-wall) 0 70%, var(--scene-floor) 70%);
 }
 .creator-art img {
   display: block;
@@ -3112,13 +3127,11 @@ html[data-theme="dark-purple"] {
 
 /* Profile: your runner's face in the avatar circle */
 .profile-avatar { position: relative; }
-.profile-avatar.has-runner { overflow: visible; background: linear-gradient(#5A0C08 0 70%, #B8320F 70%); }
+.profile-avatar.has-runner { overflow: visible; background: linear-gradient(var(--scene-wall) 0 70%, var(--scene-floor) 70%); }
 .profile-avatar.has-runner img {
   width: 100%;
   height: 100%;
   border-radius: 50%;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
 }
 .profile-avatar-edit {
   position: absolute;

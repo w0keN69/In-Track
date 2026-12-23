@@ -1,4 +1,5 @@
-// Sunset stadium scene drawn on a <canvas>, pixel-art style.
+// Stadium scene drawn on a <canvas>, pixel-art style. Its colours follow the
+// theme the player picked (ui/runner/tracks.js).
 //
 // The scene is drawn at a small fixed size (SCENE_W x SCENE_H) and the canvas
 // is stretched with CSS `image-rendering: pixelated`, so pixels stay sharp.
@@ -19,12 +20,13 @@
 // scenes show the runner jogging.
 //
 // Depth comes from flat strips that scroll at different speeds (far = slow,
-// near = fast). Each strip is drawn once at start-up and then copied with one
+// near = fast). Each strip is drawn once per track and then copied with one
 // drawImage per frame, which keeps low-end phones smooth. The sprint zoom is a
 // CSS transform on the canvas, so the pixels stay crisp and it costs no drawing.
 
 import {SPRITE, runnerSource, wornGear} from './sprites.js';
 import {fitting, HOLD_FRAME} from './fitting.js';
+import {trackFor} from './tracks.js';
 import {drawGearTrail} from './trails.js';
 import {currentRaceSample, currentRival, currentSprint, raceElapsed, raceTick} from './race.js';
 import {sprintLevel, cameraFor, rivalOffset, ease, addDust, stepDust, speedLines} from './effects.js';
@@ -55,7 +57,7 @@ export function cheerRunner() {
 }
 
 const scenes = new Map();   // scene name -> {scroll, frameClock, frame, tick, level, puffs, rivalClock, rivalX}
-let layers = null;          // pre-drawn static pieces (built once)
+let art = null;             // pre-drawn pieces in the colours of the track now shown, see trackArt()
 let running = false;
 let lastTime = 0;           // when the scenes were last drawn
 
@@ -241,8 +243,6 @@ function zoomCanvas(canvas, zoom) {
 // Drawing
 // ---------------------------------------------------------------------------
 
-const SKY = ['#3A0805', '#5A0C08', '#8B0F0A', '#B82410', '#E8380D', '#F26B1D', '#F58A1F', '#F5A623', '#FFC46B'];
-const CROWD = ['#8B0F0A', '#F26B1D', '#2A0604', '#F5A623', '#B82410', '#3A0805', '#E6E0D6'];
 const SUN = {x: 168, y: 58, r: 26};
 
 // Scroll speed of each strip compared with the runner's lane (1). Far = slow, near = fast.
@@ -292,9 +292,23 @@ function drawStrip(g, strip, scroll, y) {
   g.drawImage(strip.canvas, -(Math.floor(scroll) % strip.period), y);
 }
 
-/** Build every part that never changes, once. */
-function buildLayers() {
-  // Sky bands from deep red to gold with a dithered edge, then the striped sun.
+/**
+ * Everything drawn in advance for the theme's track. Kept until another theme is
+ * picked, so only one set is ever in memory.
+ */
+function trackArt() {
+  const colors = trackFor(document.documentElement.dataset.theme);
+  if (art?.colors !== colors) {
+    art = {colors, layers: buildLayers(colors), shadows: new WeakMap(), ghosts: new WeakMap()};
+  }
+  return art;
+}
+
+/** Build every part of the stadium that never changes, in the given track colours. */
+function buildLayers(colors) {
+  const {sky: SKY, crowd: CROWD, skyline: city, roof, stand, boards: ads, lane: rubber, fans: people} = colors;
+
+  // Sky bands with a dithered edge, then the striped sun.
   const sky = makeCanvas(SCENE_W, HORIZON);
   const g = sky.getContext('2d');
   const bh = HORIZON / SKY.length;
@@ -307,20 +321,20 @@ function buildLayers() {
       for (let x = 0; x < SCENE_W; x += 4) px(g, x + 1, y1 - 2, next);
     }
   });
-  for (const [rr, col] of [[SUN.r + 10, '#F7B24A'], [SUN.r + 5, '#FFC46B']]) {
+  for (const [rr, col] of [[SUN.r + 10, colors.halo[0]], [SUN.r + 5, colors.halo[1]]]) {
     for (let y = SUN.y - rr; y < SUN.y + rr; y++) {
       for (let x = SUN.x - rr; x < SUN.x + rr; x++) {
         if ((x - SUN.x) ** 2 + (y - SUN.y) ** 2 < rr * rr && (x + y) % 2 === 0) px(g, x, y, col);
       }
     }
   }
-  disc(g, SUN.x, SUN.y, SUN.r, '#FFD98A');
-  disc(g, SUN.x, SUN.y, SUN.r - 5, '#FFEDC2');
+  disc(g, SUN.x, SUN.y, SUN.r, colors.sun[0]);
+  disc(g, SUN.x, SUN.y, SUN.r - 5, colors.sun[1]);
   for (let k = 0, y = SUN.y + 2; y < SUN.y + SUN.r; y += 5, k++) {
     // retro slats across the lower half of the sun
     for (let x = SUN.x - SUN.r; x <= SUN.x + SUN.r; x++) {
       for (let yy = y; yy <= y + 1 + Math.floor(k / 2); yy++) {
-        if ((x - SUN.x) ** 2 + (yy - SUN.y) ** 2 <= SUN.r * SUN.r) px(g, x, yy, '#F58A1F');
+        if ((x - SUN.x) ** 2 + (yy - SUN.y) ** 2 <= SUN.r * SUN.r) px(g, x, yy, colors.slats);
       }
     }
   }
@@ -331,10 +345,10 @@ function buildLayers() {
     for (let x = 0; x < w;) {
       const bw = 8 + Math.floor(rnd() * 14);
       const bh2 = 7 + Math.floor(rnd() * 13);
-      px(k, x, 24 - bh2, '#A8260F', bw, bh2);
-      px(k, x, 24 - bh2, '#C93A14', bw, 1);                 // sunlit roof edge
+      px(k, x, 24 - bh2, city.wall, bw, bh2);
+      px(k, x, 24 - bh2, city.edge, bw, 1);                // sunlit roof edge
       for (let wy = 24 - bh2 + 3; wy < 22; wy += 4) {
-        for (let wx = x + 2; wx < x + bw - 2; wx += 3) if (rnd() < 0.35) px(k, wx, wy, '#F58A1F');
+        for (let wx = x + 2; wx < x + bw - 2; wx += 3) if (rnd() < 0.35) px(k, wx, wy, city.window);
       }
       x += bw + (rnd() < 0.3 ? 4 : 0);
     }
@@ -343,12 +357,12 @@ function buildLayers() {
   // Stands: roof, struts and a speckled crowd. Two versions with every other
   // row one pixel up or down; swapping them makes the crowd bounce in a race.
   const stands = [0, 1].map(jump => makeStrip(280, HORIZON + 9, (k, w) => {
-    px(k, 0, 46, '#2A0604', w, 7);
-    px(k, 0, 46, '#6A1408', w, 1);
-    for (let x = 0; x < w; x += 14) px(k, x, 47, '#4A0A06', 2, 7);
-    px(k, 0, 52, '#5A0C08', w, HORIZON + 9 - 52);
+    px(k, 0, 46, roof.fill, w, 7);
+    px(k, 0, 46, roof.edge, w, 1);
+    for (let x = 0; x < w; x += 14) px(k, x, 47, roof.strut, 2, 7);
+    px(k, 0, 52, stand.fill, w, HORIZON + 9 - 52);
     for (let y = 55, row = 0; y < HORIZON + 6; y += 3, row++) {
-      px(k, 0, y + 2, '#3A0805', w, 1);
+      px(k, 0, y + 2, stand.row, w, 1);
       for (let x = 0; x < w; x += 2) {
         const xs = x % 40;
         const up = jump && (x / 2 + row) % 2 ? 1 : 0;
@@ -359,63 +373,62 @@ function buildLayers() {
 
   // Floodlight towers, a little closer than the stands.
   const lights = makeStrip(190, 56, k => {
-    px(k, 40, 10, '#1E0503', 2, 46);
-    px(k, 34, 6, '#1E0503', 14, 7);
-    for (let x = 35; x < 47; x += 2) { px(k, x, 7, '#FFF2D0'); px(k, x, 10, '#FFF2D0'); }
+    px(k, 40, 10, colors.tower, 2, 46);
+    px(k, 34, 6, colors.tower, 14, 7);
+    for (let x = 35; x < 47; x += 2) { px(k, x, 7, colors.lamp); px(k, x, 10, colors.lamp); }
   });
 
   // Advertising boards: our own app name only.
   const boards = makeStrip(128, 8, (k, w) => {
-    px(k, 0, 0, '#1A0806', w, 8);
+    px(k, 0, 0, ads.fill, w, 8);
     k.font = 'bold 6px monospace';
     k.textBaseline = 'top';
     ['GO GO GO', 'IN TRACK'].forEach((text, i) => {
-      px(k, i * 64 + 2, 1, i ? '#E8380D' : '#8B0F0A', 60, 6);
-      k.fillStyle = '#FFE9B0';
+      px(k, i * 64 + 2, 1, ads.panels[i], 60, 6);
+      k.fillStyle = ads.text;
       k.fillText(text, i * 64 + 14, 1);
     });
   });
 
   // One strip per lane: rubber grain, the white line at its top and the lane numbers.
   const lanes = LANES.map((lane, i) => makeStrip(320, lane.h, (k, w) => {
-    px(k, 0, 0, '#B8320F', w, lane.h);
+    px(k, 0, 0, rubber.fill, w, lane.h);
     const rnd = seeded(3 + i);
-    const tones = ['#9C2A0C', '#C43C14', '#A3300E'];
     for (let n = 0; n < lane.h * 6; n++) {
-      px(k, Math.floor(rnd() * w), Math.floor(rnd() * lane.h), tones[n % 3], 1 + (i > 1 ? n % 3 : 0));
+      px(k, Math.floor(rnd() * w), Math.floor(rnd() * lane.h), rubber.grain[n % 3], 1 + (i > 1 ? n % 3 : 0));
     }
-    px(k, 0, 0, '#F5D7B8', w, 1);
+    px(k, 0, 0, rubber.line, w, 1);
     if (lane.number) {
       k.font = 'bold 8px monospace';
       k.textBaseline = 'top';
-      k.fillStyle = '#F5D7B8';
+      k.fillStyle = rubber.line;
       for (let x = 30; x < w; x += 80) k.fillText(lane.number, x, 3);
     }
-    if (i === 1) for (let x = 0; x < w; x += 80) px(k, x, 7, '#E0B090', 7, 1);
-    if (i === 3) for (let x = 20; x < w; x += 80) px(k, x, 6, '#D9693A', 10, 1);
+    if (i === 1) for (let x = 0; x < w; x += 80) px(k, x, 7, rubber.dash, 7, 1);
+    if (i === 3) for (let x = 20; x < w; x += 80) px(k, x, 6, rubber.mark, 10, 1);
   }));
 
-  // Warm light on the track under the sun (does not scroll).
+  // Light on the track under the sun (does not scroll).
   const glow = makeCanvas(80, 7);
   const gl = glow.getContext('2d');
-  for (let y = 0; y < 7; y++) for (let x = (y + 1) % 2; x < 80; x += 2) px(gl, x, y, '#D9501A');
+  for (let y = 0; y < 7; y++) for (let x = (y + 1) % 2; x < 80; x += 2) px(gl, x, y, colors.shine);
 
   // Nearest layer: dark heads of fans at the rail, some with an arm or flag up.
   const fans = makeStrip(420, FANS_H, (k, w) => {
     const rnd = seeded(29);
     for (let x = 4; x < w - 16;) {
       const top = 7 + Math.floor(rnd() * 3);
-      px(k, x + 1, top, '#1A0504', 6, 7);                   // head
-      px(k, x, top + 1, '#1A0504', 8, 5);
-      px(k, x - 2, top + 7, '#1A0504', 12, FANS_H);         // shoulders
-      px(k, x + 2, top, '#8B2A10', 4, 1);                   // light on the hair
+      px(k, x + 1, top, people.fill, 6, 7);                   // head
+      px(k, x, top + 1, people.fill, 8, 5);
+      px(k, x - 2, top + 7, people.fill, 12, FANS_H);         // shoulders
+      px(k, x + 2, top, people.light, 4, 1);                   // light on the hair
       const pose = rnd();
       if (pose < 0.3) {
-        px(k, x + 9, 2, '#1A0504', 2, FANS_H);              // raised arm
-        px(k, x + 9, 1, '#8B2A10', 2, 1);
+        px(k, x + 9, 2, people.fill, 2, FANS_H);              // raised arm
+        px(k, x + 9, 1, people.light, 2, 1);
       } else if (pose < 0.42) {
-        px(k, x + 9, 0, '#1A0504', 1, FANS_H);              // small flag
-        px(k, x + 10, 0, '#B82410', 7, 4);
+        px(k, x + 9, 0, people.fill, 1, FANS_H);              // small flag
+        px(k, x + 10, 0, people.flag, 7, 4);
       }
       x += rnd() < 0.3 ? 46 + Math.floor(rnd() * 40) : 14;  // little groups with gaps between
     }
@@ -429,8 +442,7 @@ function buildLayers() {
  * towards us because the sun is behind them. Made once per picture and stage.
  */
 const SHADOW_H = 17, SHADOW_LEAN = 22;
-const shadows = new WeakMap();
-function castShadow(src) {
+function castShadow(src, {shadows, colors}) {
   let rows = shadows.get(src.img);
   if (!rows) shadows.set(src.img, rows = new Map());
   let c = rows.get(src.sy);
@@ -450,7 +462,7 @@ function castShadow(src) {
     }
   }
   k.globalCompositeOperation = 'source-in';
-  k.fillStyle = '#4A0E06';
+  k.fillStyle = colors.shadow;
   k.fillRect(0, 0, c.width, c.height);
   rows.set(src.sy, c);
   return c;
@@ -463,9 +475,8 @@ function disc(g, cx, cy, r, col) {
   }
 }
 
-/** The runner's frames washed in pale gold, for the rival. Made once per picture and stage. */
-const ghosts = new WeakMap();
-function ghostStrip(src) {
+/** The runner's frames washed in one pale colour, for the rival. Made once per picture and stage. */
+function ghostStrip(src, {ghosts, colors}) {
   let rows = ghosts.get(src.img);
   if (!rows) ghosts.set(src.img, rows = new Map());
   let c = rows.get(src.sy);
@@ -475,7 +486,8 @@ function ghostStrip(src) {
   const k = c.getContext('2d');
   k.drawImage(src.img, src.sx, src.sy, w, SPRITE.FRAME_H, 0, 0, w, SPRITE.FRAME_H);
   k.globalCompositeOperation = 'source-atop';
-  k.fillStyle = 'rgba(255, 233, 176, .6)';
+  k.globalAlpha = 0.6;
+  k.fillStyle = colors.rival;
   k.fillRect(0, 0, w, SPRITE.FRAME_H);
   rows.set(src.sy, c);
   return c;
@@ -483,7 +495,8 @@ function ghostStrip(src) {
 
 /** Draw one frame of the whole scene, far to near. */
 function drawScene(g, {scroll, tick, frame, look, usePreview, stage, fit, trail, lead, puffs, rival, lines, cheer}) {
-  if (!layers) layers = buildLayers();
+  const track = trackArt();
+  const {layers, colors} = track;
   g.imageSmoothingEnabled = false;
 
   // Sky, sun and slow clouds.
@@ -491,8 +504,8 @@ function drawScene(g, {scroll, tick, frame, look, usePreview, stage, fit, trail,
   [[18, 50], [24, 30], [34, 70], [41, 40]].forEach(([y, len], i) => {
     const span = SCENE_W + 80;
     const x = Math.round(((i * 83 - scroll * DEPTH.clouds) % span + span) % span - 60);
-    px(g, x, y, i % 2 ? '#FF9A4A' : '#C93A14', len, 1);
-    px(g, x + 6, y + 1, '#E8380D', len - 14, 1);
+    px(g, x, y, colors.clouds[i % 2], len, 1);
+    px(g, x + 6, y + 1, colors.clouds[2], len - 14, 1);
   });
 
   // Skyline, stands (bouncing while they cheer), floodlights and ad boards.
@@ -506,16 +519,16 @@ function drawScene(g, {scroll, tick, frame, look, usePreview, stage, fit, trail,
   LANES.forEach((lane, i) => drawStrip(g, layers.lanes[i], scroll * lane.depth, TRACK_TOP + lane.top));
   g.drawImage(layers.glow, SUN.x - 40, TRACK_TOP + 1);
 
-  // Drifting embers.
+  // Embers, pollen or stars drifting by.
   for (let i = 0; i < 14; i++) {
     const ex = ((i * 41 - scroll / 2) % SCENE_W + SCENE_W) % SCENE_W;
     const ey = 8 + (i * 23 + Math.floor(tick * 10) * (1 + i % 3)) % 70;
-    px(g, Math.floor(ex), ey, i % 3 ? '#FFE9B0' : '#FFC46B');
+    px(g, Math.floor(ex), ey, colors.specks[i % 3 ? 1 : 0]);
   }
 
   // Speed lines behind the runner.
   g.globalAlpha = 0.55;
-  for (const l of lines) px(g, l.x, l.y, '#FFE9B0', l.w, 1);
+  for (const l of lines) px(g, l.x, l.y, colors.speed, l.w, 1);
   g.globalAlpha = 1;
 
   // The rival (your best race), see-through, one lane further away.
@@ -523,7 +536,7 @@ function drawScene(g, {scroll, tick, frame, look, usePreview, stage, fit, trail,
     const them = runnerSource(rival.look, rival.stage, {gear: null});
     if (them.ready) {
       g.globalAlpha = 0.62;
-      g.drawImage(ghostStrip(them), rival.frame * SPRITE.FRAME_W, 0, SPRITE.FRAME_W, SPRITE.FRAME_H,
+      g.drawImage(ghostStrip(them, track), rival.frame * SPRITE.FRAME_W, 0, SPRITE.FRAME_W, SPRITE.FRAME_H,
         rival.x, RUNNER_Y - RIVAL_LIFT, SPRITE.FRAME_W, SPRITE.FRAME_H);
       g.globalAlpha = 1;
     }
@@ -534,7 +547,7 @@ function drawScene(g, {scroll, tick, frame, look, usePreview, stage, fit, trail,
   const x = RUNNER_X + lead;
   if (trail.id) drawGearTrail(g, trail.id, x + SPRITE.PAD + 34, RUNNER_Y + 53, tick, trail.grow);
   if (src.ready) {
-    const shadow = castShadow(src);
+    const shadow = castShadow(src, track);
     const w = shadow.width / SPRITE.FRAMES;
     g.globalAlpha = 0.5;
     g.drawImage(shadow, frame * w, 0, w, SHADOW_H, x + SPRITE.PAD - SHADOW_LEAN, RUNNER_Y + SPRITE.GROUND_Y, w, SHADOW_H);
@@ -548,7 +561,7 @@ function drawScene(g, {scroll, tick, frame, look, usePreview, stage, fit, trail,
   // Dust from the feet, shrinking as it settles.
   for (const p of puffs) {
     const size = p.age > p.life * 0.6 ? Math.max(1, p.size - 1) : p.size;
-    px(g, Math.round(p.x), Math.round(p.y) - size, p.age < p.life / 2 ? '#F5D7B8' : '#DE8A5C', size, size);
+    px(g, Math.round(p.x), Math.round(p.y) - size, colors.dust[p.age < p.life / 2 ? 0 : 1], size, size);
   }
 
   // Fans at the near rail, sliding past fastest of all.

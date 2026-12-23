@@ -21,6 +21,7 @@
 //   resetAll      wipe all local data (asks first)
 //   setTheme      switch the colour theme (button)   data-theme: theme id
 //   openSettings  show one settings sub-page (button)  data-page: a SETTINGS_PAGES id
+//   showSettings  jump to the Settings list (button in the top card)
 //   closeSettings back from a sub-page to the main Profile page
 
 import {esc, formatDateTime, cloudErrorMessage} from '../helpers.js';
@@ -105,7 +106,7 @@ function settingsList(auth) {
           <span class="row-end" aria-hidden="true">${icon('chevron', 16)}</span>
         </button>`).join('');
   return `
-    <section>
+    <section id="settingsSection" class="settings-section" tabindex="-1" aria-label="Settings">
       <h2 class="group-title">Settings</h2>
       <div class="card flush settings-list">${rows}
       </div>
@@ -153,6 +154,7 @@ function heroCard(d, completed, auth) {
         <p class="profile-level">Level ${esc(p.level)} · ${esc(p.xp)} XP</p>
         <p class="muted profile-where">${auth ? esc(email) : 'Local profile'}</p>
       </div>
+      <button type="button" id="heroSettings" class="icon-btn profile-hero-settings" data-action="showSettings" aria-label="Go to settings">${icon('gear', 22)}</button>
     </section>`;
 }
 
@@ -541,6 +543,18 @@ export const actions = {
     window.scrollTo(0, 0);
     document.getElementById('settingsBack')?.focus({preventScroll: true});
     if (page.id === 'reminder' && api.getAuth()) refreshReminder(api);
+  },
+
+  /** Bring the Settings list into view and light it up for a moment, so the jump is clear on tall screens too. */
+  showSettings() {
+    const section = document.getElementById('settingsSection');
+    if (!section) return;
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    section.focus({preventScroll: true});
+    section.scrollIntoView({block: 'start', behavior: calm ? 'auto' : 'smooth'});
+    section.classList.remove('spotlight');
+    void section.offsetWidth;       // restarts the glow when tapped twice
+    section.classList.add('spotlight');
   },
 
   /** Back to the main Profile page, with focus on the row you came from. */

@@ -1943,7 +1943,19 @@ select.field {
   font-size: 30px;
   font-weight: 700;
 }
-.profile-hero-text { min-width: 0; }
+.profile-hero-text { flex: 1; min-width: 0; }
+.profile-hero-settings { align-self: flex-start; width: 44px; height: 44px; }
+@media (max-width: 359px) {   /* smallest phones: keep the room for the name */
+  .profile-hero { gap: 10px; padding-left: 12px; padding-right: 12px; }
+  .profile-hero .profile-avatar { width: 60px; height: 60px; }
+  .profile-hero-settings { width: 40px; height: 40px; }
+}
+.settings-section { scroll-margin-top: 12px; outline: none; }
+.settings-section.spotlight .settings-list { animation: settings-spotlight 1.4s ease-out; }
+@keyframes settings-spotlight {
+  0%, 60% { box-shadow: 0 0 0 2px var(--accent-ink); }
+  100% { box-shadow: 0 0 0 2px transparent; }
+}
 .profile-name {
   font-size: var(--fs-h2);
   font-weight: 700;

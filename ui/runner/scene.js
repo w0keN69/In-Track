@@ -12,6 +12,9 @@
 // Scenes scrolled out of view are not redrawn (IntersectionObserver), which
 // saves battery and keeps scrolling smooth on slower phones.
 //
+// The Shop's scene ("shop") is the fitting room: ui/runner/fitting.js decides what
+// is worn, when the runner stands still and where the camera looks.
+//
 // The race sheet's scene ("race") takes speed from ui/runner/race.js; other
 // scenes show the runner jogging.
 //
@@ -20,7 +23,9 @@
 // drawImage per frame, which keeps low-end phones smooth. The sprint zoom is a
 // CSS transform on the canvas, so the pixels stay crisp and it costs no drawing.
 
-import {SPRITE, runnerSource} from './sprites.js';
+import {SPRITE, runnerSource, wornGear} from './sprites.js';
+import {fitting, HOLD_FRAME} from './fitting.js';
+import {drawGearTrail} from './trails.js';
 import {currentRaceSample, currentRival, currentSprint, raceElapsed, raceTick} from './race.js';
 import {sprintLevel, cameraFor, rivalOffset, ease, addDust, stepDust, speedLines} from './effects.js';
 
@@ -149,7 +154,12 @@ function drawCanvas(canvas, now, dt) {
   }
 
   const race = name === 'race' ? currentRaceSample(now) : null;
-  const speed = race ? race.v : now < cheerUntil || name === 'moment' ? CHEER_SPEED : IDLE_SPEED;
+  const fit = name === 'shop' ? fitting : null;
+  if (fit) {
+    fit.step(now, dt);
+    fit.aim(canvas);
+  }
+  const speed = race ? race.v : fit ? fit.speed(IDLE_SPEED) : now < cheerUntil || name === 'moment' ? CHEER_SPEED : IDLE_SPEED;
   const moving = speed > 0.2;
   const moved = speed * PX_PER_METRE * dt;
   st.scroll += moved;
@@ -167,8 +177,9 @@ function drawCanvas(canvas, now, dt) {
     st.frameClock += dt * (4 + speed * 1.3);
     st.frame = Math.floor(st.frameClock) % SPRITE.FRAMES;
   } else {
-    st.frame = 1;
+    st.frame = fit ? HOLD_FRAME : 1;
   }
+  if (fit?.standing(st.frame, now)) st.frame = st.frameClock = HOLD_FRAME;
 
   // The rival has their own leg clock, half a cycle off so the two are easy to tell apart.
   const rival = race ? currentRival(now) : null;
@@ -197,6 +208,9 @@ function drawCanvas(canvas, now, dt) {
     look: canvas.dataset.look || 'rookie',
     usePreview: canvas.dataset.preview === '1',
     stage: Math.max(0, Math.min(SPRITE.STAGES - 1, Number(canvas.dataset.stage) || 0)),
+    fit,
+    // The Shop's trail grows while it is tried on; elsewhere it comes with speed.
+    trail: fit ? fit.trail() : {id: canvas.dataset.preview === '1' ? null : wornGear()?.trails, grow: Math.min(1, speed / 3)},
     lead: camera.lead,
     puffs: st.puffs,
     rival: rival && {
@@ -463,7 +477,7 @@ function ghostStrip(src) {
 }
 
 /** Draw one frame of the whole scene, far to near. */
-function drawScene(g, {scroll, tick, frame, look, usePreview, stage, lead, puffs, rival, lines, cheer}) {
+function drawScene(g, {scroll, tick, frame, look, usePreview, stage, fit, trail, lead, puffs, rival, lines, cheer}) {
   if (!layers) layers = buildLayers();
   g.imageSmoothingEnabled = false;
 
@@ -501,7 +515,7 @@ function drawScene(g, {scroll, tick, frame, look, usePreview, stage, lead, puffs
 
   // The rival (your best race), see-through, one lane further away.
   if (rival && rival.x > -SPRITE.FRAME_W && rival.x < SCENE_W) {
-    const them = runnerSource(rival.look, rival.stage);
+    const them = runnerSource(rival.look, rival.stage, {gear: null});
     if (them.ready) {
       g.globalAlpha = 0.62;
       g.drawImage(ghostStrip(them), rival.frame * SPRITE.FRAME_W, 0, SPRITE.FRAME_W, SPRITE.FRAME_H,
@@ -510,9 +524,10 @@ function drawScene(g, {scroll, tick, frame, look, usePreview, stage, lead, puffs
     }
   }
 
-  // The runner with their shadow (the trail is part of the sprite).
-  const src = runnerSource(look, stage, {usePreview});
+  // The runner with their shadow (a rank kit's trail is part of the sprite, one from the Shop is drawn first).
+  const src = runnerSource(look, stage, fit ? {gear: fit.gear()} : {usePreview});
   const x = RUNNER_X + lead;
+  if (trail.id) drawGearTrail(g, trail.id, x + SPRITE.PAD + 34, RUNNER_Y + 53, tick, trail.grow);
   if (src.ready) {
     const shadow = castShadow(src);
     const w = shadow.width / SPRITE.FRAMES;
@@ -522,6 +537,8 @@ function drawScene(g, {scroll, tick, frame, look, usePreview, stage, lead, puffs
     g.drawImage(src.img, src.sx + frame * SPRITE.FRAME_W, src.sy, SPRITE.FRAME_W, SPRITE.FRAME_H,
       x, RUNNER_Y, SPRITE.FRAME_W, SPRITE.FRAME_H);
   }
+
+  if (fit) fit.drawItem(g, x + SPRITE.PAD, RUNNER_Y, look, stage);
 
   // Dust from the feet, shrinking as it settles.
   for (const p of puffs) {

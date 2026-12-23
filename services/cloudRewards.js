@@ -21,7 +21,7 @@ async function latestRedemption(){
   const client=await getClient(); if(!client)throw new Error('Cloud is not configured.');
   const {data:r,error}=await client.from('reward_redemptions').select('*').order('redeemed_at',{ascending:false}).limit(1).maybeSingle();
   if(error)throw error;
-  return r&&{id:r.id,name:r.reward_name,cost:r.coin_cost,time_limit:r.time_limit_minutes,redeemed_at:r.redeemed_at,expires_at:r.expires_at};
+  return r&&{id:r.id,rewardId:r.reward_id,name:r.reward_name,cost:r.coin_cost,time_limit:r.time_limit_minutes,redeemed_at:r.redeemed_at,expires_at:r.expires_at};
 }
 
 /**
@@ -32,7 +32,7 @@ async function latestRedemption(){
 let unanswered=null; // {rewardId, before} of a try without an answer
 export async function redeemCloudReward(rewardId){
   const id=await cloudRewardId(rewardId), newest=await latestRedemption();
-  if(unanswered?.rewardId===id&&newest&&newest.id!==unanswered.before){unanswered=null;return newest;}
+  if(unanswered?.rewardId===id&&newest&&newest.id!==unanswered.before&&newest.rewardId===id){unanswered=null;return newest;}
   unanswered={rewardId:id,before:newest?.id};
   try{
     const result=await rpc('redeem_reward',{p_reward_id:id});

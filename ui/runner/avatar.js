@@ -3,9 +3,10 @@
 //
 //   loadParts()                    start loading (safe to call often); resolves when ready
 //   partsReady()                   true once the layers are loaded
-//   characterStrip(a, look, stage) canvas with the 6 run frames side by side, each
+//   characterStrip(a, look, stage, gear) canvas with the 6 run frames side by side, each
 //                                  FRAME_W x FRAME_H like the old sprite sheets
 //                                  (shadow + trail + runner), or null before loading
+//   itemSprite(a, look, stage, gear, tags)  one item of the gear on its own
 //   characterThumb(a, opts)        data: URL of one still frame (whole body or head),
 //                                  for the creator's option tiles; '' before loading
 //
@@ -13,12 +14,14 @@
 // render is cheap. Nothing here touches saved data.
 
 import {dressFor, layerPlan, tonesFor, materialColours, faceDots, glassesDots, INK} from '../../services/avatar.js';
+import {dressGear, BAREFOOT} from '../../services/gear.js';
+import {TAG, hatHides, paintHat, paintGlasses, kitPattern, reshapeShoes} from './gearArt.js';
 
 const BASE = new URL('../../public/runner/parts/', import.meta.url).href;   // works from any page URL
 export const FRAME_W = 140;   // same cell as the old sheets (trail room + runner)
 export const FRAME_H = 96;
 export const PAD = 44;        // trail room on the left
-const CELL = 96;              // the runner's own cell
+export const CELL = 96;       // the runner's own cell
 const FRAMES = 6;
 
 let manifest = null;
@@ -77,6 +80,8 @@ function loadImage(src) {
 // Compositing one frame
 // ---------------------------------------------------------------------------
 
+const SHOE_PARTS = new Set(['shoe', 'sole', 'shoeStripe', 'spike']);
+
 /** Colour lookup for a dressed character: palette[materialNumber][tone] = [r, g, b]. */
 function palette(a) {
   const colours = materialColours(a);
@@ -86,22 +91,33 @@ function palette(a) {
 /**
  * Draw frame k of a dressed character into a 96x96 RGBA buffer.
  * Same order as the art script, then the dark outline round the whole runner.
+ * `gear` = {shoes, kits, glasses, hats} ids from services/gear.js (or null).
+ * Returns {rgba, tag}: tag marks the pixels of shoes, hat and glasses (TAG).
  */
-function composeFrame(a, stage, k, pal) {
+function composeFrame(a, stage, k, pal, gear) {
   const rgba = new Uint8ClampedArray(CELL * CELL * 4);
   const solid = new Uint8Array(CELL * CELL);
   const head = new Uint8Array(CELL * CELL);
+  const tag = new Uint8Array(CELL * CELL);      // which item a pixel belongs to (TAG)
+  const leg = new Uint8Array(CELL * CELL);      // bare leg or sock, and which one
+  const sole = new Uint8Array(CELL * CELL);
+  const top = new Uint8Array(CELL * CELL);      // the runner's top, for kit patterns
+  const tones = new Uint8Array(CELL * CELL);
+  const bare = gear?.shoes === BAREFOOT;
+  const tuckAbove = hatHides(gear?.hats);       // hair under a hat
   const [fx, fy] = manifest.anchors[k];
   const skin = tonesFor(a.skin);
   const hair = tonesFor(a.hairColor);
   const named = {skinBase: skin[1], skinSh: skin[2], skinLine: skin[3], hairBase: hair[1], hairSh: hair[2], hairLine: hair[3],
     stubble: skin[1].map((v, i) => Math.round(v * 0.45 + hair[2][i] * 0.55))};   // hair shadow over skin
 
-  const put = (x, y, rgb) => {
+  const put = (x, y, rgb, mark = 0) => {
     if (x < 0 || y < 0 || x >= CELL || y >= CELL) return;
     const i = y * CELL + x;
     rgba[i * 4] = rgb[0]; rgba[i * 4 + 1] = rgb[1]; rgba[i * 4 + 2] = rgb[2]; rgba[i * 4 + 3] = 255;
     solid[i] = 1;
+    tag[i] = mark;
+    leg[i] = sole[i] = top[i] = 0;
   };
   const colourOf = c => named[c] || [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
 
@@ -112,6 +128,8 @@ function composeFrame(a, stage, k, pal) {
       continue;
     }
     if (name === 'GLASSES') {
+      paintHat(gear?.hats, fx, fy, k, put);
+      paintGlasses(gear?.glasses, fx, fy, k, put);
       for (const d of glassesDots(a, fx, fy)) put(d.x, d.y, colourOf(d.c));
       continue;
     }
@@ -119,17 +137,30 @@ function composeFrame(a, stage, k, pal) {
     const row = layer?.box.rows[label];
     if (row === undefined) continue;
     const {x: bx, y: by, w, h} = layer.box;
+    const side = name.startsWith('legNear') ? TAG.shoeNear : name.startsWith('legFar') ? TAG.shoeFar : 0;
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const src = ((row * h + y) * layer.width + k * w + x) * 4;
         if (!layer.px[src + 3]) continue;
-        const tone = pal[layer.px[src]]?.[layer.px[src + 1]];
+        const material = manifest.materials[layer.px[src] - 1], toneNo = layer.px[src + 1];
+        const isShoe = SHOE_PARTS.has(material);
+        if (bare && isShoe && material !== 'shoe') continue;     // a bare foot has no sole
+        if (tuckAbove !== null && name === 'hair' && by + y < fy + tuckAbove && bx + x > fx - 11) continue;
+        const tone = bare && isShoe ? skin[toneNo] : pal[layer.px[src]]?.[toneNo];
         if (!tone) continue;
-        put(bx + x, by + y, tone);
-        if (name === 'head') head[(by + y) * CELL + bx + x] = 1;
+        put(bx + x, by + y, tone, isShoe && !bare ? side : 0);
+        const i = (by + y) * CELL + bx + x;
+        tones[i] = toneNo;
+        if (side && (material === 'skin' || material === 'sock')) leg[i] = side;
+        if (material === 'sole') sole[i] = side;
+        if (material === 'top') top[i] = 1;
+        if (name === 'head') head[i] = 1;
       }
     }
   }
+
+  paintKit(kitPattern(gear?.kits), rgba, top, tones, k);
+  if (gear?.shoes) reshapeShoes(gear.shoes, {size: CELL, solid, tag, leg, sole, tones, put}, k);
 
   // outline: every empty pixel next to the runner (4 neighbours) becomes ink
   for (let y = 0; y < CELL; y++) {
@@ -141,7 +172,26 @@ function composeFrame(a, stage, k, pal) {
       }
     }
   }
-  return rgba;
+  return {rgba, tag};
+}
+
+/** Colour the runner's top with a kit pattern, keeping the shading of the art. */
+function paintKit(pattern, rgba, top, tones, k) {
+  if (!pattern) return;
+  let x0 = CELL, y0 = CELL, y1 = 0;
+  for (let i = 0; i < top.length; i++) {
+    if (!top[i]) continue;
+    x0 = Math.min(x0, i % CELL);
+    y0 = Math.min(y0, Math.floor(i / CELL));
+    y1 = Math.max(y1, Math.floor(i / CELL));
+  }
+  const shades = new Map();      // colour -> its tones, worked out once per frame
+  for (let i = 0; i < top.length; i++) {
+    const colour = top[i] && pattern(i % CELL - x0, Math.floor(i / CELL) - y0, k, y1 - y0);
+    if (!colour) continue;
+    if (!shades.has(colour)) shades.set(colour, tonesFor(colour));
+    rgba.set(shades.get(colour)[tones[i]], i * 4);
+  }
 }
 
 /** Leftmost solid pixel of row y (null if the row is empty); trails tuck under it. */
@@ -206,7 +256,7 @@ function drawTrail(g, ox, kind, k, rgba) {
 
 const stripCache = new Map();
 const thumbCache = new Map();
-const CACHE_MAX = 24;
+const CACHE_MAX = 40;
 
 function remember(map, key, value) {
   map.set(key, value);
@@ -222,11 +272,14 @@ function frameCanvas(rgba) {
   return c;
 }
 
-/** The 6-frame strip (FRAME_W x FRAME_H cells) for a character, look and body stage, or null before loading. */
-export function characterStrip(avatar, look = 'rookie', stage = 0) {
+/** The gear that is part of the picture. Trails are drawn by the scene. */
+const paintedGear = gear => gear && [gear.shoes, gear.kits, gear.glasses, gear.hats];
+
+/** The 6-frame strip (FRAME_W x FRAME_H cells) for a character, look, body stage and gear, or null before loading. */
+export function characterStrip(avatar, look = 'rookie', stage = 0, gear = null) {
   if (!manifest) { loadParts(); return null; }
-  const a = dressFor(avatar, look);
-  const key = JSON.stringify([a, stage]);
+  const a = dressGear(dressFor(avatar, look), gear);
+  const key = JSON.stringify([a, stage, paintedGear(gear)]);
   if (stripCache.has(key)) return stripCache.get(key);
   const pal = palette(a);
   const strip = document.createElement('canvas');
@@ -234,7 +287,7 @@ export function characterStrip(avatar, look = 'rookie', stage = 0) {
   strip.height = FRAME_H;
   const g = strip.getContext('2d');
   for (let k = 0; k < FRAMES; k++) {
-    const rgba = composeFrame(a, stage, k, pal);
+    const {rgba} = composeFrame(a, stage, k, pal, gear);
     drawTrail(g, k * FRAME_W, a.trail, k, rgba);
     g.drawImage(frameCanvas(rgba), k * FRAME_W + PAD, 0);
   }
@@ -250,19 +303,38 @@ export function characterStripUrl(avatar, look, stage) {
 }
 
 /**
+ * One item on its own, cut out of frame `frame` with its outline, as a
+ * CELL x CELL canvas. `tag` says which (TAG). Used to put items on and for Shop tiles.
+ */
+export function itemSprite(avatar, look, stage, gear, tag, frame = 0) {
+  if (!manifest) return null;
+  const a = dressGear(dressFor(avatar, look), gear);
+  const key = JSON.stringify(['item', a, stage, paintedGear(gear), tag, frame]);
+  if (stripCache.has(key)) return stripCache.get(key);
+  const {rgba, tag: tags} = composeFrame(a, stage, frame, palette(a), gear);
+  const out = new Uint8ClampedArray(rgba.length);
+  const isInk = i => rgba[i * 4 + 3] && INK.every((v, n) => rgba[i * 4 + n] === v);
+  for (let i = CELL; i < tags.length - CELL; i++) {
+    const mine = tags[i] === tag || (isInk(i) && [i - 1, i + 1, i - CELL, i + CELL].some(n => tags[n] === tag));
+    if (mine) out.set(rgba.subarray(i * 4, i * 4 + 4), i * 4);
+  }
+  return remember(stripCache, key, frameCanvas(out));
+}
+
+/**
  * Still picture for an option tile: `crop` 'head' (face and hair close-up) or
  * 'body' (the whole runner). Returns a data: URL, or '' before loading.
  */
-export function characterThumb(avatar, {look = 'rookie', stage = 2, frame = 0, crop = 'body'} = {}) {
+export function characterThumb(avatar, {look = 'rookie', stage = 2, frame = 0, crop = 'body', gear = null} = {}) {
   if (!manifest) { loadParts(); return ''; }
-  const a = dressFor(avatar, look);
-  const key = JSON.stringify([a, stage, frame, crop]);
+  const a = dressGear(dressFor(avatar, look), gear);
+  const key = JSON.stringify([a, stage, frame, crop, paintedGear(gear)]);
   if (thumbCache.has(key)) return thumbCache.get(key);
-  const rgba = composeFrame(a, stage, frame, palette(a));
+  const {rgba} = composeFrame(a, stage, frame, palette(a), gear);
   const src = frameCanvas(rgba);
   const [fx, fy] = manifest.anchors[frame];
-  // head close-up: a square round the head centre; body: the whole cell
-  const box = crop === 'head' ? [fx - 19, fy - 22, 36, 36] : [0, 0, CELL, CELL];
+  // head close-up: a square round the head centre; kit: chest to knees; body: the whole cell
+  const box = crop === 'head' ? [fx - 19, fy - 22, 36, 36] : crop === 'kit' ? [28, 26, 40, 40] : [0, 0, CELL, CELL];
   const c = document.createElement('canvas');
   c.width = box[2];
   c.height = box[3];

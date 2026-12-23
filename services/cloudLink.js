@@ -17,6 +17,8 @@
 
 import {ACHIEVEMENTS, achievementUnlocked, isFullDay, refreshDailyState} from './game.js';
 import {dueTasks} from './schedule.js';
+import {cleanOwned} from './gear.js';
+import {normalizeRunner} from './runner.js';
 import {completeCloudTask} from './cloudGame.js';
 import {
   completeCloudFocus, latestFocusSession, latestRedemptionId, payCloudReward, unlockCloudAchievement
@@ -75,6 +77,12 @@ export function mergeCloud(local, cloud, {today = localDateKey(), unpaid = []} =
     data.journey.achievementsLinked = true;
   }
   return {data, completed: mergeCompleted(local.completed, cloud.completed, today)};
+}
+
+/** Gear bought on another device is owned here too. Nothing owned here is ever taken away. */
+export function addOwnedGear(data, ids = []) {
+  data.runner = normalizeRunner(data.runner);
+  data.runner.owned = cleanOwned([...data.runner.owned, ...ids]);
 }
 
 /**
@@ -232,6 +240,7 @@ export async function connectCloud(session, store) {
     else delete merged.completed[key];
   }
   Object.assign(live.data, merged.data);
+  addOwnedGear(live.data, cloud.gear);
   store.set({data: live.data, completed: merged.completed});
   settleAchievements();
   await closeDay(session, store);

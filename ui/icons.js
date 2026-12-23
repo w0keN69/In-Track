@@ -24,6 +24,11 @@ const PATHS = {
   // Shopping bag (Shop tab).
   shop: '<path d="M5.2 8h13.6l-1.1 11.2a2 2 0 0 1-2 1.8H8.3a2 2 0 0 1-2-1.8L5.2 8z"/><path d="M9 10.5V7a3 3 0 0 1 6 0v3.5"/>',
 
+  // Magnifier (zoom in the Shop) and an empty choice.
+  zoomIn: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M7.8 10.5h5.4M10.5 7.8v5.4"/>',
+  zoomOut: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M7.8 10.5h5.4"/>',
+  none: '<circle cx="12" cy="12" r="8.5"/><path d="m6 18 12-12"/>',
+
   plus: '<path d="M12 5v14M5 12h14"/>',
 
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',

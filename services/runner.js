@@ -10,7 +10,7 @@
 //   - the rival: a replay of the player's own best race
 //
 // IMPORTANT: nothing in this file changes XP or coins. Races give no coins
-// and the Locker sells nothing yet. Training points are read from progress
+// and gear from the Shop (services/gear.js) is for looks only. Training points are read from progress
 // you already have (habit check-offs, focus blocks, full days, streaks); they
 // are not stored, so changing the numbers below never loses anything.
 // Training point numbers approved by Tiaan on 2026-12-18.
@@ -18,6 +18,7 @@
 import {levelFromXp, xpAtLevel, isFullDay} from './game.js';
 import {localDateKey} from '../utils/date.js';
 import {normalizeAvatar} from './avatar.js';
+import {cleanOwned, cleanWorn, noGear} from './gear.js';
 import {sprintBoost, cleanSprints} from './sprint.js';
 
 // ---------------------------------------------------------------------------
@@ -73,7 +74,9 @@ export function defaultRunner() {
     lastRespec: null,        // local date key of the last day a stat was lowered
     best: null,              // {distance, bestLap, time, date, run} of the longest race (run: see cleanRun)
     races: [],               // last RACE_LOG races, newest first
-    avatar: null             // the player's own character (services/avatar.js); null until made in the creator
+    avatar: null,            // the player's own character (services/avatar.js); null until made in the creator
+    owned: [],               // gear bought in the Shop (services/gear.js)
+    worn: noGear()           // gear that is on, per section
   };
 }
 
@@ -92,6 +95,8 @@ export function normalizeRunner(raw) {
   r.best = raw.best && typeof raw.best === 'object' ? {...cleanRace(raw.best), run: cleanRun(raw.best.run)} : null;
   r.races = Array.isArray(raw.races) ? raw.races.filter(x => x && typeof x === 'object').slice(0, RACE_LOG).map(cleanRace) : [];
   r.avatar = raw.avatar && typeof raw.avatar === 'object' ? normalizeAvatar(raw.avatar) : null;
+  r.owned = cleanOwned(raw.owned);
+  r.worn = cleanWorn(raw.worn, r.owned);
   return r;
 }
 

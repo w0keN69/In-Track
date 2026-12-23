@@ -8,7 +8,7 @@
 //
 // Gear is for looks only: it never changes stats, XP or coins earned.
 
-/** The four prices. Each section has one item of each, so there is always a next goal. */
+/** The four prices. Every section has items at each price, so there is always a next goal. */
 export const TIERS = {
   standard: {name: 'Standard', price: 100},
   rare: {name: 'Rare', price: 250},
@@ -22,7 +22,8 @@ export const SLOTS = [
   {id: 'kits', name: 'Kits', none: 'Your own kit'},
   {id: 'glasses', name: 'Glasses', none: 'Your own look'},
   {id: 'hats', name: 'Hats', none: 'Your own look'},
-  {id: 'trails', name: 'Trails', none: 'Your own trail'}
+  {id: 'trails', name: 'Trails', none: 'Your own trail'},
+  {id: 'holdables', name: 'In hand', none: 'Empty hands'}
 ];
 
 /**
@@ -36,26 +37,57 @@ export const GEAR = [
   item('hightop', 'shoes', 'rare', 'Gold high-tops', {shoeColor: '#FFC93C', soleColor: '#F5F0EB', shoeStripeColor: '#8B0F0A', shoeStripe: true, spikes: false}),
   item('winged', 'shoes', 'epic', 'Winged sprinters', {shoeColor: '#F5F0EB', soleColor: '#F5A623', shoeStripeColor: '#F5A623', shoeStripe: true, spikes: false}),
   item('rocket', 'shoes', 'legendary', 'Rocket boots', {shoeColor: '#2A2C36', soleColor: '#E8380D', shoeStripeColor: '#FFC93C', shoeStripe: true, spikes: false}),
+  item('neon', 'shoes', 'standard', 'Neon racers', {shoeColor: '#C6F432', soleColor: '#FF3D9A', shoeStripeColor: '#1A1C22', shoeStripe: true, spikes: false}),
+  item('bunny', 'shoes', 'rare', 'Bunny slippers', {shoeColor: '#FFB3CF', soleColor: '#F5F0EB', shoeStripeColor: '#FFB3CF', shoeStripe: false, spikes: false}),
+  item('lightup', 'shoes', 'rare', 'Light-up kicks', {shoeColor: '#F5F0EB', soleColor: '#8FD0FF', shoeStripeColor: '#7A3FB8', shoeStripe: true, spikes: false}),
+  item('moonboots', 'shoes', 'epic', 'Moon boots', {shoeColor: '#C9D1DE', soleColor: '#3A3D4A', shoeStripeColor: '#F26B1D', shoeStripe: true, spikes: false}),
+  item('lava', 'shoes', 'legendary', 'Lava walkers', {shoeColor: '#33262A', soleColor: '#FFC93C', shoeStripeColor: '#F26B1D', shoeStripe: false, spikes: false}),
 
   item('hoops', 'kits', 'standard', 'Harbour hoops', {top: 'tee', topColor: '#F5F0EB', topDesign: 'plain', bottoms: 'shorts', shortsColor: '#173A8C', waistColor: '#F5F0EB', shortStripe: false}),
   item('checkers', 'kits', 'rare', 'Checkered flag', {top: 'singlet', topColor: '#F5F0EB', topDesign: 'plain', bottoms: 'race', shortsColor: '#1A1C22', waistColor: '#E8380D', shortStripe: true, shortStripeColor: '#F5F0EB'}),
   item('wildfire', 'kits', 'epic', 'Wildfire', {top: 'singlet', topColor: '#1A1C22', topDesign: 'plain', bottoms: 'tights', shortsColor: '#1A1C22', waistColor: '#FFC93C', shortStripe: true, shortStripeColor: '#F26B1D'}),
   item('galaxy', 'kits', 'legendary', 'Galaxy', {top: 'tee', topColor: '#3A1E7A', topDesign: 'plain', bottoms: 'tights', shortsColor: '#24124F', waistColor: '#FFC93C', shortStripe: true, shortStripeColor: '#D9468F'}),
+  item('camo', 'kits', 'standard', 'Jungle camo', {top: 'tee', topColor: '#6E8B4A', topDesign: 'plain', bottoms: 'shorts', shortsColor: '#4A5A32', waistColor: '#2E3A22', shortStripe: false}),
+  item('tiedye', 'kits', 'rare', 'Tie-dye', {top: 'tee', topColor: '#FFC93C', topDesign: 'plain', bottoms: 'shorts', shortsColor: '#2F6BF0', waistColor: '#F5F0EB', shortStripe: false}),
+  item('tuxedo', 'kits', 'rare', 'Tuxedo', {top: 'tee', topColor: '#23252E', topDesign: 'plain', bottoms: 'tights', shortsColor: '#23252E', waistColor: '#C2163A', shortStripe: true, shortStripeColor: '#5B6070'}),
+  item('skeleton', 'kits', 'epic', 'Skeleton', {top: 'tee', topColor: '#1A1C22', topDesign: 'plain', bottoms: 'tights', shortsColor: '#1A1C22', waistColor: '#F5F0EB', shortStripe: true, shortStripeColor: '#F5F0EB'}),
+  item('neongrid', 'kits', 'legendary', 'Neon grid', {top: 'singlet', topColor: '#1B1040', topDesign: 'plain', bottoms: 'tights', shortsColor: '#1B1040', waistColor: '#FF3D9A', shortStripe: true, shortStripeColor: '#3DE8FF'}),
 
   item('pixel', 'glasses', 'standard', 'Pixel shades'),
   item('hearts', 'glasses', 'rare', 'Heart shades'),
   item('goggles', 'glasses', 'epic', 'Ski goggles'),
   item('laser', 'glasses', 'legendary', 'Laser visor'),
+  item('aviator', 'glasses', 'standard', 'Gold aviators'),
+  item('threed', 'glasses', 'rare', '3D glasses'),
+  item('starshades', 'glasses', 'rare', 'Star shades'),
+  item('swirl', 'glasses', 'epic', 'Hypno swirls'),
+  item('diamond', 'glasses', 'legendary', 'Diamond shades'),
 
   item('beanie', 'hats', 'standard', 'Beanie'),
   item('ranger', 'hats', 'rare', 'Ranger hat'),
   item('viking', 'hats', 'epic', 'Viking helmet'),
   item('crown', 'hats', 'legendary', 'Gold crown'),
+  item('party', 'hats', 'standard', 'Party hat'),
+  item('propeller', 'hats', 'rare', 'Propeller cap'),
+  item('headphones', 'hats', 'rare', 'Headphones'),
+  item('wizard', 'hats', 'epic', 'Wizard hat'),
+  item('halo', 'hats', 'legendary', 'Halo'),
 
   item('bubbles', 'trails', 'standard', 'Bubbles'),
   item('stars', 'trails', 'rare', 'Star dust'),
   item('lightning', 'trails', 'epic', 'Lightning'),
-  item('rainbow', 'trails', 'legendary', 'Rainbow')
+  item('rainbow', 'trails', 'legendary', 'Rainbow'),
+  item('lovehearts', 'trails', 'standard', 'Hearts'),
+  item('music', 'trails', 'rare', 'Music notes'),
+  item('blossom', 'trails', 'rare', 'Cherry blossom'),
+  item('blueflame', 'trails', 'epic', 'Blue flame'),
+  item('aurora', 'trails', 'legendary', 'Northern lights'),
+
+  item('phone', 'holdables', 'standard', 'Phone'),
+  item('pole', 'holdables', 'rare', 'Vaulting pole'),
+  item('rose', 'holdables', 'rare', 'Red rose'),
+  item('teddy', 'holdables', 'epic', 'Teddy bear'),
+  item('boombox', 'holdables', 'legendary', 'Boombox')
 ];
 
 export const gearItem = id => GEAR.find(g => g.id === id) || null;

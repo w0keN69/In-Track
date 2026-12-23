@@ -7,10 +7,10 @@ import {normalizeData} from '../data/defaults.js';
 import {addOwnedGear} from '../services/cloudLink.js';
 import {buyCloudGear, isGearRow, loadOwnedGear} from '../services/cloudGear.js';
 
-test('every section sells one item of each price, and ids are unique', () => {
+test('every section sells something at each price, and ids are unique', () => {
   assert.equal(new Set(GEAR.map(g => g.id)).size, GEAR.length);
   for (const slot of SLOTS) {
-    assert.deepEqual(gearIn(slot.id).map(g => g.price), Object.values(TIERS).map(t => t.price), slot.id);
+    assert.deepEqual([...new Set(gearIn(slot.id).map(g => g.price))].sort((a, b) => a - b), Object.values(TIERS).map(t => t.price), slot.id);
   }
 });
 

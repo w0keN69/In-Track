@@ -23,7 +23,8 @@
 //
 // Rules:
 //   - The logo is never redrawn: the pieces in public/intro/ are pixels cut
-//     from the original icon, and the last frames show public/icons/icon-512.png.
+//     from the original icon, and the last frames show public/intro/logo-ember-512.png
+//     (the original Ember icon, kept here when the app icon became blue-on-white).
 //
 // Speed on low-end and older phones: the canvas uses fewer pixels and skips
 // blur filters there (introQuality), and switches to that cheaper mode by
@@ -124,7 +125,7 @@ function startIntro(mode) {
 
   // Wait for the pictures and the font, but never more than 900 ms.
   const pictures = ['tile', 'ring', 'dot', 'line'].map(n => loadImage(n, `public/intro/${n}.${n === 'tile' ? 'webp' : 'png'}`));
-  pictures.push(loadImage('icon', 'public/icons/icon-512.png'), loadImage('runner', RUN.src));
+  pictures.push(loadImage('icon', 'public/intro/logo-ember-512.png'), loadImage('runner', RUN.src));
   const font = ('FontFace' in window)
     ? new FontFace(FONT.family, `url(${FONT.file})`, {weight: '900', style: 'italic'}).load()
         .then(f => { document.fonts.add(f); }).catch(() => {})

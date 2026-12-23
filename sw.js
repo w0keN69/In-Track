@@ -1,6 +1,6 @@
 // In Track service worker.
 // Bump CACHE (and the ?v= in index.html) whenever any asset below changes.
-const CACHE = 'in-track-v44';
+const CACHE = 'in-track-v46';
 
 // Every file the app loads at runtime (app shell + ES modules).
 const ASSETS = [
@@ -49,12 +49,14 @@ const ASSETS = [
   './services/avatar.js',
   './services/cloudGame.js',
   './services/coach.js',
+  './services/cloudGear.js',
   './services/cloudHistory.js',
   './services/contentSync.js',
   './services/cloudRewards.js',
   './services/cloudSync.js',
   './services/cloudLink.js',
   './services/game.js',
+  './services/gear.js',
   './services/insights.js',
   './services/migration.js',
   './services/offline.js',
@@ -78,13 +80,17 @@ const ASSETS = [
   './ui/viewport.js',
   './ui/runner/avatar.js',
   './ui/runner/effects.js',
+  './ui/runner/fitting.js',
+  './ui/runner/gearArt.js',
   './ui/runner/race.js',
   './ui/runner/scene.js',
   './ui/runner/sprites.js',
+  './ui/runner/trails.js',
   './ui/screens/profile.js',
   './ui/screens/progress.js',
   './ui/screens/quests.js',
   './ui/screens/shop.js',
+  './ui/screens/shopGear.js',
   './ui/screens/today.js',
   './ui/sheets/creator.js',
   './ui/sheets/focus.js',

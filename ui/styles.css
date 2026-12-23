@@ -64,7 +64,6 @@
   --warning: #F5A623;
   --live: #D42A0C;
   --coin: #F5A623;
-  --coin-badge: #F5A623;       /* fill behind dark digits */
   --flame: #F26B1D;
   --focus: rgba(245, 166, 35, .7);
   /* Hero cards: deep crimson fading to black with an amber glow in the corner */
@@ -582,7 +581,6 @@ button.row:active { background: var(--hover); }
   line-height: 1;
 }
 .badge.accent { background: var(--accent-fill); }
-.badge.coin { background: var(--coin-badge); color: #2A1300; }
 
 /* "Live" tag on running quests: red, with a slowly pulsing dot. */
 .live {
@@ -1605,46 +1603,141 @@ select.field {
 
 .shop-heading { margin-bottom: 10px; }
 
-/* --- Shop: balance hero -------------------------------------------------- */
-
-.shop-eyebrow {
-  font-size: var(--fs-sm);
-  font-weight: 600;
+/* Coins to spend: quiet, next to the title of the Shop. */
+.coin-count {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-lg);
+  font-variant-numeric: tabular-nums;
 }
-.shop-coins {
+.coin-count .icon { color: var(--coin); }
+
+/* --- Shop: gear (ui/screens/shopGear.js) ---------------------------------- */
+
+/* With a section open the picture stays in view while the items scroll. */
+.gear-stage.is-open {
+  position: sticky;
+  top: calc(var(--safe-top) + 8px);
+  z-index: 3;
+}
+.gear-stage .runner-view { width: min(100%, 75vh); margin: 0 auto; }
+.gear-zoom {
+  position: absolute;
+  top: 8px;
+  right: 8px;                  /* clear of the item: trails are on the left of the picture, the rest is not */
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--r-pill);
+  background: rgba(13, 5, 5, .8);
+  color: #FFE9B0;
+  font-size: 14px;
+  font-weight: 800;
+}
+.gear-zoom.left { right: auto; left: 8px; }
+
+.buy-bar {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-top: 4px;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 4px;
 }
-.shop-coins b {
-  font-size: 40px;
-  font-weight: 800;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
+.buy-bar p { display: flex; flex-direction: column; min-width: 0; }
+.buy-bar span { font-size: var(--fs-sm); }
+.buy-bar .btn { flex: none; }
+
+.gear-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
 }
-.shop-coins span:last-child {
-  align-self: flex-end;
-  padding-bottom: 6px;
-  font-weight: 600;
-  opacity: .85;
-}
-.shop-totals {
+.gear-head p { font-size: 14px; }
+.gear-head .icon-btn .icon { transform: rotate(180deg); }
+
+.gear-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: 16px;
+  gap: 10px;
 }
-.shop-totals div {
+.gear-grid.sections { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.gear-grid.sections > * { grid-column: span 2; }
+.gear-grid.sections > :nth-child(n + 4) { grid-column: span 3; }   /* three, then two wider ones */
+.gear-tile {
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 2px;
+  padding: 8px 8px 12px;
+  color: var(--text);
+  text-align: center;
 }
-.shop-totals span { font-size: var(--fs-sm); }
-.shop-totals b {
-  font-size: 20px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
+.gear-tile b { font-size: 14px; line-height: 1.25; }
+.gear-tile small { font-size: var(--fs-sm); }
+.gear-tile.is-worn { box-shadow: inset 0 0 0 2px var(--main); }
+.gear-tile:active { transform: scale(.98); }
+.gear-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: auto;
+  font-weight: 700;
+}
+
+/* Same stadium colours as the picture above, in every theme. */
+.gear-art {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 84px;
+  overflow: hidden;
+  margin-bottom: 6px;
+  border-radius: var(--r-sm);
+  background: linear-gradient(#5A0C08 0 62%, #B8320F 62%);
+  color: #FFE9B0;
+}
+.gear-art img { image-rendering: pixelated; }
+.gear-art.shoes img { width: 96px; }
+.gear-art.hats img { width: 108px; }
+.gear-art.glasses img { width: 108px; }
+.gear-art.kits img { width: 120px; }
+.gear-art.trails img { width: 140px; }
+.gear-art img { max-width: none; }
+
+.gear-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+/* --- Shop: My treats ------------------------------------------------------ */
+
+.treats {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+}
+.treats-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.treats-head p, .treats-empty { font-size: 14px; }
+.treats-past summary {
+  padding: 10px 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 /* --- Shop: timers, rewards, history -------------------------------------- */
@@ -3573,4 +3666,11 @@ html.lite[data-theme="glow"] body::after { display: none; }
   .sheet[data-sheet="creator"] .creator-panel { grid-row: 2; }
   .sheet[data-sheet="creator"] .creator-bar { grid-column: 1 / -1; }
   .creator-bar { padding-top: 6px; padding-bottom: calc(6px + var(--safe-bottom)); }
+
+  /* Shop with a section open: picture left and item right, so the list below stays visible. */
+  .gear-stage.is-open { flex-direction: row; align-items: center; gap: 12px; }
+  .gear-stage.is-open .runner-view { flex: none; width: 52%; margin: 0; }
+  .gear-stage.is-open .buy-bar { flex: 1; flex-direction: column; align-items: stretch; min-width: 0; }
+  .gear-zoom { justify-content: center; gap: 0; width: 44px; padding: 0; font-size: 0; }   /* icon only: the picture is small here */
+  .gear-tile, .gear-head { scroll-margin-top: 180px; }
 }

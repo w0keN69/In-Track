@@ -116,7 +116,11 @@ export const ui = {
   collapsed: new Set(),  // routine names whose group is collapsed on Today
   showLater: false,      // Today: the habits planned for other days are unfolded
   welcomeBack: null,     // comeback() card kept on Today after the first check-off, until the player leaves the tab
-  shopTab: 'Locker',     // Shop segment: 'Locker' (runner looks) or 'Rewards'
+  shopTab: 'Locker',     // Shop segment: 'Locker' (what you own) or 'Shop' (gear and your own treats)
+  gearSlot: null,        // open gear section in either segment ('shoes', 'kits', ...), null = none
+  gearZoom: true,        // the camera is close to the open section's part of the runner
+  gearTry: null,         // id of the item being tried on in the Shop, not bought yet
+  treatForm: false,      // the "Add a treat" form is unfolded
   profilePage: ''        // Profile settings sub-page ('theme', 'reminder', 'cloud', 'migration', 'backup'), '' = main page
 };
 
@@ -191,6 +195,7 @@ const coreActions = {
     document.getElementById('toast')?.classList.remove('show'); // it belongs to the screen being left
     ui.tab = tab;
     ui.welcomeBack = null;
+    shopScreen.leaveGear(ui); // what was only tried on comes off
     if (tab === 'Today') refreshCollapsed();
     ui.profilePage = ''; // coming back to Profile later starts on its main page
     render();
@@ -237,7 +242,7 @@ export function render() {
 
   const ctx = {s: store.get(), ui, auth: authSession, saveStatus};
   // The runner drawn everywhere is the saved character; the creator shows its draft instead.
-  setCharacter(ctx.s.data.runner?.avatar || null);
+  setCharacter(ctx.s.data.runner?.avatar || null, ctx.s.data.runner?.worn);
   if (ui.sheet !== 'creator') setPreview(null);
   const kept = captureView();
   // Animate only when a sheet appears where none was open; re-renders and
@@ -271,10 +276,9 @@ function tabBar(data) {
   const items = TABS.map(tab => {
     const active = tab.name === ui.tab;
     const glyph = tab.name === 'Profile' ? avatar(data.profile?.name) : icon(tab.icon, tab.home ? 26 : 24);
-    const badge = tab.name === 'Shop' ? `<span class="badge coin">${esc(data.coins ?? 0)}</span>` : '';
     return `
       <button type="button" class="tab${tab.home ? ' home' : ''}${active ? ' active' : ''}" data-action="setTab" data-tab="${tab.name}"${active ? ' aria-current="page"' : ''}>
-        <span class="tab-glyph">${glyph}${badge}</span>
+        <span class="tab-glyph">${glyph}</span>
         <span class="tab-label">${tab.name}</span>
       </button>`;
   }).join('');

@@ -40,19 +40,23 @@ const cache = new Map();
 // unsaved draft (scenes marked data-preview="1" show the draft).
 let character = null;
 let preview = null;
+let worn = null;      // the gear that is worn (services/gear.js)
 
-export function setCharacter(avatar) { character = avatar || null; }
+export function setCharacter(avatar, gear = null) { character = avatar || null; worn = gear; }
+export const wornGear = () => worn;
+export const savedCharacter = () => character;
 export function setPreview(avatar) { preview = avatar || null; }
 
 /**
  * What to draw for one runner: {img, sx, sy} where (sx, sy) is the top-left
  * of frame 0 in img; frame k is at sx + k * FRAME_W. `ready` is false until
- * img can be drawn. `onReady` runs once when a still-loading picture arrives.
+ * img can be drawn. `gear` is what they wear on top of the look; the creator's preview
+ * wears none, so your own choices stay visible. `onReady` runs once when a still-loading picture arrives.
  */
-export function runnerSource(look, stage = 0, {usePreview = false, onReady} = {}) {
+export function runnerSource(look, stage = 0, {usePreview = false, gear = worn, onReady} = {}) {
   const who = usePreview ? (preview || character) : character;
   if (who) {
-    const strip = characterStrip(who, look, stage);
+    const strip = characterStrip(who, look, stage, usePreview ? null : gear);
     if (strip) return {img: strip, sx: 0, sy: 0, ready: true};
     if (onReady) whenPartsReady(onReady);
   }

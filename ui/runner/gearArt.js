@@ -7,7 +7,7 @@
 import {tonesFor} from '../../services/avatar.js';
 
 /** Marks which item a pixel belongs to, so the Shop can lift an item off the runner. */
-export const TAG = {shoeNear: 1, shoeFar: 2, hat: 3, glasses: 4};
+export const TAG = {shoeNear: 1, shoeFar: 2, hat: 3, glasses: 4, held: 5};
 
 /** Small fixed "random" number, 0 to 1, for a pixel. */
 export const noise = (...n) => {
@@ -16,10 +16,12 @@ export const noise = (...n) => {
 };
 
 // ---------------------------------------------------------------------------
-// Hats: [y, first x, last x, colour] rows measured from the head centre
+// Hats: [y, first x, last x, colour] rows measured from the head centre.
+// Optional: dots, shade, paint (colour per pixel), moving (dots that change with the run frame)
 // ---------------------------------------------------------------------------
 
 const BLUE = '#2F6BF0', CREAM = '#F5F0EB', GOLD = '#F5A623', TAN = '#B0763C', STEEL = '#8A8F9E';
+const YELLOW = '#FFD93C', RED = '#E8380D', GREEN = '#3BA55C', DARK = '#2A2C36', PURPLE = '#5B2FA8';
 const HATS = {
   beanie: {
     hidesHair: -4,
@@ -63,6 +65,43 @@ const HATS = {
     ],
     dots: [[-5, -11, '#E8380D'], [-4, -11, '#E8380D'], [-1, -11, BLUE], [0, -11, BLUE], [3, -11, '#E8380D'], [4, -11, '#E8380D']],
     shade: (x, y) => y === -9
+  },
+  propeller: {
+    hidesHair: -4,
+    rows: [
+      [-15, -2, 0, STEEL], [-14, -2, 0, STEEL],
+      [-13, -5, 3, RED], [-12, -7, 5, RED], [-11, -8, 6, RED], [-10, -9, 7, RED], [-9, -9, 7, RED], [-8, -10, 7, RED],
+      [-7, -10, 8, RED], [-6, -10, 13, BLUE], [-5, -10, 14, BLUE], [-4, -10, -5, RED]                      // brim to the front
+    ],
+    // coloured panels
+    paint: (x, y) => y >= -13 && y <= -7 ? [RED, YELLOW, BLUE, GREEN][Math.min(3, Math.max(0, Math.floor((x + 10) / 5)))] : null,
+    moving: k => {
+      const half = [9, 5, 2, 9, 5, 2][k], dots = [];
+      for (let x = -half; x <= half; x++) dots.push([x - 1, -17, x < 0 ? YELLOW : RED], [x - 1, -16, x < 0 ? YELLOW : RED]);
+      return dots;
+    }
+  },
+  headphones: {
+    // seen from the side: one ear cup, and the band going straight up over the crown
+    rows: [
+      [-14, -5, -2, DARK], [-13, -6, -1, DARK], [-12, -6, -2, DARK], [-11, -6, -3, DARK], [-10, -6, -3, DARK], [-9, -6, -3, DARK], [-8, -6, -3, DARK], [-7, -6, -3, DARK], [-6, -6, -3, DARK],
+      [-5, -8, -1, RED], [-4, -9, 0, RED], [-3, -9, 0, RED], [-2, -9, 0, RED], [-1, -9, 0, RED], [0, -9, 0, RED], [1, -9, 0, RED], [2, -8, -1, RED], [3, -7, -2, RED]
+    ],
+    dots: [[-5, -3, DARK], [-4, -3, DARK], [-6, -2, DARK], [-3, -2, DARK], [-6, -1, DARK], [-3, -1, DARK], [-6, 0, DARK], [-3, 0, DARK], [-5, 1, DARK], [-4, 1, DARK],
+      [-5, -2, CREAM], [-4, -2, CREAM], [-5, -1, CREAM], [-4, -1, CREAM], [-5, 0, CREAM], [-4, 0, CREAM]]
+  },
+  wizard: {
+    hidesHair: -5,
+    rows: [
+      [-18, -13, -8, PURPLE], [-17, -14, -5, PURPLE], [-16, -14, -3, PURPLE], [-15, -13, -11, PURPLE], [-15, -8, -1, PURPLE], [-14, -8, 0, PURPLE], // tip folds back
+      [-13, -8, 1, PURPLE], [-12, -8, 2, PURPLE], [-11, -8, 3, PURPLE], [-10, -9, 4, PURPLE], [-9, -9, 5, PURPLE],
+      [-8, -9, 6, GOLD], [-7, -9, 6, GOLD],
+      [-6, -16, 14, PURPLE], [-5, -17, 15, PURPLE], [-4, -15, -9, PURPLE]                                  // wide brim
+    ],
+    dots: [[-4, -13, YELLOW], [-5, -12, YELLOW], [-4, -12, YELLOW], [-3, -12, YELLOW], [-4, -11, YELLOW], [1, -10, YELLOW], [-7, -10, YELLOW], [-6, -16, YELLOW], [-12, -17, YELLOW],
+      [-1, -8, CREAM], [0, -8, CREAM], [-1, -7, CREAM], [0, -7, CREAM]],
+    shade: (x, y) => y === -5,
+    moving: k => [[[-7, -10], [1, -10], [-12, -17]][k % 3].concat('#FFFFFF')]                              // stars twinkle in turn
   }
 };
 
@@ -74,14 +113,15 @@ export function paintHat(id, fx, fy, k, put) {
   const hat = HATS[id];
   if (!hat) return;
   for (const [y, x0, x1, colour] of hat.rows) {
-    const t = tonesFor(colour);
     for (let x = x0; x <= x1; x++) {
+      const t = tonesFor(hat.paint?.(x, y) || colour);
       // the sun is behind the runner: light on the back edge, shadow towards the face
       const tone = hat.shade?.(x, y) ? 2 : x <= x0 + 1 && x1 - x0 > 3 ? 0 : x >= x1 - 1 && x1 - x0 > 5 ? 2 : 1;
       put(fx + x, fy + y, t[tone], TAG.hat);
     }
   }
   for (const [x, y, c] of hat.dots || []) put(fx + x, fy + y, tonesFor(c)[1], TAG.hat);
+  for (const [x, y, c] of hat.moving?.(k) || []) put(fx + x, fy + y, tonesFor(c)[1], TAG.hat);
   // a glint that walks along the gold
   if (id === 'crown') put(fx - 5 + k * 2, fy - 12, [255, 255, 255], TAG.hat);
 }
@@ -115,6 +155,13 @@ export function paintGlasses(id, fx, fy, k, put) {
     const hot = 2 + (k * 2) % 6;                                      // the light runs back and forth
     row(-1, hot, hot + 1, '#FFFFFF');
     row(-1, 9, 10 + k % 3, '#FF2A2A');                                // glow in front
+  }
+  if (id === 'starshades') {
+    row(-2, -5, 0, '#C97A12');
+    row(-6, 4, 4, YELLOW); row(-5, 4, 4, YELLOW); row(-4, 3, 5, YELLOW); row(-3, -1, 9, YELLOW); row(-2, 0, 8, YELLOW);
+    row(-1, 1, 7, YELLOW); row(0, 2, 6, YELLOW); row(1, 1, 7, YELLOW); row(2, 1, 2, YELLOW); row(2, 6, 7, YELLOW);
+    row(-3, 3, 5, '#8A4A08'); row(-2, 2, 6, '#8A4A08'); row(-1, 3, 5, '#8A4A08'); row(0, 3, 5, '#8A4A08');
+    row(-2, 3, 3, '#FFFFFF');
   }
 }
 

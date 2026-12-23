@@ -85,5 +85,78 @@ const TRAILS = {
       RAINBOW.forEach((c, n) => rect(g, x + 2 - i, y - 12 + n * 4 + wave, c, 2, 4));
     }
     drift(10, 0.6, 30, x, y, t, grow, (i, p, sx, sy) => rect(g, sx, sy, '#FFFFFF', i % 2 + 1, i % 2 + 1));
+  },
+
+  lovehearts(g, x, y, t, grow) {
+    drift(22, 0.5, 38, x, y, t, grow, (i, p, hx, top) => {
+      const hy = Math.round(top - p * 8 + Math.sin(t * 3 + i) * 2), c = ['#FF3D6E', '#FF8FB4', '#E8182A'][i % 3];
+      if (p < 0.55 && i % 3 !== 1) {                            // big heart, small once it is far away
+        rect(g, hx - 3, hy - 2, c, 3, 3); rect(g, hx + 1, hy - 2, c, 3, 3); rect(g, hx - 3, hy - 1, c, 7, 2);
+        rect(g, hx - 2, hy + 1, c, 5); rect(g, hx - 1, hy + 2, c, 3); rect(g, hx, hy + 3, c); rect(g, hx - 2, hy - 1, '#FFFFFF');
+      } else {
+        rect(g, hx - 2, hy - 1, c, 2, 2); rect(g, hx + 1, hy - 1, c, 2, 2); rect(g, hx - 1, hy, c, 3, 2); rect(g, hx, hy + 2, c);
+      }
+    });
+  },
+
+  music(g, x, y, t, grow) {
+    // five wavy stave lines with notes riding on them
+    const total = Math.round(REACH * grow), wave = i => Math.round(Math.sin(t * 5 - i * 0.09) * 5 * (i / REACH));
+    for (let i = 0; i < total; i++) {
+      if (i / total > 0.8 && i % 3) continue;
+      for (let n = 0; n < 5; n++) rect(g, x - i, y - 12 + n * 5 + wave(i), '#F5F0EB');
+    }
+    drift(9, 0.45, 0, x, y, t, grow, (i, p, nx) => {
+      const c = ['#FFC93C', '#FF5FA8', '#3DE8FF'][i % 3], back = Math.max(0, x - nx);
+      const ny = Math.round(y - 6 + (i * 7) % 20 + wave(back));
+      rect(g, nx - 2, ny - 1, c, 4, 3); rect(g, nx + 1, ny - 9, c, 1, 9);
+      if (i % 2) { rect(g, nx + 1, ny - 9, c, 7, 2); rect(g, nx + 7, ny - 9, c, 1, 9); rect(g, nx + 4, ny - 1, c, 4, 3); }
+      else { rect(g, nx + 2, ny - 8, c, 2, 2); rect(g, nx + 4, ny - 6, c, 1, 2); }
+    });
+  },
+
+  blossom(g, x, y, t, grow) {
+    drift(38, 0.42, 40, x, y, t, grow, (i, p, bx, top) => {
+      const by = Math.round(top + p * 10 + Math.sin(t * 3 + i * 1.7) * 3);
+      if (i % 5 === 0) {                                          // a whole flower now and then
+        for (const [dx, dy] of [[0, -2], [-2, 0], [2, 0], [-1, 2], [1, 2]]) rect(g, bx + dx, by + dy, '#FFC4DE', 2, 2);
+        rect(g, bx, by, '#FFC93C', 2, 2);
+      } else {                                                    // petals tumble: wide, then thin
+        const flat = Math.floor(t * 6 + i) % 2, c = i % 2 ? '#FFB3CF' : '#FFE3EE';
+        rect(g, bx, by, c, flat ? 4 : 2, flat ? 2 : 3);
+        rect(g, bx, by, '#FF7FAE');
+      }
+    });
+  },
+
+  blueflame(g, x, y, t, grow) {
+    const total = Math.round(REACH * grow), beat = Math.floor(t * 12);
+    for (const [c, width, reach] of [['#1B3FC4', 19, 1], ['#2F8CF0', 14, 0.82], ['#7FE3FF', 8, 0.6], ['#FFFFFF', 4, 0.36]]) {
+      const end = total * reach;
+      for (let i = 0; i < end; i += 2) {
+        const p = i / end;
+        const lick = 0.65 + 0.35 * Math.sin(i * 0.45 + t * 16) + (noise(i, beat) - 0.5) * 0.4;
+        const half = Math.round(width * (1 - p) ** 0.7 * (p < 0.12 ? 0.75 : lick));
+        if (half > 0) rect(g, x + 4 - i, y + Math.sin(t * 6 - i * 0.08) * 5 * p - half, c, 2, half * 2);
+      }
+    }
+    drift(14, 1, 34, x, y, t, grow, (i, p, sx, sy) => rect(g, sx, sy - p * 8, i % 2 ? '#7FE3FF' : '#2F8CF0', 2, 2));
+  },
+
+  aurora(g, x, y, t, grow) {
+    // three hanging curtains of light that fold over each other
+    const total = Math.round(REACH * 1.1 * grow);
+    [['#7A3FB8', '#B565F0', -22, 1.1], ['#1FA88A', '#3DF0B0', -10, 0], ['#2F8CF0', '#7FE3FF', 3, 2.2]].forEach(([deep, bright, dy, phase]) => {
+      for (let i = 0; i < total; i += 2) {
+        const p = i / total;
+        const top = y + dy + Math.sin(i * 0.085 - t * 3 + phase) * 7 * (0.3 + p);
+        const height = (13 + Math.sin(i * 0.3 + t * 2 + phase) * 4) * (1 - p * 0.55);
+        if (p > 0.7 && noise(i, phase, Math.floor(t * 8)) < (p - 0.7) * 3) continue;
+        rect(g, x + 4 - i, top, deep, 2, height);
+        rect(g, x + 4 - i, top + height * 0.45, bright, 2, height * 0.55);
+        rect(g, x + 4 - i, top + height - 1, '#FFFFFF', 2, 1);
+      }
+    });
+    drift(16, 0.4, 44, x, y, t, grow, (i, p, sx, sy) => { if ((Math.floor(t * 6) + i) % 4) rect(g, sx, sy, '#FFFFFF', i % 3 ? 1 : 2, i % 3 ? 1 : 2); });
   }
 };

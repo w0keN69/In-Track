@@ -2,15 +2,26 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {GEAR, SLOTS, TIERS, BAREFOOT, canBuy, cleanOwned, cleanWorn, dressGear, gearIn, gearItem, noGear} from '../services/gear.js';
 import {FIELD_KIND, defaultAvatar, dressFor, setAvatarField} from '../services/avatar.js';
+import {GRIP, paintHeld} from '../ui/runner/holdArt.js';
 import {normalizeRunner} from '../services/runner.js';
 import {normalizeData} from '../data/defaults.js';
 import {addOwnedGear} from '../services/cloudLink.js';
 import {buyCloudGear, isGearRow, loadOwnedGear} from '../services/cloudGear.js';
 
-test('every section sells one item of each price, and ids are unique', () => {
+test('every section sells something at each price, and ids are unique', () => {
   assert.equal(new Set(GEAR.map(g => g.id)).size, GEAR.length);
   for (const slot of SLOTS) {
-    assert.deepEqual(gearIn(slot.id).map(g => g.price), Object.values(TIERS).map(t => t.price), slot.id);
+    assert.deepEqual([...new Set(gearIn(slot.id).map(g => g.price))].sort((a, b) => a - b), Object.values(TIERS).map(t => t.price), slot.id);
+  }
+});
+
+test('every held item is drawn on all 6 run frames, inside the picture where the hand is', () => {
+  for (const g of gearIn('holdables')) for (let k = 0; k < 6; k++) {
+    const dots = [];
+    paintHeld(g.id, k, (x, y) => dots.push([x, y]), 5);
+    assert.ok(dots.length > 100, g.id);
+    assert.ok(dots.every(([x, y]) => x >= 0 && x < 96 && y >= 0 && y < 96), `${g.id} is cut off on frame ${k}`);
+    assert.ok(dots.some(([x, y]) => Math.abs(x - GRIP[k][0]) < 3 && Math.abs(y - GRIP[k][1]) < 3), `${g.id} misses the hand on frame ${k}`);
   }
 });
 

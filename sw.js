@@ -1,6 +1,6 @@
 // In Track service worker.
 // Bump CACHE (and the ?v= in index.html) whenever any asset below changes.
-const CACHE = 'in-track-v48';
+const CACHE = 'in-track-v51';
 
 // Every file the app loads at runtime (app shell + ES modules).
 const ASSETS = [

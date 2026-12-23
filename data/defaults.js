@@ -1,5 +1,6 @@
 import {defaultRunner,normalizeRunner} from '../services/runner.js';
 import {cleanDays} from '../services/schedule.js';
+import {cleanCoach} from '../services/coach.js';
 
 export const STORAGE_KEY='productivityRPG_v2';
 export const STORAGE_VERSION=5;
@@ -31,6 +32,8 @@ export const defaultData={
   journey:{comeback:null,recap:null,achievementsLinked:false},
   // Fingerprints of the habits, rewards and notes at the last cloud sync (services/contentSync.js), null before the first.
   cloudBase:null,
+  // Level-up suggestions per habit id (services/coach.js). Local to this device.
+  coach:{},
   // Track runner mini game (look, stat build, races). Local to this device for now.
   runner:defaultRunner()
 };
@@ -72,6 +75,7 @@ export function normalizeData(raw){
   }
   const base=raw.cloudBase, isMap=value=>!!value&&typeof value==='object'&&!Array.isArray(value);
   d.cloudBase=isMap(base)&&typeof base.user==='string'&&Array.isArray(base.routines)&&['tasks','rewards','focusPresets','notes'].every(kind=>isMap(base[kind]))?base:null;
+  d.coach=cleanCoach(raw.coach);
   d.runner=normalizeRunner(raw.runner);
   d.selectedRoutine=d.routines[d.selectedRoutine]?d.selectedRoutine:Object.keys(d.routines)[0]||'Morning';
   return d;

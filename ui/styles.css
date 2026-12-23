@@ -3174,6 +3174,19 @@ html[data-theme="blaze"] .rank-tag.current { color: var(--base); }
 .day-toggle input:checked + span { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent-ink); color: var(--text); }
 .day-toggle input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 1px; }
 
+/* Level-up suggestions: the tick box in the habit form, and the card on Today. */
+.coach-toggle { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 600; cursor: pointer; }
+.coach-toggle[hidden] { display: none; }
+.coach-toggle input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--accent-ink); }
+.coach-field .field-hint { margin-top: 0; }
+.level-up-card { display: flex; flex-direction: column; gap: 8px; }
+.level-up-card .card-title { display: flex; align-items: center; gap: 6px; }
+.level-up-card .card-title .icon { flex: none; color: var(--accent-ink); }
+.level-up-card p { overflow-wrap: anywhere; }
+.level-up-change { font-size: 20px; font-weight: 800; line-height: 1.25; }
+.level-up-card .btn-row { margin-top: 6px; }
+.level-up-card .btn { padding: 0 12px; }
+
 .share-week { margin-top: 14px; }
 .day-off { display: flex; flex-direction: column; gap: 4px; }
 .later-group .habit { opacity: .8; }

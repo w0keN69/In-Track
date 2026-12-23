@@ -17,6 +17,7 @@ export const TEMPLATES = [
   {name: 'Drink Water', emoji: '💧', color: '#A9E3DC', tabs: ['Suggested', 'Morning', 'Health'], difficulty: 'easy', priority: 'medium'},
   {name: 'Read Books', emoji: '📚', color: '#FFB7A6', tabs: ['Suggested', 'Mind'], difficulty: 'medium', priority: 'medium'},
   {name: 'Morning Stretch', emoji: '🤸', color: '#C9EFC0', tabs: ['Suggested', 'Morning', 'Health'], difficulty: 'easy', priority: 'low'},
+  {name: '10 Push-ups', emoji: '💪', color: '#FFCF9E', tabs: ['Suggested', 'Health'], difficulty: 'medium', priority: 'medium'},
   {name: 'Journal', emoji: '✍️', color: '#F9C9E2', tabs: ['Mind'], difficulty: 'easy', priority: 'low'},
   {name: 'Walk 20 min', emoji: '🚶', color: '#FFE3A3', tabs: ['Suggested', 'Health'], difficulty: 'medium', priority: 'medium'},
   {name: 'Plan Tomorrow', emoji: '🗓️', color: '#D9CCFF', tabs: ['Mind'], difficulty: 'easy', priority: 'high'},

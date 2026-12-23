@@ -6,6 +6,7 @@ import {getClient} from './auth.js';
 import {localDateKey} from '../utils/date.js';
 import {textHash} from '../utils/hash.js';
 import {cleanDays} from './schedule.js';
+import {isGearRow, loadOwnedGear} from './cloudGear.js';
 
 function requireClient(){
   return getClient().then(client=>{if(!client)throw new Error('Cloud is not configured.');return client;});
@@ -103,7 +104,7 @@ export async function loadCloudContent(session){
       id:id(t),cloudId:t.id,routine:nameOf.get(t.routine_id),name:t.name,priority:t.priority,difficulty:t.difficulty,
       ...(cleanDays(t.days)?{days:cleanDays(t.days)}:{})
     })),
-    rewards:rewards.map(r=>({id:id(r),cloudId:r.id,name:r.name,cost:r.coin_cost,timeLimit:r.time_limit_minutes??null})),
+    rewards:rewards.filter(r=>!isGearRow(r.local_id)).map(r=>({id:id(r),cloudId:r.id,name:r.name,cost:r.coin_cost,timeLimit:r.time_limit_minutes??null})),
     focusPresets:presets.map(p=>({id:id(p),cloudId:p.id,name:p.name,work:p.focus_minutes,break:p.break_minutes,rounds:p.rounds})),
     notes:notes.map(n=>({id:id(n),cloudId:n.id,title:n.title,body:n.body,pinned:!!n.pinned,date:(n.created_at||'').slice(0,10)||localDateKey()})),
     routineIds,toRestore:shown.filter(r=>r.archived).map(r=>r.id),habitIds:new Map(allTasks.map(t=>[t.id,id(t)]))
@@ -112,19 +113,21 @@ export async function loadCloudContent(session){
 
 /**
  * Everything saved in the account: {data (the numbers the server decides, history,
- * achievements), completed (every check-off ever), content (see above)}.
+ * achievements), completed (every check-off ever), content (see above), gear (ids bought in the Shop)}.
  * Used when the app starts, signs in or comes back.
  */
 export async function loadCloudState(session){
   if(!session?.user?.id)throw new Error('Authentication required.');
   const client=await requireClient(), userId=session.user.id;
-  const [content,{data:player,error:psErr},{data:streak,error:sErr},{data:achievements,error:aErr},dailyHistory,completions]=await Promise.all([
+  const [content,{data:player,error:psErr},{data:streak,error:sErr},{data:achievements,error:aErr},dailyHistory,completions,gear]=await Promise.all([
     loadCloudContent(session),
     client.rpc('get_player_state'),
     client.from('streaks').select('*').eq('user_id',userId).maybeSingle(),
     client.from('user_achievements').select('achievement_id').eq('user_id',userId),
     allRows(()=>client.from('daily_progress').select('*').eq('user_id',userId).order('progress_date')),
-    allRows(()=>client.from('task_completions').select('task_id,completion_date').eq('user_id',userId).order('completion_date').order('id'))
+    allRows(()=>client.from('task_completions').select('task_id,completion_date').eq('user_id',userId).order('completion_date').order('id')),
+    // Looks only: a problem here must not hold up the player's progress.
+    loadOwnedGear(userId).catch(error=>{console.warn('Bought gear not loaded',error);return [];})
   ]);
   for(const e of [psErr,sErr,aErr])if(e)throw e;
 
@@ -135,7 +138,7 @@ export async function loadCloudState(session){
   }
   return {
     data:{history,...playerFields(player,streak,history,dailyHistory),achievementRewards:(achievements||[]).map(a=>a.achievement_id)},
-    completed,content
+    completed,content,gear
   };
 }
 

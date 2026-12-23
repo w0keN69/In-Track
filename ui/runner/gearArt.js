@@ -1,0 +1,221 @@
+// Pixel art for the gear in services/gear.js, painted onto one frame of the
+// runner while ui/runner/avatar.js puts it together. No sprite sheets: shoes
+// reshape the shoe pixels of the runner art, hats and glasses are measured from
+// the head, kits paint a pattern on the top. So every item follows all 6 run
+// frames, 5 body stages and any character by itself.
+
+import {tonesFor} from '../../services/avatar.js';
+
+/** Marks which item a pixel belongs to, so the Shop can lift an item off the runner. */
+export const TAG = {shoeNear: 1, shoeFar: 2, hat: 3, glasses: 4};
+
+/** Small fixed "random" number, 0 to 1, for a pixel. */
+export const noise = (...n) => {
+  const v = Math.sin(n.reduce((sum, x, i) => sum + x * (12.9898 + i * 65.233), 1.7)) * 43758.5453;
+  return v - Math.floor(v);
+};
+
+// ---------------------------------------------------------------------------
+// Hats: [y, first x, last x, colour] rows measured from the head centre
+// ---------------------------------------------------------------------------
+
+const BLUE = '#2F6BF0', CREAM = '#F5F0EB', GOLD = '#F5A623', TAN = '#B0763C', STEEL = '#8A8F9E';
+const HATS = {
+  beanie: {
+    hidesHair: -4,
+    rows: [
+      [-18, -4, -2, CREAM], [-17, -5, -1, CREAM], [-16, -5, -1, CREAM], [-15, -4, -2, CREAM],        // pom-pom
+      [-14, -5, 1, BLUE], [-13, -7, 3, BLUE], [-12, -8, 5, BLUE], [-11, -9, 6, BLUE],
+      [-10, -9, 7, BLUE], [-9, -10, 7, BLUE], [-8, -10, 8, BLUE],
+      [-7, -10, 8, CREAM], [-6, -11, 8, CREAM], [-5, -11, 8, CREAM], [-4, -11, -4, CREAM]            // cuff, lower at the back
+    ],
+    shade: (x, y) => y >= -14 && (x + 30) % 3 === 0      // knitted ribs
+  },
+  ranger: {
+    hidesHair: -5,
+    rows: [
+      [-15, -5, -2, TAN], [-15, 1, 4, TAN], [-14, -7, 5, TAN], [-13, -7, 6, TAN], [-12, -7, 6, TAN], [-11, -8, 6, TAN], [-10, -8, 7, TAN],
+      [-9, -8, 7, '#8B0F0A'], [-8, -8, 7, '#8B0F0A'],                                                  // band
+      [-7, -16, -13, TAN], [-7, -9, 8, TAN], [-7, 13, 15, TAN], [-6, -16, 15, TAN], [-5, -14, 13, TAN]  // brim, curled up
+    ],
+    dots: [[-1, -9, GOLD], [0, -9, GOLD], [-1, -8, GOLD], [0, -8, GOLD]],
+    shade: (x, y) => y === -5
+  },
+  viking: {
+    hidesHair: -4,
+    rows: [
+      [-18, -12, -11, CREAM], [-17, -13, -10, CREAM], [-16, -13, -10, CREAM],
+      [-15, -12, -9, CREAM], [-14, -12, -8, CREAM], [-13, -11, -7, CREAM],                              // back horn
+      [-18, 10, 11, CREAM], [-17, 9, 12, CREAM], [-16, 9, 12, CREAM],
+      [-15, 8, 11, CREAM], [-14, 7, 11, CREAM], [-13, 6, 10, CREAM],                                    // front horn
+      [-15, -3, 1, STEEL], [-14, -5, 4, STEEL], [-13, -7, 5, STEEL], [-12, -8, 6, STEEL], [-11, -9, 7, STEEL],
+      [-10, -9, 7, STEEL], [-9, -10, 7, STEEL], [-8, -10, 8, STEEL],
+      [-7, -10, 8, GOLD], [-6, -10, 8, GOLD], [-5, -10, 8, STEEL], [-4, -10, -5, STEEL]                 // gold band
+    ],
+    dots: [[-6, -7, CREAM], [-1, -7, CREAM], [4, -7, CREAM], [-1, -14, GOLD], [-1, -13, GOLD], [-1, -12, GOLD], [-1, -11, GOLD], [-1, -10, GOLD], [-1, -9, GOLD], [-1, -8, GOLD]],
+    shade: (x, y) => y === -5
+  },
+  crown: {
+    rows: [
+      [-16, -6, -6, GOLD], [-16, -1, -1, GOLD], [-16, 4, 4, GOLD], [-15, -6, -5, GOLD], [-15, -2, 0, GOLD], [-15, 3, 4, GOLD],
+      [-14, -6, -4, GOLD], [-14, -3, 1, GOLD], [-14, 2, 4, GOLD], [-13, -6, 4, GOLD], [-12, -6, 4, GOLD],
+      [-11, -6, 5, GOLD], [-10, -7, 5, GOLD], [-9, -7, 5, GOLD]
+    ],
+    dots: [[-5, -11, '#E8380D'], [-4, -11, '#E8380D'], [-1, -11, BLUE], [0, -11, BLUE], [3, -11, '#E8380D'], [4, -11, '#E8380D']],
+    shade: (x, y) => y === -9
+  }
+};
+
+/** Hair above this line (from the head centre) is tucked into the hat; null = the hat hides none. */
+export const hatHides = id => HATS[id]?.hidesHair ?? null;
+
+/** Paint hat `id`. (fx, fy) = head centre; put(x, y, rgb, tag) sets a pixel. */
+export function paintHat(id, fx, fy, k, put) {
+  const hat = HATS[id];
+  if (!hat) return;
+  for (const [y, x0, x1, colour] of hat.rows) {
+    const t = tonesFor(colour);
+    for (let x = x0; x <= x1; x++) {
+      // the sun is behind the runner: light on the back edge, shadow towards the face
+      const tone = hat.shade?.(x, y) ? 2 : x <= x0 + 1 && x1 - x0 > 3 ? 0 : x >= x1 - 1 && x1 - x0 > 5 ? 2 : 1;
+      put(fx + x, fy + y, t[tone], TAG.hat);
+    }
+  }
+  for (const [x, y, c] of hat.dots || []) put(fx + x, fy + y, tonesFor(c)[1], TAG.hat);
+  // a glint that walks along the gold
+  if (id === 'crown') put(fx - 5 + k * 2, fy - 12, [255, 255, 255], TAG.hat);
+}
+
+// ---------------------------------------------------------------------------
+// Glasses: one lens, because the runner is seen from the side
+// ---------------------------------------------------------------------------
+
+export function paintGlasses(id, fx, fy, k, put) {
+  const row = (y, x0, x1, c) => { for (let x = x0; x <= x1; x++) put(fx + x, fy + y, tonesFor(c)[1], TAG.glasses); };
+  if (id === 'pixel') {
+    row(-2, -4, 7, '#101116'); row(-1, 1, 7, '#101116'); row(0, 2, 6, '#101116'); row(1, 3, 5, '#101116');
+    row(-1, 2, 2, CREAM); row(0, 3, 3, CREAM); row(-1, 4, 4, '#6B7A8F');
+  }
+  if (id === 'hearts') {
+    row(-1, -4, 1, '#8B1450');
+    row(-3, 2, 3, '#FF5FA8'); row(-3, 6, 7, '#FF5FA8'); row(-2, 1, 8, '#FF5FA8'); row(-1, 1, 8, '#FF5FA8');
+    row(0, 2, 7, '#E8387F'); row(1, 3, 6, '#E8387F'); row(2, 4, 5, '#C2266A');
+    row(-2, 2, 2, '#FFFFFF'); row(-1, 2, 2, '#FFC4DE');
+  }
+  if (id === 'goggles') {
+    row(-2, -9, 0, '#E8380D'); row(-1, -9, 0, '#8B0F0A');              // strap round the head
+    row(-4, 1, 7, CREAM); row(2, 2, 7, CREAM);
+    for (let y = -3; y <= 1; y++) { row(y, 0, 0, CREAM); row(y, 8, 8, CREAM); }
+    ['#7A3FB8', '#B03AA0', '#E8380D', '#F5A623', '#FFC93C'].forEach((c, i) => row(i - 3, 1, 7, c));
+    row(-3, 2, 3, '#FFFFFF'); row(-2, 2, 2, '#FFFFFF');
+  }
+  if (id === 'laser') {
+    row(-3, -2, 7, '#3A3D4A'); row(-2, -5, 8, '#1A1C22'); row(-1, -5, 0, '#1A1C22'); row(0, -3, 8, '#1A1C22'); row(1, 1, 7, '#3A3D4A');
+    row(-1, 1, 8, '#FF2A2A');
+    const hot = 2 + (k * 2) % 6;                                      // the light runs back and forth
+    row(-1, hot, hot + 1, '#FFFFFF');
+    row(-1, 9, 10 + k % 3, '#FF2A2A');                                // glow in front
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Kits: colour of the top at (u, v) from its top left corner; null keeps the plain colour
+// ---------------------------------------------------------------------------
+
+const PATTERNS = {
+  hoops: (u, v) => v % 6 >= 3 ? '#173A8C' : null,
+  checkers: (u, v) => (Math.floor(u / 3) + Math.floor(v / 3)) % 2 ? '#1A1C22' : null,
+  wildfire: (u, v, k, h) => {
+    // flame tongues climbing from the waist, moving with every step
+    const up = h - v, tongue = 6 + 5 * Math.abs(Math.sin(u * 0.75 + (k % 3))) + noise(u, k) * 3;
+    if (up > tongue) return null;
+    return up < tongue * 0.4 ? '#FFC93C' : up < tongue * 0.75 ? '#F26B1D' : '#E8380D';
+  },
+  galaxy: (u, v, k) => {
+    const n = noise(u, v);
+    if (n > 0.93) return (k + Math.floor(n * 1000)) % 3 ? '#FFFFFF' : '#8FD0FF';      // twinkling stars
+    const cloud = Math.sin(u * 0.5 + v * 0.35) + Math.sin(v * 0.6 - u * 0.2);
+    return cloud > 1.1 ? '#D9468F' : cloud > 0.4 ? '#7A3FB8' : null;
+  }
+};
+export const kitPattern = id => PATTERNS[id] || null;
+
+// ---------------------------------------------------------------------------
+// Shoes: changes to the finished frame `f`
+//   f = {size, solid, tag, leg, sole, tones, put(x, y, rgb, tag)}; leg and sole hold the side (TAG) or 0
+// ---------------------------------------------------------------------------
+
+export function reshapeShoes(id, f, k) {
+  if (id === 'cushion') growSole(f, [tonesFor('#8FD0FF')]);
+  if (id === 'hightop') addCollar(f, 4, tonesFor('#FFC93C'), tonesFor(CREAM));
+  if (id === 'winged') {
+    addCollar(f, 2, tonesFor(CREAM), tonesFor(GOLD));
+    addWings(f, k);
+  }
+  if (id === 'rocket') {
+    addCollar(f, 5, tonesFor('#2A2C36'), tonesFor('#FFC93C'));
+    // jets under the soles: white-hot, yellow, orange, red, flickering more towards the tip
+    growSole(f, ['#FFF2C4', '#FFC93C', '#F58A1F', '#E8380D', '#E8380D'].map(c => Array(8).fill(tonesFor(c)[1])),
+      (x, y, step) => noise(x, y, k) > step * 0.17);
+  }
+}
+
+const around = (i, size) => [i - 1, i + 1, i - size, i + size];
+
+/** The lowest `height` pixels of the leg next to the shoe become shoe, with a rim on top. */
+function addCollar(f, height, main, rim) {
+  let edge = [];
+  for (let i = 0; i < f.tag.length; i++) if ((f.tag[i] === TAG.shoeNear || f.tag[i] === TAG.shoeFar) && !f.sole[i]) edge.push(i);
+  for (let step = 1; step <= height; step++) {
+    const next = new Map();
+    for (const i of edge) for (const n of around(i, f.size)) if (f.leg[n] && f.leg[n] === f.tag[i]) next.set(n, f.leg[n]);
+    for (const [n, side] of next) f.put(n % f.size, Math.floor(n / f.size), (step === height ? rim : main)[f.tones[n]], side);
+    edge = [...next.keys()];
+  }
+}
+
+/** Grow the sole away from the foot, one pixel per entry of `layers` (tones each). keep(x, y, step) can leave gaps. */
+function growSole(f, layers, keep = () => true) {
+  const {size} = f;
+  layers.forEach((tones, step) => {
+    const add = [];
+    for (let y = 1; y < size - 4; y++) for (let x = 1; x < size - 1; x++) {
+      const i = y * size + x;
+      if (f.solid[i]) continue;
+      const from = around(i, size).find(n => f.sole[n]);
+      if (from === undefined) continue;
+      // Only on the ground side: nothing but sole may touch the new pixel.
+      let clear = true;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const n = i + dy * size + dx;
+        if (f.solid[n] && !f.sole[n]) clear = false;
+      }
+      if (clear && keep(x, y, step)) add.push([x, y, f.sole[from]]);
+    }
+    for (const [x, y, side] of add) {
+      f.put(x, y, tones[side === TAG.shoeNear ? 1 : 2], side);
+      f.sole[y * size + x] = side;
+    }
+  });
+}
+
+/** A small feathered wing at the back of each ankle; it flaps with the stride. */
+const WING = [[0, -3, -1], [-1, -5, -1], [-2, -7, -1], [-3, -8, -2], [-4, -9, -4], [-5, -9, -6]];
+function addWings(f, k) {
+  for (const side of [TAG.shoeFar, TAG.shoeNear]) {
+    // the ankle: the back edge of the shoe where it meets the leg
+    let ax = Infinity, ay = 0;
+    for (let i = f.size; i < f.tag.length - f.size; i++) {
+      if (f.tag[i] !== side || f.sole[i] || !around(i, f.size).some(n => f.leg[n] === side)) continue;
+      const x = i % f.size;
+      if (x < ax) { ax = x; ay = Math.floor(i / f.size); }
+    }
+    if (ax === Infinity) continue;
+    const lift = (k + (side === TAG.shoeFar ? 3 : 0)) % 6 < 3 ? 1 : 0.6;
+    const t = tonesFor(CREAM);
+    for (const [y, x0, x1] of WING) for (let x = x0; x <= x1; x++) {
+      const feather = (x - y) % 3 === 0;
+      f.put(ax + x + 1, ay + Math.round(y * lift), t[side === TAG.shoeFar || feather ? 2 : x === x0 ? 0 : 1], side);
+    }
+  }
+}

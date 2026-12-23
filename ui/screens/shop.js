@@ -1,18 +1,22 @@
-// Shop screen: Locker tab (runner looks, ui/sheets/runner.js) and Rewards tab: coin balance, active reward timers, rewards to redeem,
-// add-reward form and recent redemptions.
+// Shop screen, two segments:
+//   Locker   your runner, the gear you own and your rank kits (ui/sheets/runner.js)
+//   Shop     coins, gear to try on and buy (ui/screens/shopGear.js) and "My treats":
+//            the player's own real-life rewards, with their timers
 //
 // Module contract (full version at the top of ui/app.js):
 //   render(ctx) -> HTML string for the whole screen, starting with its header.
 //   actions     -> {name(el, event, api)} handlers merged into the app registry.
 //
-// Actions defined here:
-//   setShopTab    switch Locker / Rewards           data-shop-tab
-//   redeem        spend coins on a reward         data-id, data-cloud-id
-//   addReward     add a custom reward (form)      fields: rewardName, rewardCost, rewardTime
-//   deleteReward  delete a reward (asks first)    data-id
+// Actions defined here (gear actions: shopGear.js):
+//   setShopTab    switch Locker / Shop            data-shop-tab, optional data-slot
+//   redeem        spend coins on a treat          data-id, data-cloud-id
+//   toggleTreatForm  fold the "Add a treat" form in or out
+//   addReward     add a treat (form)              fields: rewardName, rewardCost, rewardTime
+//   deleteReward  delete a treat (asks first)     data-id
 //
 // Also exports startRewardTicker(api): app.js calls it once at startup. It owns
-// the single 1s interval that counts active reward timers down.
+// the single 1s interval that counts running treats down. In the code and the
+// saved data treats are called rewards, as they always were.
 
 import {esc, formatDateTime, formatRemaining, cloudErrorMessage, plural, newId} from '../helpers.js';
 import {icon} from '../icons.js';
@@ -20,6 +24,9 @@ import {redeemCloudReward} from '../../services/cloudRewards.js';
 import {linkedUser, noteRedeem, signedOutHere} from '../../services/offline.js';
 import {localDateKey} from '../../utils/date.js';
 import {locker} from '../sheets/runner.js';
+import {gearStage, gearSections, leaveGear, actions as gearActions} from './shopGear.js';
+
+export {leaveGear};
 
 // ---------------------------------------------------------------------------
 // Rendering
@@ -27,53 +34,40 @@ import {locker} from '../sheets/runner.js';
 
 export function render(ctx) {
   const d = ctx.s.data;
-  const history = d.rewardHistory || [];
-  const spent = history.reduce((sum, x) => sum + (Number(x.cost) || 0), 0);
   const active = (d.activeRewards || []).filter(x => Number(x.expiresAt) > Date.now());
 
-  const tab = ctx.ui.shopTab === 'Rewards' ? 'Rewards' : 'Locker';
+  const tab = ctx.ui.shopTab === 'Shop' ? 'Shop' : 'Locker';
   if (tab === 'Locker') return [header(), shopTabs(tab), locker(ctx)].join('');
 
+  const open = !!ctx.ui.gearSlot;
   return [
-    header(),
+    header(d.coins),
     shopTabs(tab),
-    balanceCard(d.coins, history.length, spent),
     active.length ? activeSection(active) : '',
-    rewardList(d),
-    addForm(),
-    history.length ? historySection(history) : ''
+    gearStage(ctx, 'Shop'),
+    gearSections(ctx, 'Shop'),
+    open ? '' : treats(d, ctx.ui.treatForm)
   ].join('');
 }
 
-function header() {
+/** `coins` is given where they can be spent: a small, quiet count next to the title. */
+function header(coins) {
   return `
     <header class="header">
       <div>
         <h1 class="title">Shop</h1>
-        <p class="subtitle">Dress your runner and turn coins into rewards.</p>
+        <p class="subtitle">${coins === undefined ? 'What you own and wear.' : 'Dress your runner with habit coins.'}</p>
       </div>
+      ${coins === undefined ? '' : `<p class="coin-count">${icon('coin', 18)}<b>${esc(coins)}</b><span class="visually-hidden"> coins to spend</span></p>`}
     </header>`;
 }
 
-/** Locker (runner looks and gear) / Rewards (real-life treats) switch. */
+/** Locker (what you own) / Shop (what you can buy) switch. */
 function shopTabs(active) {
   const tab = name => `
     <button type="button" id="shop-tab-${name}" class="seg-tab${active === name ? ' active' : ''}" data-action="setShopTab"
       data-shop-tab="${name}" aria-pressed="${active === name}">${name}</button>`;
-  return `<div class="seg-tabs" role="group" aria-label="Shop section">${tab('Locker')}${tab('Rewards')}</div>`;
-}
-
-/** Blue hero card: coin balance, redeemed count and coins spent. */
-function balanceCard(coins, count, spent) {
-  return `
-    <section class="card gradient shop-balance" aria-label="Coin balance">
-      <p class="muted shop-eyebrow">Your balance</p>
-      <p class="shop-coins">${icon('coin', 28)}<b>${coins}</b><span>coins</span></p>
-      <div class="shop-totals">
-        <div><span class="muted">Redeemed</span><b>${count}</b></div>
-        <div><span class="muted">Coins spent</span><b>${spent}</b></div>
-      </div>
-    </section>`;
+  return `<div class="seg-tabs" role="group" aria-label="Shop section">${tab('Locker')}${tab('Shop')}</div>`;
 }
 
 /** Running timers; the ticker rewrites each [data-reward-timer] text every second. */
@@ -88,13 +82,13 @@ function activeSection(active) {
     </div>`).join('');
   return `
     <section>
-      <h2 class="section-title shop-heading">Active rewards</h2>
+      <h2 class="section-title shop-heading">Running now</h2>
       <div class="card flush">${rows}</div>
     </section>`;
 }
 
-/** Each reward: name, cost and time limit, then Redeem (or a disabled "Need N more") and Delete. */
-function rewardList(d) {
+/** The player's own rewards for real life, small and last: gear is what this page is about. */
+function treats(d, formOpen) {
   const rows = (d.rewards || []).map(r => {
     const affordable = d.coins >= r.cost;
     return `
@@ -112,9 +106,17 @@ function rewardList(d) {
       </div>`;
   }).join('');
   return `
-    <section>
-      <h2 class="section-title shop-heading">Rewards</h2>
-      ${rows ? `<div class="card flush">${rows}</div>` : '<div class="card empty"><p class="empty-title">No rewards yet</p><p>Add one below.</p></div>'}
+    <section class="treats">
+      <div class="treats-head">
+        <div>
+          <h2 class="section-title">My treats</h2>
+          <p class="muted">Real-life rewards you set for yourself.</p>
+        </div>
+        <button type="button" id="treat-toggle" class="pill-btn" data-action="toggleTreatForm" aria-expanded="${!!formOpen}">${formOpen ? 'Close' : icon('plus', 16) + ' Add'}</button>
+      </div>
+      ${formOpen ? addForm() : ''}
+      ${rows ? `<div class="card flush">${rows}</div>` : '<p class="muted treats-empty">No treats yet. Add something you would enjoy, like a movie night.</p>'}
+      ${lastTreats(d.rewardHistory || [])}
     </section>`;
 }
 
@@ -122,9 +124,8 @@ function rewardList(d) {
 function addForm() {
   return `
     <form class="card form" data-action="addReward" novalidate>
-      <h2 class="card-title">Add a reward</h2>
       <div>
-        <label class="field-label" for="rewardName">Reward name</label>
+        <label class="field-label" for="rewardName">Treat</label>
         <input class="field" id="rewardName" name="name" placeholder="e.g. Movie night" autocomplete="off">
       </div>
       <div class="form-row">
@@ -137,12 +138,13 @@ function addForm() {
           <input class="field" id="rewardTime" name="time" type="number" min="1" inputmode="numeric" placeholder="Optional">
         </div>
       </div>
-      <button type="submit" class="btn primary block">Add reward</button>
+      <button type="submit" class="btn primary block">Add treat</button>
     </form>`;
 }
 
-/** Last 8 redemptions, newest first. */
-function historySection(history) {
+/** Last 8 treats taken, newest first, folded away. */
+function lastTreats(history) {
+  if (!history.length) return '';
   const rows = history.slice(-8).reverse().map(x => `
     <div class="row">
       <div class="row-main">
@@ -152,10 +154,10 @@ function historySection(history) {
       <b class="reward-cost">-${esc(x.cost)}</b>
     </div>`).join('');
   return `
-    <section>
-      <h2 class="section-title shop-heading">Recent redemptions</h2>
+    <details class="treats-past">
+      <summary>Past treats (${history.length})</summary>
       <div class="card flush">${rows}</div>
-    </section>`;
+    </details>`;
 }
 
 // ---------------------------------------------------------------------------
@@ -205,9 +207,20 @@ export function startRewardTicker(api) {
 // ---------------------------------------------------------------------------
 
 export const actions = {
+  ...gearActions,
+
   setShopTab(el, _event, api) {
-    api.ui.shopTab = el.dataset.shopTab === 'Rewards' ? 'Rewards' : 'Locker';
+    leaveGear(api.ui);
+    api.ui.shopTab = el.dataset.shopTab === 'Shop' ? 'Shop' : 'Locker';
+    api.ui.gearSlot = el.dataset.slot || null;   // "See shoes in the Shop" opens that section
     api.render();
+    window.scrollTo(0, 0);
+  },
+
+  toggleTreatForm(_el, _event, api) {
+    api.ui.treatForm = !api.ui.treatForm;
+    api.render();
+    if (api.ui.treatForm) document.getElementById('rewardName')?.focus({preventScroll: true});
   },
 
   /**
@@ -221,7 +234,7 @@ export const actions = {
     if (!r) return;
 
     // Coins belong to the account: spending them offline would be undone at the next sync.
-    if (linkedUser() && !signedOutHere() && !api.cloud.ready()) return api.toast('Connect to the internet to redeem a reward.');
+    if (linkedUser() && !signedOutHere() && !api.cloud.ready()) return api.toast('Connect to the internet to redeem a treat.');
     if (api.cloud.ready()) {
       if (pendingCloud.has(id)) return;
       pendingCloud.add(id);
@@ -251,9 +264,9 @@ export const actions = {
         }
         api.save();
         api.render();
-        api.toast(result.time_limit ? 'Reward redeemed: timer started' : 'Reward redeemed');
+        api.toast(result.time_limit ? 'Enjoy it. The timer has started' : 'Enjoy your treat');
       } catch (error) {
-        api.toast(cloudErrorMessage(error, 'Could not redeem reward', navigator.onLine));
+        api.toast(cloudErrorMessage(error, 'Could not redeem this treat', navigator.onLine));
       } finally {
         pendingCloud.delete(id);
       }
@@ -286,7 +299,7 @@ export const actions = {
     }
     api.save();
     api.render();
-    api.toast(timeLimit ? 'Reward redeemed: timer started' : 'Reward redeemed');
+    api.toast(timeLimit ? 'Enjoy it. The timer has started' : 'Enjoy your treat');
   },
 
   /** Add a custom reward from the form. */
@@ -296,22 +309,23 @@ export const actions = {
     const name = String(form.get('name') || '').trim();
     const cost = Number(form.get('cost'));
     const timeLimit = Math.round(Number(form.get('time'))) || null;
-    if (!name || !(cost >= 1)) return api.toast('Enter a reward name and valid cost');
+    if (!name || !(cost >= 1)) return api.toast('Enter a name and a cost in coins');
     // The cloud refuses names over 120 characters and negative times, which would block all syncing.
     if (name.length > 120) return api.toast('Use a shorter name (up to 120 characters)');
     if (timeLimit !== null && timeLimit < 1) return api.toast('The time limit must be 1 minute or more');
     d.rewards.push({id: newId('r'), name, cost: Math.round(cost), timeLimit});
+    api.ui.treatForm = false;
     api.save();
     api.render();
-    api.toast('Reward added');
+    api.toast('Treat added');
   },
 
   deleteReward(el, _event, api) {
-    if (!confirm('Delete this reward?')) return;
+    if (!confirm('Delete this treat?')) return;
     const d = api.store.get().data;
     d.rewards = d.rewards.filter(x => String(x.id) !== el.dataset.id);
     api.save();
     api.render();
-    api.toast('Reward deleted');
+    api.toast('Treat deleted');
   }
 };

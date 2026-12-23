@@ -1,10 +1,10 @@
 // Track runner mini game UI: the Today card, the race and training sheets,
-// and the Locker tab of the Shop.
+// and the Locker segment of the Shop.
 //
 // Module contract (full version at the top of ui/app.js):
 //   race(ctx), train(ctx) -> sheet content (registered in app.js `sheets`)
 //   runnerCard(ctx)       -> Today screen card
-//   locker(ctx)           -> Shop > Locker tab content
+//   locker(ctx)           -> Shop > Locker: your gear (ui/screens/shopGear.js) and rank kits
 //   actions               -> merged into the app registry
 //
 // Actions defined here:
@@ -33,6 +33,7 @@ import {spriteStyle} from '../runner/sprites.js';
 import {SCENE_W, SCENE_H} from '../runner/scene.js';
 import {localDateKey} from '../../utils/date.js';
 import {sharePicture} from '../share.js';
+import {gearStage, gearSections} from '../screens/shopGear.js';
 
 // ---------------------------------------------------------------------------
 // Shared pieces
@@ -244,6 +245,11 @@ export function train(ctx) {
 // ---------------------------------------------------------------------------
 
 export function locker(ctx) {
+  const stage = gearStage(ctx, 'Locker', `
+      <button type="button" class="btn block" data-action="openCreator">${icon('edit', 18)} Edit your runner</button>`);
+  // An open section has the page to itself, like in the Shop.
+  if (ctx.ui.gearSlot) return stage + gearSections(ctx, 'Locker');
+
   const d = ctx.s.data;
   const m = runnerModel(d, ctx.s.completed);
   const level = playerModel(d).level;
@@ -292,23 +298,13 @@ export function locker(ctx) {
     </section>`;
 
   return `
-    <section class="card runner-card" aria-label="Your runner">
-      <div class="runner-view">
-        ${scene('locker', m, 'Your runner in the ' + m.lookName + ' kit')}
-        <span class="runner-tag">${esc(m.rankName)} · ${esc(m.stageName)}</span>
-        <span class="runner-pb">Level ${level}</span>
-      </div>
-      <button type="button" class="btn block" data-action="openCreator">${icon('edit', 18)} Edit your runner</button>
-    </section>
+    ${stage}
+    <h2 class="section-title shop-heading">Your gear</h2>
+    ${gearSections(ctx, 'Locker')}
     <h2 class="section-title shop-heading">Runner rank</h2>
     <p class="muted locker-intro">Rank up as you level, from Rookie to Iron Man. Every rank unlocks its kit for your runner. Your body gets more defined as you train.</p>
     ${progress}
-    <div class="look-grid">${tiles}</div>
-    <h2 class="section-title shop-heading">Kits, shoes and trails</h2>
-    <div class="card locker-soon">
-      <p class="card-title">Coming next</p>
-      <p class="muted">Gear you buy with habit coins goes here. It opens once the prices are set.</p>
-    </div>`;
+    <div class="look-grid">${tiles}</div>`;
 }
 
 // ---------------------------------------------------------------------------
@@ -412,6 +408,7 @@ export const actions = {
     if (!look || !look.unlocked) return;
     s.data.runner = normalizeRunner(s.data.runner);
     s.data.runner.look = look.id;
+    s.data.runner.worn.kits = null;   // a kit from the Shop would hide the rank kit
     api.store.set(s);
     api.save();
     api.render();

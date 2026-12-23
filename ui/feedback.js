@@ -1,4 +1,4 @@
-// Small, instant feedback for a tap: a reward that floats up from the tapped
+// Small, instant feedback for a tap: a short message that floats up from the tapped
 // button and a short buzz. DOM helpers only, no state.
 
 /** Short vibration on phones that support it (Android). Off when the player asked for less motion. */
@@ -8,7 +8,16 @@ export function buzz(pattern) {
 }
 
 /**
- * Let "+5 XP" rise from an element. The label is added to <body>, outside #app,
+ * Fetch the pop-up's font (Orbitron, @font-face in ui/styles.css) before it is
+ * needed, so the very first check-off already shows it. If that fails, the
+ * pop-up simply uses the system font.
+ */
+export function warmPopFont() {
+  document.fonts?.load('800 18px Orbitron', '1% BETTER').catch(() => {});
+}
+
+/**
+ * Let "1% better" rise from an element. The label is added to <body>, outside #app,
  * so a re-render can't cut it short, and it removes itself.
  */
 export function floatFrom(el, text) {
@@ -21,5 +30,5 @@ export function floatFrom(el, text) {
   label.style.left = Math.max(8, box.left) + 'px';
   label.style.top = box.top + 'px';
   document.body.append(label);
-  setTimeout(() => label.remove(), 1100);
+  setTimeout(() => label.remove(), 1300);
 }

@@ -32,7 +32,7 @@ import {dueTasks, isDue} from '../../services/schedule.js';
 import {addDays, localDateKey, mondayOf} from '../../utils/date.js';
 import {runnerCard} from '../sheets/runner.js';
 import {isBigMoment} from '../sheets/moment.js';
-import {buzz, floatFrom} from '../feedback.js';
+import {buzz, floatFrom, warmPopFont} from '../feedback.js';
 import {focusState} from '../focus.js';
 import {cheerRunner} from '../runner/scene.js';
 
@@ -321,11 +321,17 @@ function showCheck(api, key, done) {
   api.render();
 }
 
-/** The instant answer to a tap: the circle pops, the reward floats up, the runner speeds up. */
-function tapFeedback(id, task) {
+/** What a check-off says. Only words: the XP and coins earned are unchanged, and the XP is still on the habit's row. */
+const CHECK_MESSAGE = '1% better';
+
+// Loaded early so the first tap of the day already has the retro font.
+warmPopFont();
+
+/** The instant answer to a tap: the circle pops, "1% better" floats up, the runner speeds up. */
+function tapFeedback(id) {
   const button = checkButton(id);
   button?.classList.add('pop');
-  floatFrom(button, '+' + (XP[task.difficulty] || XP.easy) + ' XP');
+  floatFrom(button, CHECK_MESSAGE);
   cheerRunner();
   buzz(12);
 }
@@ -334,7 +340,7 @@ function tapFeedback(id, task) {
 // Celebrations
 // ---------------------------------------------------------------------------
 
-const AFTER_DAY_MS = 550;     // a beat after the last check, so the tick and the floating reward are seen first
+const AFTER_DAY_MS = 550;     // a beat after the last check, so the tick and "1% better" are seen first
 const AFTER_TAPS_MS = 1600;   // mid-list: wait for a pause, so the sheet never opens under a tapping finger
 
 /** The day whose finish was already celebrated, so undoing and redoing a check doesn't repeat the show. */
@@ -440,7 +446,7 @@ function toggleLocally(api, id, {quiet = false} = {}) {
   api.save();
   api.render();
   if (result.xpGain > 0) {
-    if (!quiet) tapFeedback(id, task);
+    if (!quiet) tapFeedback(id);
     celebrate(api, before, payment(result.xpGain, result.coinGain, name => result[name], result.newAchievements));
   } else {
     api.toast('Unchecked: its rewards were taken back');
@@ -461,7 +467,7 @@ async function toggleInCloud(api, id) {
   pendingCloud.set(key, wanted);
   noteCheck(key, wanted);
   showCheck(api, key, wanted);
-  if (wanted) tapFeedback(id, task);
+  if (wanted) tapFeedback(id);
   const shown = api.store.get();
   saveState(shown.data, shown.completed);
 

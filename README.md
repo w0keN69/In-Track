@@ -1,4 +1,4 @@
-# In Track: Daily habit tracker
+# In-Track: Daily habit tracker
 
 **Build unstoppable habits, level up your runner and transform your life.**
 

@@ -1,5 +1,5 @@
-// Today screen: the track runner card, a welcome-back or last-week card when
-// there is one, player strip with the next goal, routine filter chips, today's
+// Today screen: the track runner card, a welcome-back, last-week or level-up card
+// when there is one, player strip with the next goal, routine filter chips, today's
 // habits grouped by routine and the daily bonus card.
 //
 // Module contract (full version at the top of ui/app.js):
@@ -13,6 +13,8 @@
 //   toggleLater  show / hide the habits planned for other days
 //   showHabit    jump to one habit             data-habit
 //   dismissRecap hide last week's card
+//   levelUp      raise a habit's number, as the coach suggests   data-id
+//   stayAtLevel  keep the number for now                         data-id
 // The add / edit / routine sheets and their actions live in ui/sheets/habit.js.
 
 import {todayModel, playerModel} from '../viewModel.js';
@@ -22,6 +24,7 @@ import {toggleTask as gameToggle, allTasks, XP, DAILY_BONUS} from '../../service
 import {
   comeback, indexChecks, lastWeekRecap, newMoments, nextGoal, progressState, taskStats
 } from '../../services/insights.js';
+import {levelUpOffer, stayAtLevel} from '../../services/coach.js';
 import {toggleCloudTask, applyPlayer, payAchievements} from '../../services/cloudLink.js';
 import {noteCheck, offlineNotes, settleCheck} from '../../services/offline.js';
 import {saveState} from '../../services/storage.js';
@@ -51,6 +54,7 @@ export function render(ctx) {
     header(ctx),
     runnerCard(ctx),
     welcomeCard(data, completed, ctx.ui.welcomeBack),
+    levelUpCard(data, completed, ctx.ui.welcomeBack),
     playerStrip(player, nextGoal(data, completed)),
     chips(model),
     model.habits ? model.groups.map((g, i) => groupSection(g, i, ctx.ui, chainOf)).join('') : emptyState(),
@@ -122,6 +126,23 @@ function recapCard(r) {
     <section class="card recap-card" aria-label="Last week">
       <p>Last week: <b>${plural(r.habits, 'habit')}</b>, best on ${esc(bestDay)}. Beat it with ${r.habits + 1}.</p>
       <button type="button" class="icon-btn small plain" data-action="dismissRecap" aria-label="Close last week">${icon('close', 18)}</button>
+    </section>`;
+}
+
+/** The coach: a habit that has become easy can go up. Not on a day that starts with a welcome back. */
+function levelUpCard(data, completed, held) {
+  const offer = held || comeback(data, completed) ? null : levelUpOffer(data, completed);
+  if (!offer) return '';
+  const id = esc(offer.task.id);
+  return `
+    <section class="card level-up-card" aria-label="Level up a habit">
+      <h2 class="card-title">${icon('bolt', 20)} Ready to be 1% better?</h2>
+      <p class="level-up-change">${esc(offer.change)}</p>
+      <p class="muted">You did it ${offer.times} times in a row.</p>
+      <div class="btn-row">
+        <button type="button" class="btn" data-action="stayAtLevel" data-id="${id}">Master ${esc(offer.from)} first</button>
+        <button type="button" class="btn primary" data-action="levelUp" data-id="${id}">Level up</button>
+      </div>
     </section>`;
 }
 
@@ -553,6 +574,31 @@ export const actions = {
     const data = api.store.get().data;
     data.journey = {...data.journey, recap: mondayOf(localDateKey())};
     api.save();
+    api.render();
+  },
+
+  /** Only the name changes: the habit keeps its record, streak and reward. */
+  levelUp(el, _event, api) {
+    const {data, completed} = api.store.get();
+    const offer = levelUpOffer(data, completed);
+    if (offer && String(offer.task.id) === el.dataset.id) {
+      const doneToday = completed[localDateKey() + '_' + offer.task.id];
+      offer.task.name = offer.name;
+      api.save(); // also starts the new count (trackGoals)
+      buzz([20, 40, 40]);
+      api.toast((doneToday ? 'From next time: ' : 'New target: ') + offer.name);
+    }
+    api.render();
+  },
+
+  stayAtLevel(el, _event, api) {
+    const {data, completed} = api.store.get();
+    const offer = levelUpOffer(data, completed);
+    if (offer && String(offer.task.id) === el.dataset.id) {
+      stayAtLevel(data, completed, offer.task);
+      api.save();
+      api.toast('Good call. Make ' + offer.from + ' yours, then we go again.');
+    }
     api.render();
   },
 

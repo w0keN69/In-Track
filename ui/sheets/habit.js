@@ -19,6 +19,8 @@
 //   addTemplate     add a template tile's habit      data-template (template name)
 //   addCustom       add from the custom form         <form> fields name, routine, priority, difficulty, days
 //   pickDays        a weekday was switched on or off (updates the hint under the days)
+//   nameTyped       the name changed (updates the level-up line)
+//   pickCoach       level-up suggestions switched on or off
 //   openEdit        open the edit sheet for a habit  data-id
 //   saveEdit        save the edit form               <form data-id> fields as addCustom
 //   deleteTask      delete a habit (confirms)        data-id
@@ -32,6 +34,7 @@
 import {XP, settleToday} from '../../services/game.js';
 import {cleanDays, daysLabel, hasNewRules, isDue} from '../../services/schedule.js';
 import {indexChecks, taskStats, habitCalendar} from '../../services/insights.js';
+import {LEVEL_UP_AFTER, coachedByDefault, goalOf, isCoached, levelUpOf, setCoached, timesInARow} from '../../services/coach.js';
 import {localDateKey} from '../../utils/date.js';
 import {esc, ALL_FILTER, newId, routineNameProblem} from '../helpers.js';
 import {icon} from '../icons.js';
@@ -155,6 +158,42 @@ const daysHint = days => (cleanDays(days)
   ? daysLabel(days) + '. The other days don\'t count for your full day or streak.' : 'Every day');
 
 /**
+ * Level-up suggestions (services/coach.js): a tick box once the name holds a number, a tip before that.
+ * `values.coach` = {on, amount, times} for a habit that exists already.
+ */
+function coachField(prefix, values) {
+  const {on = coachedByDefault(values.name), amount = 0, times = 0} = values.coach || {};
+  const next = levelUpOf(values.name);
+  return `
+    <div class="coach-field" data-coach data-amount="${amount}" data-times="${times}">
+      <label class="coach-toggle"${next ? '' : ' hidden'}>
+        <input type="checkbox" id="${prefix}Coach" name="coach" data-action="pickCoach"${on ? ' checked' : ''}${values.coach?.chosen ? ' data-chosen' : ''}>
+        <span>Help me level this up</span>
+      </label>
+      <p class="field-hint" data-coach-hint>${esc(coachHint(values.name, on, amount, times))}</p>
+    </div>`;
+}
+
+function coachHint(name, on, amount, times) {
+  const next = levelUpOf(name);
+  if (!next) return 'Tip: put a number in the name, like "20 push-ups", and In Track helps you raise it.';
+  if (!on) return 'In Track won\'t suggest a higher number.';
+  const already = goalOf(name).amount === amount ? Math.min(times, LEVEL_UP_AFTER) : 0;
+  return already
+    ? `${already} of ${LEVEL_UP_AFTER} in a row at ${next.from}. Next: ${next.to}.`
+    : `After ${LEVEL_UP_AFTER} times in a row, In Track suggests ${next.to}.`;
+}
+
+/** Bring the level-up line in step with the form, without a re-render: the form keeps what was typed. */
+function refreshCoach(form) {
+  const box = form.querySelector('[data-coach]'), toggle = form.elements.coach, name = form.elements.name.value;
+  if (!('chosen' in toggle.dataset)) toggle.checked = coachedByDefault(name);
+  toggle.closest('label').hidden = !levelUpOf(name);
+  box.querySelector('[data-coach-hint]').textContent =
+    coachHint(name, toggle.checked, Number(box.dataset.amount), Number(box.dataset.times));
+}
+
+/**
  * Name, routine, days, priority and difficulty fields shared by the custom and edit forms.
  * `prefix` keeps ids unique per form so app.js can restore focus after a re-render.
  */
@@ -163,8 +202,9 @@ function habitFields(prefix, data, values, lockDifficulty = false) {
     <div>
       <label class="field-label" for="${prefix}Name">Habit name</label>
       <input class="field" id="${prefix}Name" name="name" maxlength="160" autocomplete="off"
-        placeholder="e.g. Stretch for 10 minutes" value="${esc(values.name)}">
+        placeholder="e.g. 20 push-ups" value="${esc(values.name)}" data-action="nameTyped" data-on="input">
     </div>
+    ${coachField(prefix, values)}
     <div>
       <label class="field-label" for="${prefix}Routine">Routine</label>
       <select class="field" id="${prefix}Routine" name="routine">${routineOptions(data, values.routine)}</select>
@@ -200,7 +240,8 @@ function readHabitForm(form, data, api, fallbackRoutine = null) {
     routine: hasRoutine(data, picked) ? picked : (fallbackRoutine || targetRoutine(data, null)),
     priority: isPriority(priority) ? priority : 'medium',
     difficulty: isDifficulty(difficulty) ? difficulty : 'medium',
-    days: cleanDays(days)
+    days: cleanDays(days),
+    coach: fields.get('coach') !== null
   };
 }
 
@@ -303,6 +344,12 @@ export function editHabit(ctx) {
     name: task.name,
     routine,
     days: task.days,
+    coach: {
+      on: goalOf(task.name) ? isCoached(data, task) : false,
+      chosen: typeof data.coach?.[task.id]?.on === 'boolean',
+      amount: goalOf(task.name)?.amount || 0,
+      times: timesInARow(data, task, indexChecks(ctx.s.completed).byHabit)
+    },
     priority: isPriority(task.priority) ? task.priority : 'medium',
     difficulty: isDifficulty(task.difficulty) ? task.difficulty : 'easy' // same fallback as the Today row
   };
@@ -408,6 +455,7 @@ export const actions = {
     data.selectedRoutine = habit.routine;
     const task = {id: newId('t'), name: habit.name, priority: habit.priority, difficulty: habit.difficulty};
     applyDays(data, task, habit.days);
+    if (goalOf(task.name)) setCoached(data, task, habit.coach);
     data.routines[habit.routine].push(task);
     api.save();
     revealRoutine(api.ui, habit.routine);
@@ -420,6 +468,16 @@ export const actions = {
     const form = el.closest('form');
     const days = new FormData(form).getAll('days').map(Number);
     form.querySelector('[data-days-hint]').textContent = days.length ? daysHint(days) : 'Pick at least one day';
+  },
+
+  nameTyped(el) {
+    refreshCoach(el.form);
+  },
+
+  /** From here on the player's own choice counts, whatever the name becomes. */
+  pickCoach(el) {
+    el.dataset.chosen = '';
+    refreshCoach(el.form);
   },
 
   openEdit(el, _event, api) {
@@ -455,6 +513,7 @@ export const actions = {
     task.priority = habit.priority;
     task.difficulty = habit.difficulty;
     applyDays(data, task, habit.days);
+    if (goalOf(task.name)) setCoached(data, task, habit.coach);
     if (habit.routine !== from) {
       data.routines[from].splice(index, 1);
       data.routines[habit.routine].push(task);

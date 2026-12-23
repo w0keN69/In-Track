@@ -82,6 +82,7 @@ import {linkedUser, unlinkUser, noteSignOut, signedOutHere, hasOfflineWork} from
 import {localDateKey} from '../utils/date.js';
 import {esc, ALL_FILTER, cloudErrorMessage} from './helpers.js';
 import {icon} from './icons.js';
+import {trackGoals} from '../services/coach.js';
 import {applyTheme, getTheme} from './theme.js';
 import {watchKeyboard} from './viewport.js';
 
@@ -440,9 +441,16 @@ function setSaveStatus(text) {
  * sync is shown as Offline and is sent the next time the cloud can be reached.
  */
 export function save() {
+  noteGoals();
   clearTimeout(saveTimer);
   setSaveStatus('Saving…');
   saveTimer = setTimeout(writeSave, 150);
+}
+
+/** The coach notices habits whose number changed, here or on another device (services/coach.js). */
+function noteGoals() {
+  const {data, completed} = store.get();
+  trackGoals(data, completed);
 }
 
 /** The save itself, run by the debounce timer or straight away by flushSave(). */
@@ -491,6 +499,7 @@ async function pushContent(session) {
   if (!contentChanged(store.get().data, session.user.id)) return;
   const cameIn = await syncContent(session, store);
   await closeDay(session, store);
+  noteGoals();
   const {data, completed} = store.get();
   await saveState(data, completed);
   if (cameIn) renderUnlessTyping();
@@ -512,6 +521,7 @@ function connect() {
       cloudReady = result.ready;
       if (!result.ready) return 'empty';
       connectedAt = Date.now();
+      noteGoals();
       followTimeZone().catch(error => console.warn('Reminder time zone not updated', error));
       if (firstTime) refreshCollapsed(); // later on, routines stay as the player left them
       renderUnlessTyping();
@@ -833,6 +843,7 @@ async function init() {
   const {data} = store.get();
   if (data.rules === null) data.rules = api.cloud.expected() ? 1 : 2;
   refreshDailyState(data);
+  noteGoals();
   refreshCollapsed();
   render();
 

@@ -46,7 +46,10 @@ export async function redeemCloudReward(rewardId){
 /** Id of the account's newest redemption ('none' without any), and paying for one reward without the guard above. */
 export async function latestRedemptionId(){return (await latestRedemption())?.id||'none';}
 export async function payCloudReward(rewardId){return rpc('redeem_reward',{p_reward_id:await cloudRewardId(rewardId)});}
-export function completeCloudFocus(presetId,minutes,round=1){return rpc('complete_focus_session',{p_preset_id:presetId||null,p_minutes:minutes,p_round:round});}
+/** `date` is the player's own day, for the focus quest; only a database with the new quests knows it (rules 3). */
+export function completeCloudFocus(presetId,minutes,round=1,date=null){
+  return rpc('complete_focus_session',{p_preset_id:presetId||null,p_minutes:minutes,p_round:round,...(date?{p_date:date}:{})});
+}
 /** Id of the account's newest focus session ('none' without any). */
 export async function latestFocusSession(){
   const client=await getClient(); if(!client)throw new Error('Cloud is not configured.');

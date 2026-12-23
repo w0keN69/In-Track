@@ -75,7 +75,8 @@ import {loadState, saveState, persistStorage} from '../services/storage.js';
 import {allTasks, refreshDailyState} from '../services/game.js';
 import {dueTasks} from '../services/schedule.js';
 import {getSession, hasSavedSession, isCloudConfigured, onAuthStateChange} from '../services/auth.js';
-import {closeDay, connectCloud} from '../services/cloudLink.js';
+import {closeDay, connectCloud, pushQuests} from '../services/cloudLink.js';
+import {settleQuests} from '../services/quests.js';
 import {followTimeZone} from '../services/reminder.js';
 import {contentChanged, syncContent, EMPTY_BASE} from '../services/contentSync.js';
 import {linkedUser, unlinkUser, noteSignOut, signedOutHere, hasOfflineWork} from '../services/offline.js';
@@ -97,6 +98,7 @@ import * as notesSheets from './sheets/notes.js';
 import * as runnerSheets from './sheets/runner.js';
 import * as creatorSheets from './sheets/creator.js';
 import {moment} from './sheets/moment.js';
+import {habitQuest} from './sheets/habitQuest.js';
 import {mountScenes} from './runner/scene.js';
 import {setCharacter, setPreview} from './runner/sprites.js';
 import {loadParts, playerPortrait} from './runner/avatar.js';
@@ -170,7 +172,8 @@ const sheets = {
   race: runnerSheets.race,
   train: runnerSheets.train,
   creator: creatorSheets.creator,
-  moment
+  moment,
+  habitQuest
 };
 
 /** Sheets that open at (almost) full screen height instead of fitting their content. */
@@ -598,6 +601,8 @@ function checkNewDay() {
   if (today !== shownDay && !isEditing()) {
     shownDay = today;
     refreshDailyState(store.get().data);
+    settleQuests(store.get().data, store.get().completed);
+    if (cloudReady) runCloud(session => pushQuests(session, store)).then(renderUnlessTyping).catch(error => console.warn('Quests not sent yet', error));
     ui.collapsed.clear();
     ui.welcomeBack = null;
     save();
@@ -846,8 +851,11 @@ async function init() {
   }
   // Not known yet which rules count: with an account, the old ones until the account has answered.
   const {data} = store.get();
-  if (data.rules === null) data.rules = api.cloud.expected() ? 1 : 2;
+  if (data.rules === null) data.rules = api.cloud.expected() ? 1 : 3;
+  // Without an account nothing has to wait for a database update.
+  if (data.rules < 3 && !api.cloud.expected()) data.rules = 3;
   refreshDailyState(data);
+  settleQuests(data, store.get().completed); // today's quests, and what is already reached (on the day of this update)
   noteGoals();
   refreshCollapsed();
   render();

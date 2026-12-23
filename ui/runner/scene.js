@@ -182,11 +182,11 @@ function drawCanvas(canvas, now, dt) {
   if (fit?.standing(st.frame, now)) st.frame = st.frameClock = HOLD_FRAME;
 
   // The rival has their own leg clock, half a cycle off so the two are easy to tell apart.
-  const rival = race ? currentRival(now) : null;
+  const rival = race ? currentRival(now) : name === 'duel' ? weekRival(canvas, speed) : null;
   if (rival) {
     st.rivalClock += rival.v > 0.2 ? dt * (4 + rival.v * 1.3) : 0;
     // On the start line they stand beside you, then glide to their real place.
-    const target = rival.waiting ? START_GAP : rivalOffset(rival.gap, rival.distance);
+    const target = rival.x ?? (rival.waiting ? START_GAP : rivalOffset(rival.gap, rival.distance));
     st.rivalX = st.rivalX === null || rival.waiting || reduceMotion() ? target : ease(st.rivalX, target, dt, 6);
   }
 
@@ -222,6 +222,11 @@ function drawCanvas(canvas, now, dt) {
     lines: race && dt > 0 ? speedLines(st.level, st.scroll, SCENE_W, lite ? 4 : 9) : [],
     cheer: !!race && moving
   });
+}
+
+/** The Quests screen's rival of the week: data-ahead = how far in front of (or behind) you, in scene pixels. */
+function weekRival(canvas, speed) {
+  return {look: 'pro', stage: 2, v: speed, x: Number(canvas.dataset.ahead) || 0};
 }
 
 /** Zoom in on the runner. The canvas sits in a box that hides the overflow; the HUD is not scaled. */

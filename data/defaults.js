@@ -1,6 +1,7 @@
 import {defaultRunner,normalizeRunner} from '../services/runner.js';
 import {cleanDays} from '../services/schedule.js';
 import {cleanCoach} from '../services/coach.js';
+import {cleanQuests,emptyQuests} from '../services/quests.js';
 
 export const STORAGE_KEY='productivityRPG_v2';
 export const STORAGE_VERSION=5;
@@ -25,6 +26,8 @@ export const defaultData={
   lostStreak:0,comebackDay:null,comebacks:0,
   // The day the daily quest was paid, the Monday of the week the weekly quest was paid.
   questDay:null,questWeek:null,
+  // Today's three quests, the week's rival and the 30-times habit (services/quests.js).
+  quests:emptyQuests(),
   // What finishing today changed, so unchecking a habit can put it back (services/game.js finishDay).
   dayUndo:null,
   // One-time cards already dealt with on this device: {comeback: key, recap: Monday's date,
@@ -61,11 +64,12 @@ export function normalizeData(raw){
   d.journey={comeback:text(raw.journey?.comeback),recap:text(raw.journey?.recap),achievementsLinked:!!raw.journey?.achievementsLinked};
   const count=value=>Math.max(0,Math.floor(Number(value))||0), withDate=value=>value&&typeof value==='object'&&typeof value.date==='string'?value:null;
   const restOf=value=>({week:text(value?.week),used:Math.min(2,count(value?.used))});
-  d.rules=raw.rules===1||raw.rules===2?raw.rules:null;
+  d.rules=[1,2,3].includes(raw.rules)?raw.rules:null;
   d.rest=restOf(raw.rest);
   d.lostStreak=count(raw.lostStreak); d.comebacks=count(raw.comebacks);
   d.comebackDay=withDate(raw.comebackDay)?{date:raw.comebackDay.date,streak:count(raw.comebackDay.streak)}:null;
   d.questDay=text(raw.questDay); d.questWeek=text(raw.questWeek);
+  d.quests=cleanQuests(raw.quests);
   const undo=withDate(raw.dayUndo);
   d.dayUndo=undo?{date:undo.date,streak:count(undo.streak),lastComplete:text(undo.lastComplete),rest:restOf(undo.rest),questWeek:text(undo.questWeek),coins:count(undo.coins)}:null;
   for(const list of Object.values(d.routines))for(const task of Array.isArray(list)?list:[]){

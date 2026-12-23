@@ -29,6 +29,7 @@
 
 import {sendFocusBlocks} from '../services/cloudLink.js';
 import {noteFocus} from '../services/offline.js';
+import {settleQuests} from '../services/quests.js';
 import {newMoments, progressState} from '../services/insights.js';
 import {localDateKey} from '../utils/date.js';
 import {cloudErrorMessage, isNetworkError, newId} from './helpers.js';
@@ -194,11 +195,11 @@ async function completePhase() {
   if (mode === 'Focus') {
     try {
       let reward = {xp_gain: 15, coin_gain: 5};
-      const block = {id: newId('fb'), minutes: Math.max(1, Math.round(total / 60)), round, presetId: plan?.cloudId || null};
+      const block = {id: newId('fb'), minutes: Math.max(1, Math.round(total / 60)), round, presetId: plan?.cloudId || null, date: localDateKey()};
       if (api.cloud.expected()) noteFocus(block);   // until the account has confirmed it
       if (api.cloud.ready()) {
         try {
-          reward = (await api.cloud.run(sendFocusBlocks)).get(block.id) || reward;
+          reward = (await api.cloud.run(() => sendFocusBlocks(api.store.get().data.rules))).get(block.id) || reward;
         } catch (error) {
           if (!isNetworkError(error)) console.error('Focus block not sent yet', error);
           // Count it here now; the note above makes sure the account hears about it later.
@@ -218,8 +219,11 @@ async function completePhase() {
         xp: Number(reward.xp_gain) || 15,
         coins: Number(reward.coin_gain) || 5
       });
+      // The focus quest. The account pays it with the block by the same rules, so this only shows it sooner.
+      const {coinGain: questCoins} = settleQuests(d, s.completed);
       api.save();
       api.toast('Focus block complete: +' + (Number(reward.xp_gain) || 15) + ' XP, +' + (Number(reward.coin_gain) || 5) + ' coins'
+        + (questCoins > 0 ? ' · Quest done: +' + questCoins + ' coins' : '')
         + newMoments(before, progressState(d, s.completed)).map(m => ' · ' + m.title).join(''));
     } catch (e) {
       console.error('Focus session could not be saved', e);

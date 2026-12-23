@@ -3,7 +3,7 @@
 // Module contract (full version at the top of ui/app.js):
 //   moment(ctx) -> sheet content. ctx.ui.sheetData = {
 //     day:     {streak, done, total, rested (rest days that held the streak)} when today was just finished, else null
-//     rewards: {habit, dayBonus, streakBonus, questBonus, weeklyBonus, comebackBonus, achievements, xp}   what this check-off paid
+//     rewards: {habit, dayBonus, streakBonus, questBonus, weeklyBonus, habitBonus, comebackBonus, achievements, xp}   what this check-off paid
 //     moments: newMoments() from services/insights.js
 //   }
 //
@@ -52,7 +52,7 @@ export function moment(ctx) {
       ${scene('moment', runner, 'Your runner on the track')}
       <span class="sparks" aria-hidden="true">${Array.from({length: SPARKS}, (_, i) => `<i style="--i:${i}"></i>`).join('')}</span>
     </div>
-    ${day || rewards?.questBonus || rewards?.comebackBonus ? rewardRow(rewards) : ''}
+    ${day || ['questBonus', 'weeklyBonus', 'habitBonus', 'comebackBonus'].some(name => rewards?.[name] > 0) ? rewardRow(rewards) : ''}
     ${day ? weekStrip(data, completed) : ''}
     ${list.length ? `<div class="card flush">${list.map(momentRow).join('')}</div>` : ''}
     ${goal ? `<p class="next-goal moment-next">${icon('flag', 16)}<span>${esc(goal.text)}</span></p>` : ''}
@@ -73,7 +73,8 @@ function rewardRow(r) {
     ['Full day', r.dayBonus],
     ['Streak bonus', r.streakBonus],
     ['Daily quest', r.questBonus],
-    ['Weekly quest', r.weeklyBonus],
+    ['Weekly rival', r.weeklyBonus],
+    ['30 times', r.habitBonus],
     ['Comeback', r.comebackBonus],
     ['Achievements', r.achievements]
   ].filter(([, coins]) => coins > 0);

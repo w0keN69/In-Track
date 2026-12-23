@@ -405,7 +405,8 @@ function finishAfterChange(api) {
   const s = api.store.get();
   const paid = settleToday(s.data, s.completed);
   if (!paid) return '';
-  return (paid.dayBonus ? '. Day complete: +' : '. Daily quest done: +') + paid.coinGain + ' coins';
+  if (paid.coinGain <= 0) return '';
+  return (paid.dayBonus ? '. Day complete: +' : '. Quest done: +') + paid.coinGain + ' coins';
 }
 
 export const actions = {

@@ -8,7 +8,7 @@
 //
 // Gear is for looks only: it never changes stats, XP or coins earned.
 
-/** The four prices. Each section has one item of each, so there is always a next goal. */
+/** The four prices. Every section has items at each price, so there is always a next goal. */
 export const TIERS = {
   standard: {name: 'Standard', price: 100},
   rare: {name: 'Rare', price: 250},
@@ -22,7 +22,8 @@ export const SLOTS = [
   {id: 'kits', name: 'Kits', none: 'Your own kit'},
   {id: 'glasses', name: 'Glasses', none: 'Your own look'},
   {id: 'hats', name: 'Hats', none: 'Your own look'},
-  {id: 'trails', name: 'Trails', none: 'Your own trail'}
+  {id: 'trails', name: 'Trails', none: 'Your own trail'},
+  {id: 'holdables', name: 'In hand', none: 'Empty hands'}
 ];
 
 /**
@@ -46,16 +47,31 @@ export const GEAR = [
   item('hearts', 'glasses', 'rare', 'Heart shades'),
   item('goggles', 'glasses', 'epic', 'Ski goggles'),
   item('laser', 'glasses', 'legendary', 'Laser visor'),
+  item('starshades', 'glasses', 'rare', 'Star shades'),
 
   item('beanie', 'hats', 'standard', 'Beanie'),
   item('ranger', 'hats', 'rare', 'Ranger hat'),
   item('viking', 'hats', 'epic', 'Viking helmet'),
   item('crown', 'hats', 'legendary', 'Gold crown'),
+  item('propeller', 'hats', 'rare', 'Propeller cap'),
+  item('headphones', 'hats', 'rare', 'Headphones'),
+  item('wizard', 'hats', 'epic', 'Wizard hat'),
 
   item('bubbles', 'trails', 'standard', 'Bubbles'),
   item('stars', 'trails', 'rare', 'Star dust'),
   item('lightning', 'trails', 'epic', 'Lightning'),
-  item('rainbow', 'trails', 'legendary', 'Rainbow')
+  item('rainbow', 'trails', 'legendary', 'Rainbow'),
+  item('lovehearts', 'trails', 'standard', 'Hearts'),
+  item('music', 'trails', 'rare', 'Music notes'),
+  item('blossom', 'trails', 'rare', 'Cherry blossom'),
+  item('blueflame', 'trails', 'epic', 'Blue flame'),
+  item('aurora', 'trails', 'legendary', 'Northern lights'),
+
+  item('phone', 'holdables', 'standard', 'Phone'),
+  item('pole', 'holdables', 'rare', 'Vaulting pole'),
+  item('rose', 'holdables', 'rare', 'Red rose'),
+  item('teddy', 'holdables', 'epic', 'Teddy bear'),
+  item('boombox', 'holdables', 'legendary', 'Boombox')
 ];
 
 export const gearItem = id => GEAR.find(g => g.id === id) || null;

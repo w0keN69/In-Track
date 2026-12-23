@@ -19,6 +19,7 @@ import {dressFor, layerPlan, tonesFor, materialColours, faceDots, glassesDots, I
 import {dressGear, BAREFOOT} from '../../services/gear.js';
 import {activeLook, bodyStage, normalizeRunner, trainingPoints} from '../../services/runner.js';
 import {TAG, hatHides, paintHat, paintGlasses, kitPattern, reshapeShoes} from './gearArt.js';
+import {paintHeld} from './holdArt.js';
 
 const BASE = new URL('../../public/runner/parts/', import.meta.url).href;   // works from any page URL
 export const FRAME_W = 140;   // same cell as the old sheets (trail room + runner)
@@ -94,8 +95,8 @@ function palette(a) {
 /**
  * Draw frame k of a dressed character into a 96x96 RGBA buffer.
  * Same order as the art script, then the dark outline round the whole runner.
- * `gear` = {shoes, kits, glasses, hats} ids from services/gear.js (or null).
- * Returns {rgba, tag}: tag marks the pixels of shoes, hat and glasses (TAG).
+ * `gear` = {shoes, kits, glasses, hats, holdables} ids from services/gear.js (or null).
+ * Returns {rgba, tag}: tag marks the pixels of shoes, hat, glasses and what is held (TAG).
  */
 function composeFrame(a, stage, k, pal, gear) {
   const rgba = new Uint8ClampedArray(CELL * CELL * 4);
@@ -136,6 +137,7 @@ function composeFrame(a, stage, k, pal, gear) {
       for (const d of glassesDots(a, fx, fy)) put(d.x, d.y, colourOf(d.c));
       continue;
     }
+    if (name === 'armNear' && gear?.holdables) paintHeld(gear.holdables, k, put, TAG.held);   // under the fingers
     const layer = layers.get(name);
     const row = layer?.box.rows[label];
     if (row === undefined) continue;
@@ -276,7 +278,7 @@ function frameCanvas(rgba) {
 }
 
 /** The gear that is part of the picture. Trails are drawn by the scene. */
-const paintedGear = gear => gear && [gear.shoes, gear.kits, gear.glasses, gear.hats];
+const paintedGear = gear => gear && [gear.shoes, gear.kits, gear.glasses, gear.hats, gear.holdables];
 
 /** The 6-frame strip (FRAME_W x FRAME_H cells) for a character, look, body stage and gear, or null before loading. */
 export function characterStrip(avatar, look = 'rookie', stage = 0, gear = null) {

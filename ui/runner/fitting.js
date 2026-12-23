@@ -5,7 +5,7 @@
 // It compares `gear` with what the runner has on. A change in the open section
 // plays a little scene; any other change (leaving the section, another rank kit)
 // is simply shown:
-//   shoes, glasses, hats   finish the stride, stand still, old one off, new one on, sparkle
+//   shoes, glasses, hats, things in hand   finish the stride, stand still, old one off, new one on, sparkle
 //   kits                   the new kit appears from the shoulders down
 //   trails                 keep running; the old trail shrinks, the new one grows
 // Close up, the runner then jogs on slowly so the item can be seen moving.
@@ -30,7 +30,8 @@ const CAMERAS = {
   kits: {x: 121, y: 76, zoom: 2.3},          // shoulders to knees
   glasses: {x: 126, y: 49, zoom: 4.4},       // face
   hats: {x: 124, y: 45, zoom: 3.6},          // head and shoulders
-  trails: {x: 84, y: 84, zoom: 1.65}         // the space behind the runner
+  trails: {x: 84, y: 84, zoom: 1.65},        // the space behind the runner
+  holdables: {x: 128, y: 74, zoom: 2.2}      // the hand swings from chin to hip
 };
 const WIDE = {x: SCENE_W / 2, y: SCENE_H / 2, zoom: 1};
 
@@ -62,10 +63,11 @@ function pieces(slot, id) {
   if (!id) return [];
   if (slot === 'hats') return [{gear, tag: TAG.hat, dx: 0, dy: -26, wait: 0}];
   if (slot === 'glasses') return [{gear, tag: TAG.glasses, dx: 20, dy: -2, wait: 0}];
+  if (slot === 'holdables') return [{gear, tag: TAG.held, dx: 24, dy: 0, wait: 0}];
   return [];
 }
 
-const SPARKS = {shoes: [[57, 86], [13, 77]], hats: [[48, 9]], glasses: [[54, 19]], kits: [[47, 40]]};
+const SPARKS = {shoes: [[57, 86], [13, 77]], hats: [[48, 9]], glasses: [[54, 19]], kits: [[47, 40]], holdables: [[45, 52]]};
 
 export const fitting = {
   /** The Shop as it should look now. `slot` = open section or null, `close` = zoomed in. */

@@ -47,10 +47,15 @@ export async function getSession(){
 export function hasSavedSession(){
   try{return Object.keys(localStorage).some(key=>/^sb-.+-auth-token$/.test(key));}catch{return false;}
 }
-const APP_URL='https://w0ken69.github.io/productivity-rpg/';
+/**
+ * The address an email link should open: the folder this app is running from. Taken from the
+ * page itself, so it stays right when the app moves. Every address used here must also be in
+ * Supabase: Authentication > URL Configuration > Redirect URLs.
+ */
+export function appUrl(page=location.href){return new URL('./',page).href;}
 export async function signUp(email,password,displayName=''){
   const client=await getClient(); if(!client)throw new Error('Cloud authentication is not configured yet.');
-  return client.auth.signUp({email,password,options:{data:{display_name:displayName},emailRedirectTo:APP_URL}});
+  return client.auth.signUp({email,password,options:{data:{display_name:displayName},emailRedirectTo:appUrl()}});
 }
 export async function signIn(email,password){
   const client=await getClient(); if(!client)throw new Error('Cloud authentication is not configured yet.');
@@ -59,7 +64,7 @@ export async function signIn(email,password){
 /** Email a link that opens the app to choose a new password. */
 export async function sendPasswordReset(email){
   const client=await getClient(); if(!client)throw new Error('Cloud authentication is not configured yet.');
-  return client.auth.resetPasswordForEmail(email,{redirectTo:APP_URL});
+  return client.auth.resetPasswordForEmail(email,{redirectTo:appUrl()});
 }
 /** Change the password of the signed-in player. */
 export async function setPassword(password){

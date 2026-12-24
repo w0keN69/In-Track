@@ -1,20 +1,29 @@
-// Shoes with a drawn picture of their own, worn in full detail.
+// Shoes modelled in 3D (Blender), worn in full detail.
 //
-// The runner is made of large pixels, far too few to show panels and laces. For
-// the shoes listed here the picture itself is turned and placed on each foot, in
-// a copy of the runner that is DETAIL times finer (characterDetail in avatar.js).
-// The runner's own pixels stay as large as they are.
+// The runner is made of large pixels, far too few to show panels and laces. The
+// shoes listed here were modelled in 3D and rendered once for every foot on
+// every run frame, at the angle of that foot, so light and shape are right in
+// each step. They are drawn in a copy of the runner that is DETAIL times finer
+// (characterDetail in avatar.js); the runner's own pixels stay as large as they are.
 
 /** How many times finer the detailed runner is. The scenes use 6, 3 or 2, which all divide it evenly. */
 export const DETAIL = 6;
 
 /**
- * Per item: the picture (small, one dot per pixel), and where the sole starts
- * and ends in it. `length` = how long the shoe is on the runner, in runner pixels.
+ * Per item: `src` = the renders, 6 run frames wide, near foot above far foot, in
+ * square cells of CELL picture dots (DETAIL dots per runner pixel) with the middle of
+ * the shoe in the middle of the cell. `sole` = how far the sole is below that
+ * middle, in runner pixels. `near` / `far` = the angle rendered per frame, in degrees.
  */
 export const SHOES = {
-  emberhigh: {src: 'public/gear/ember-high-worn.png', heel: [23, 88], toe: [139, 88], length: 18}
+  emberhigh: {
+    src: 'public/gear/ember-high-run.png',
+    sole: 5.7,
+    near: [5.2, 20, 20, 76, 160, 76],
+    far: [80.5, 160, 76, 5.2, 31, 20]
+  }
 };
+const CELL = 150;
 const pictures = new Map();
 
 export const isDetailed = id => !!SHOES[id];
@@ -48,22 +57,35 @@ export function footPose(sole, ankle) {
   };
 }
 
-/** The same foot, lifted if needed so that neither end of shoe `id` sinks below row `ground`. */
-export function aboveGround(pose, id, ground) {
-  const lowest = pose.y + Math.abs(Math.sin(pose.angle)) * SHOES[id].length / 2;
-  return lowest > ground ? {...pose, y: pose.y - (lowest - ground)} : pose;
+/** Where the middle of shoe `id` goes for a foot: straight above its sole. */
+export function shoeMiddle(id, foot, k, pose) {
+  const angle = SHOES[id][foot][k] * Math.PI / 180;
+  return {x: pose.x + Math.sin(angle) * SHOES[id].sole, y: pose.y - Math.cos(angle) * SHOES[id].sole};
 }
 
-/** Draw shoe `id` on a foot. The context counts in runner pixels. */
-export function drawShoe(g, id, pose) {
-  const {heel, toe, length} = SHOES[id];
-  const size = length / (toe[0] - heel[0]);
-  g.save();
-  g.imageSmoothingEnabled = true;
-  g.imageSmoothingQuality = 'high';
-  g.translate(pose.x, pose.y);
-  g.rotate(pose.angle);
-  g.scale(size, size);
-  g.drawImage(pictures.get(id), -(heel[0] + toe[0]) / 2, -heel[1]);
-  g.restore();
+/** Draw shoe `id` on a foot ('near' or 'far') of run frame k. The context counts in runner pixels. */
+export function drawShoe(g, id, foot, k, pose, ground) {
+  const size = CELL / DETAIL, row = foot === 'far' ? 1 : 0;
+  const at = shoeMiddle(id, foot, k, pose);
+  const top = Math.min(at.y - size / 2, ground - lowest(id, foot, k));
+  // whole fine pixels, so the render stays sharp
+  const snap = v => Math.round(v * DETAIL) / DETAIL;
+  g.drawImage(pictures.get(id), k * CELL, row * CELL, CELL, CELL, snap(at.x - size / 2), snap(top), size, size);
+}
+
+/** How far the lowest dot of a render is below the top of its cell, in runner pixels. Measured once. */
+const lows = new Map();
+function lowest(id, foot, k) {
+  const key = id + foot + k;
+  if (!lows.has(key)) {
+    const c = document.createElement('canvas');
+    c.width = c.height = CELL;
+    const g = c.getContext('2d', {willReadFrequently: true});
+    g.drawImage(pictures.get(id), k * CELL, foot === 'far' ? CELL : 0, CELL, CELL, 0, 0, CELL, CELL);
+    const {data} = g.getImageData(0, 0, CELL, CELL);
+    let last = data.length - 1;
+    while (last > 0 && data[last] < 128) last -= 4;
+    lows.set(key, Math.ceil(last / 4 / CELL) / DETAIL);
+  }
+  return lows.get(key);
 }

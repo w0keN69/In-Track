@@ -22,7 +22,7 @@ import {dressGear, BAREFOOT} from '../../services/gear.js';
 import {activeLook, bodyStage, normalizeRunner, trainingPoints} from '../../services/runner.js';
 import {TAG, hatHides, paintHat, paintGlasses, kitPattern, reshapeShoes} from './gearArt.js';
 import {paintHeld} from './holdArt.js';
-import {DETAIL, isDetailed, loadShoePictures, shoePicture, footPose, aboveGround, drawShoe} from './shoeDetail.js';
+import {DETAIL, isDetailed, loadShoePictures, shoePicture, footPose, drawShoe} from './shoeDetail.js';
 
 const BASE = new URL('../../public/runner/parts/', import.meta.url).href;   // works from any page URL
 export const FRAME_W = 140;   // same cell as the old sheets (trail room + runner)
@@ -343,22 +343,20 @@ function fineCanvas(w, h) {
 }
 
 /** One detailed shoe on its foot, without the parts hidden behind the body. `side` = TAG.shoeNear or shoeFar. */
-function fineShoe(id, side, {depth, feet}, hide = true) {
+function fineShoe(id, side, k, {depth, feet}) {
   const pose = footPose(feet[side].sole, feet[side].ankle);
   if (!pose) return null;
   const [c, g] = fineCanvas(CELL, CELL);
-  drawShoe(g, id, aboveGround(pose, id, FLOOR));
+  drawShoe(g, id, side === TAG.shoeFar ? 'far' : 'near', k, pose, FLOOR);
   if (side === TAG.shoeFar) {                   // in the shade, like the rest of that leg
     g.globalCompositeOperation = 'source-atop';
     g.fillStyle = 'rgba(48,10,22,0.42)';
     g.fillRect(0, 0, CELL, CELL);
   }
-  if (hide) {
-    g.globalCompositeOperation = 'destination-out';
-    g.fillStyle = '#000';
-    const own = depthOf(side === TAG.shoeFar ? 'legFar' : 'legNear');
-    for (let i = 0; i < depth.length; i++) if (depth[i] > own) g.fillRect(i % CELL, Math.floor(i / CELL), 1, 1);
-  }
+  g.globalCompositeOperation = 'destination-out';
+  g.fillStyle = '#000';
+  const own = depthOf(side === TAG.shoeFar ? 'legFar' : 'legNear');
+  for (let i = 0; i < depth.length; i++) if (depth[i] > own) g.fillRect(i % CELL, Math.floor(i / CELL), 1, 1);
   return c;
 }
 
@@ -382,7 +380,7 @@ export function characterDetail(avatar, look = 'rookie', stage = 0, gear = null)
     drawTrail(f, 0, a.trail, k, frame.rgba);
     f.drawImage(frameCanvas(frame.rgba), PAD, 0);
     for (const side of [TAG.shoeFar, TAG.shoeNear]) {
-      const shoe = fineShoe(id, side, frame);
+      const shoe = fineShoe(id, side, k, frame);
       if (shoe) f.drawImage(shoe, PAD, 0, CELL, CELL);
     }
     g.drawImage(one, k % 3 * FRAME_W, Math.floor(k / 3) * FRAME_H, FRAME_W, FRAME_H);
@@ -410,7 +408,7 @@ export function itemSprite(avatar, look, stage, gear, tag, frame = 0) {
   const key = JSON.stringify(['item', a, stage, paintedGear(gear), tag, frame]);
   if (stripCache.has(key)) return stripCache.get(key);
   if ((tag === TAG.shoeNear || tag === TAG.shoeFar) && isDetailed(gear?.shoes) && shoePicture(gear.shoes)) {
-    const fine = fineShoe(gear.shoes, tag, composeFrame(a, stage, frame, palette(a), gear, true));
+    const fine = fineShoe(gear.shoes, tag, frame, composeFrame(a, stage, frame, palette(a), gear, true));
     if (fine) return remember(stripCache, key, fine);
   }
   const {rgba, tag: tags} = composeFrame(a, stage, frame, palette(a), gear);

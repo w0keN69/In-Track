@@ -2209,12 +2209,12 @@ html[data-theme="blaze"] .tab.home.active .tab-glyph { color: var(--base); }
 .runner-level {
   position: absolute;
   right: 8px;
-  bottom: 6px;
+  bottom: min(2%, 6px);
   left: 8px;
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 22px;
+  height: clamp(16px, 11%, 22px); /* keep the top below row 123 on narrow screens */
   padding: 0 10px;
   border-radius: var(--r-pill);
   background: var(--scene-pill);

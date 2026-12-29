@@ -27,8 +27,32 @@ function skyBands(...stops) {
   });
 }
 
-/** The original sunset stadium. */
+/** Home Straight at sunset. */
 const EMBER = {
+  sky: ['#31214F','#563063','#894071','#C14D6D','#EF6960','#FF9054','#FFB95E','#FFCF70','#FFE39A'],
+  halo: ['#FF8851','#FFAD54'],
+  sun: ['#FFE185','#FFF4BD'],
+  slats: '#FFA249',
+  clouds: ['#DB5571','#FFAF61','#EF745A'],
+  skyline: {wall: '#96506A', edge: '#D76765', window: '#FFC878'},
+  roof: {fill: '#221932', edge: '#FA805A', strut: '#674061'},
+  stand: {fill: '#382440', row: '#231C34'},
+  crowd: ['#473057','#C95A5A','#241930','#E28B62','#6E3C58','#291F3F','#A76C71'],
+  tower: '#221B36',
+  lamp: '#FFF7CB',
+  boards: {fill: '#19182D', panels: ['#903248','#FF6738'], text: '#FFEBCB'},
+  lane: {fill: '#C74139', grain: ['#932E38','#F36547','#B32B36'], line: '#FFF0CD', dash: '#F8BF89', mark: '#FFC045'},
+  shine: '#FF7745',
+  specks: ['#FFB85F','#FFEAB7'],
+  speed: '#FFE9B0',
+  rival: '#B1F5FF',
+  shadow: '#411429',
+  dust: ['#FFE5AF','#EA8B55'],
+  fans: {fill: '#1C142B', light: '#82354B', flag: '#F74F30'}
+};
+
+/** Shared sunset colours used by the other warm themes. */
+const WARM = {
   sky: ['#3A0805', '#5A0C08', '#8B0F0A', '#B82410', '#E8380D', '#F26B1D', '#F58A1F', '#F5A623', '#FFC46B'],
   halo: ['#F7B24A', '#FFC46B'],                // around the sun: outer, inner
   sun: ['#FFD98A', '#FFEDC2'],                 // edge, middle
@@ -113,7 +137,7 @@ export const TRACKS = {
 
   // Last red light of the day.
   crimson: {
-    ...EMBER,
+    ...WARM,
     sky: skyBands('#1A0504', '#5A0A08', '#A3140E', '#E2462A'),
     halo: ['#D93A1E', '#EC5A34'],
     sun: ['#FF8A5C', '#FFB48A'],
@@ -126,7 +150,7 @@ export const TRACKS = {
 
   // Hazy orange evening.
   glow: {
-    ...EMBER,
+    ...WARM,
     sky: skyBands('#4A1408', '#A83A10', '#F26B1D', '#FFB057', '#FFD79A'),
     halo: ['#FFC27A', '#FFD79A'],
     sun: ['#FFE6B8', '#FFF5DF'],
@@ -139,7 +163,7 @@ export const TRACKS = {
 
   // Blazing sky over a black track.
   blaze: {
-    ...EMBER,
+    ...WARM,
     sky: skyBands('#E8380D', '#F26B1D', '#F5A623', '#FFCF70'),
     halo: ['#FFC46B', '#FFD98A'],
     clouds: ['#FFB84A', '#FFD27A', '#F58A1F'],
@@ -153,7 +177,7 @@ export const TRACKS = {
 
   // Black and grey, with only the sun and the track in colour.
   noir: {
-    ...EMBER,
+    ...WARM,
     sky: skyBands('#0A0808', '#1B1615', '#3A302D', '#5E504B'),
     halo: ['#7A2A1C', '#A32E18'],
     sun: ['#E8380D', '#F2552A'],

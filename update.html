@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#100907">
+  <title>Update In-Track</title>
+  <style>
+    * {box-sizing:border-box}
+    body {margin:0;background:#100907;color:#fff6ee;font:16px/1.5 system-ui,sans-serif}
+    main {width:min(100%,440px);margin:10vh auto 0;padding:24px}
+    header {display:flex;align-items:center;gap:12px;font-weight:700}
+    img {border-radius:12px}
+    h1 {font-size:27px;line-height:1.2;letter-spacing:-.6px;margin:28px 0 12px}
+    p {color:#ddc6bc;margin:0 0 24px}
+    a {display:block;text-align:center;padding:14px;border-radius:16px;background:#fa682f;color:#210c01;font-weight:750;text-decoration:none}
+    a:not([hidden]) + a {background:transparent;color:#ffe3d5}
+    [hidden] {display:none}
+    small {display:block;margin-top:20px;color:#c4aca2}
+  </style>
+</head>
+<body>
+  <main>
+    <header><img src="./public/icons/icon-192.png" width="44" height="44" alt="">In-Track</header>
+    <div role="status" aria-live="polite">
+      <h1 id="title">Checking for updates…</h1>
+      <p id="detail">Stay online while we check the app on this device.</p>
+    </div>
+    <a id="retry" href="./update.html" hidden>Try again</a>
+    <a id="open" href="./">Back to In-Track</a>
+    <small>This check only updates app files. Your habits and progress stay on this device.</small>
+  </main>
+  <script>
+    // Separate path so even an old cache-first worker can load this page.
+    // No app startup, account access, automatic reload or user storage writes.
+    const workers = navigator.serviceWorker;
+    const title = document.getElementById('title');
+    const detail = document.getElementById('detail');
+    const openApp = document.getElementById('open');
+    const retry = document.getElementById('retry');
+
+    async function checkUpdate() {
+      if (!workers || !navigator.onLine) throw new Error();
+      // sw.js is intentionally outside ASSETS. An offline HTML fallback must
+      // never be mistaken for a successful check of the published version.
+      const response = await fetch('./sw.js', {cache: 'no-store'});
+      const version = (await response.text()).match(/^const CACHE = 'in-track-v(\d+)';/m)?.[1];
+      if (!response.ok || !version) throw new Error();
+      const reg = await workers.register('./sw.js', {updateViaCache: 'none'});
+      if (!reg.installing && !reg.waiting) await reg.update();
+      title.textContent = 'Preparing v' + version + '…';
+      detail.textContent = 'We’ll check that the new app is ready before you open it.';
+      // Activation and clients.claim() finish after update() resolves.
+      while (!expired) {
+        if (!reg.installing && !reg.waiting && reg.active?.state === 'activated' &&
+            workers.controller === reg.active) {
+          const page = await fetch('./', {cache: 'no-store'});
+          const html = await page.text();
+          if (!page.ok || !['app', 'intro'].every(name =>
+            html.includes('src="ui/' + name + '.js?v=' + version + '"'))) throw new Error();
+          return version;
+        }
+        await new Promise(resolve => setTimeout(resolve, 250));
+      }
+    }
+
+    let timer, expired = false;
+    const timeout = new Promise((_, reject) => { timer = setTimeout(() => { expired = true; reject(); }, 60000); });
+    Promise.race([checkUpdate(), timeout]).then(version => {
+      title.textContent = 'In-Track v' + version + ' is ready';
+      detail.textContent = 'Open the app here. If another copy is running, close and reopen it too.';
+      openApp.textContent = 'Open In-Track';
+    }).catch(() => {
+      title.textContent = 'Update not confirmed';
+      detail.textContent = !workers ? 'Open this link in the browser you installed In-Track from.'
+        : !navigator.onLine ? 'You’re offline. Reconnect and try again.'
+        : 'Stay online and try again in a minute. You can still return to the app.';
+      retry.hidden = false;
+    }).finally(() => clearTimeout(timer));
+  </script>
+</body>
+</html>

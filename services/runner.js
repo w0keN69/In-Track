@@ -18,7 +18,7 @@
 import {levelFromXp, xpAtLevel, isFullDay} from './game.js';
 import {localDateKey} from '../utils/date.js';
 import {normalizeAvatar} from './avatar.js';
-import {cleanOwned, cleanWorn, noGear} from './gear.js';
+import {cleanOwned, cleanWorn, noGear, hasRelay, grantRelay} from './gear.js';
 import {sprintBoost, cleanSprints} from './sprint.js';
 
 // ---------------------------------------------------------------------------
@@ -75,7 +75,7 @@ export function defaultRunner() {
     best: null,              // {distance, bestLap, time, date, run} of the longest race (run: see cleanRun)
     races: [],               // last RACE_LOG races, newest first
     avatar: null,            // the player's own character (services/avatar.js); null until made in the creator
-    owned: [],               // gear bought in the Shop (services/gear.js)
+    owned: [],               // purchases and earned cosmetics (services/gear.js)
     worn: noGear()           // gear that is on, per section
   };
 }
@@ -200,6 +200,12 @@ export function rankModel(data) {
     };
   }
   return {ranks, current, index, total: ranks.length, next};
+}
+
+/** The highest rank counts even when the streak route skips lower levels.
+ * Award once, independently of the look being worn. Never revoke on an undo. */
+export function grantRankGear(data) {
+  if (data.runner && !hasRelay(data.runner) && rankModel(data).index >= 1) grantRelay(data.runner);
 }
 
 /** The look to draw: the chosen one if it is still unlocked, else Rookie. */

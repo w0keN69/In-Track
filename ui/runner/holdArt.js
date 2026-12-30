@@ -130,7 +130,16 @@ function boombox(k) {
 }
 const NOTE = [[0, 0], [1, 0], [0, 1], [1, 1], [2, -4], [2, -3], [2, -2], [2, -1], [2, 0], [3, -4], [4, -3]];
 
-const PICTURES = {phone: () => PHONE, rose: () => ROSE, teddy: () => TEDDY, boombox};
+// Centre the taped grip on the near fist. Tip the baton forward as the arm rises.
+function relayBaton(k) {
+  const lean = [3, 2, 2, 3, 2, 3][k];
+  const bands = ['yyyy', 'owwr', 'owwr', 'orrr', 'orrr', 'yyyy', 'orrr', 'orrr',
+    'orrr', 'orrr', 'orrr', 'orrr', 'DDDD', 'DDDD', 'DDDD', 'owwr', 'orrr', 'yyyy'];
+  return {grip: [2, 12], rows: bands.map((row, y) =>
+    '.'.repeat(Math.max(0, Math.round((12 - y) * lean / 8))) + row)};
+}
+
+const PICTURES = {relaybaton: relayBaton, phone: () => PHONE, rose: () => ROSE, teddy: () => TEDDY, boombox};
 
 /** Vaulting pole: a long striped pole that tilts up in front, steadier than the hand. */
 function polePixels([gx, gy], out) {

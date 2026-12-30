@@ -23,6 +23,17 @@ export const noise = (...n) => {
 const BLUE = '#2F6BF0', CREAM = '#F5F0EB', GOLD = '#F5A623', TAN = '#B0763C', STEEL = '#8A8F9E';
 const YELLOW = '#FFD93C', RED = '#E8380D', GREEN = '#3BA55C', DARK = '#2A2C36', PURPLE = '#5B2FA8';
 const HATS = {
+  clubcap: {
+    hidesHair: -5,
+    rows: [
+      [-15, -3, -1, GOLD], [-14, -5, 1, RED], [-13, -7, 4, RED], [-12, -8, 5, RED],
+      [-11, -9, 6, RED], [-10, -9, 7, RED], [-9, -10, 7, RED], [-8, -10, 8, RED],
+      [-7, -10, 8, '#7A1018'], [-6, -10, 15, '#7A1018'], [-5, -10, -5, '#7A1018'],
+      [-5, 4, 16, CREAM], [-4, 9, 16, RED]
+    ],
+    paint: (x, y) => x === -3 && y < -7 ? '#FF7941' : null,
+    dots: [[1,-11,CREAM],[2,-11,CREAM],[3,-11,CREAM],[2,-10,CREAM],[2,-9,CREAM],[2,-8,CREAM]]
+  },
   beanie: {
     hidesHair: -4,
     rows: [
@@ -132,6 +143,12 @@ export function paintHat(id, fx, fy, k, put) {
 
 export function paintGlasses(id, fx, fy, k, put) {
   const row = (y, x0, x1, c) => { for (let x = x0; x <= x1; x++) put(fx + x, fy + y, tonesFor(c)[1], TAG.glasses); };
+  if (id === 'emberpilots') {
+    row(-2, -6, 8, GOLD); row(-1, -5, 0, '#7A1018');
+    row(-1, 1, 8, '#FFBF45'); row(0, 1, 8, GOLD); row(1, 2, 7, GOLD); row(2, 3, 6, GOLD);
+    row(-1, 2, 7, '#7A1018'); row(0, 2, 7, '#DC2D10'); row(1, 3, 6, '#FF6438');
+    row(-1, 5, 6, CREAM); row(0, 4, 4, CREAM);
+  }
   if (id === 'pixel') {
     row(-2, -4, 7, '#101116'); row(-1, 1, 7, '#101116'); row(0, 2, 6, '#101116'); row(1, 3, 5, '#101116');
     row(-1, 2, 2, CREAM); row(0, 3, 3, CREAM); row(-1, 4, 4, '#6B7A8F');
@@ -170,6 +187,10 @@ export function paintGlasses(id, fx, fy, k, put) {
 // ---------------------------------------------------------------------------
 
 const PATTERNS = {
+  clubsash: (u, v, k, h) => {
+    const offset = Math.abs(u + v * 0.81 - h * 0.88);
+    return offset <= 2 ? '#FFF3DC' : offset <= 3 ? '#FFBF45' : null;
+  },
   hoops: (u, v) => v % 6 >= 3 ? '#173A8C' : null,
   checkers: (u, v) => (Math.floor(u / 3) + Math.floor(v / 3)) % 2 ? '#1A1C22' : null,
   wildfire: (u, v, k, h) => {
@@ -193,6 +214,12 @@ export const kitPattern = id => PATTERNS[id] || null;
 // ---------------------------------------------------------------------------
 
 export function reshapeShoes(id, f, k) {
+  if (id === 'relayhighs') {
+    paintShoe(f, (u, v) => u < 0.27 || Math.abs(u - 0.51) + Math.abs(v - 2) * 0.09 < 0.17
+      ? '#DC2D10' : u < 0.65 && v === 4 ? '#FFBF45' : '#FFF3DC', () => '#FFF3DC');
+    addCollar(f, 4, step => tonesFor(step === 3 ? '#FFBF45' : '#DC2D10'), tonesFor('#7A1018'));
+    growSole(f, [tonesFor('#360E20')]);
+  }
   if (id === 'cushion') growSole(f, [tonesFor('#8FD0FF')]);
   if (id === 'hightop') addCollar(f, 4, tonesFor('#FFC93C'), tonesFor(CREAM));
   if (id === 'winged') {

@@ -43,7 +43,7 @@ export async function loadOwnedGear(userId, connect = client) {
  */
 export async function buyCloudGear(userId, id, connect = client) {
   const item = gearItem(id);
-  if (!item) throw new Error('Unknown item.');
+  if (!item || item.rank) throw new Error('Item is not for sale.');
   const c = await connect();
   const mine = () => c.from('rewards').select('id').eq('user_id', userId).eq('local_id', PREFIX + id).maybeSingle();
 

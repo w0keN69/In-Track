@@ -19,7 +19,7 @@
 
 import {esc, cloudErrorMessage} from '../helpers.js';
 import {icon} from '../icons.js';
-import {SLOTS, TIERS, PICTURES, gearItem, gearIn, slotInfo, canBuy, cleanOwned, noGear} from '../../services/gear.js';
+import {SLOTS, TIERS, PICTURES, CLUB_RELAY, hasRelay, gearItem, gearIn, slotInfo, canBuy, cleanOwned, noGear} from '../../services/gear.js';
 import {normalizeRunner} from '../../services/runner.js';
 import {buyCloudGear} from '../../services/cloudGear.js';
 import {linkedUser} from '../../services/offline.js';
@@ -88,12 +88,33 @@ export function gearSections(ctx, mode) {
   return ctx.ui.gearSlot ? openSection(ctx, mode, runner) : sectionTiles(mode, runner);
 }
 
+function itemsFor(slot, mode, runner) {
+  const priced = gearIn(slot);
+  if (mode === 'Shop') return priced;
+  return [...CLUB_RELAY.filter(g => g.slot === slot), ...priced].filter(g => runner.owned.includes(g.id));
+}
+
+/** One-tap outfit, or mix individual pieces in the six Locker sections. */
+export function relayCard(runner) {
+  const ready = hasRelay(runner);
+  const wearing = ready && CLUB_RELAY.every(g => runner.worn[g.slot] === g.id);
+  const control = !ready ? '<span class="pill-btn locked">' + icon('lock', 14) + ' Level 5</span>'
+    : wearing ? '<span class="pill-btn solid">' + icon('check', 16) + ' Wearing</span>'
+    : '<button type="button" class="pill-btn solid" data-action="wearRelay">Wear set</button>';
+  return `<section class="card" aria-label="Ember Relay">
+    <div class="gear-head"><div><p class="rank-kicker">Club Runner</p><h2 class="section-title">Ember Relay</h2></div>
+      <div style="margin-left:auto">${control}</div>
+    </div>
+    <p class="muted">${ready ? 'You own all six pieces. Mix and match them below.' : 'Reach Club Runner to earn all six pieces.'}</p>
+  </section>`;
+}
+
 function sectionTiles(mode, runner) {
   const tiles = SLOTS.map(s => {
-    const items = gearIn(s.id), owned = items.filter(g => runner.owned.includes(g.id));
+    const items = itemsFor(s.id, mode, runner);
     const worn = gearItem(runner.worn[s.id]);
-    const face = worn || (mode === 'Shop' ? items[1] : owned[0]);
-    const note = mode === 'Shop' ? `From ${Math.min(...items.map(g => g.price))} coins` : worn ? worn.name : owned.length ? `${owned.length} owned` : 'None yet';
+    const face = mode === 'Shop' ? (worn && !worn.rank ? worn : items[1]) : worn || items[0];
+    const note = mode === 'Shop' ? `From ${Math.min(...items.map(g => g.price))} coins` : worn ? worn.name : items.length ? `${items.length} owned` : 'None yet';
     return `
       <button type="button" id="gear-open-${s.id}" class="card gear-tile" data-action="openGear" data-slot="${s.id}">
         ${art(runner, s.id, face?.id)}
@@ -106,7 +127,7 @@ function sectionTiles(mode, runner) {
 function openSection(ctx, mode, runner) {
   const {ui} = ctx, slot = slotInfo(ui.gearSlot);
   const shown = shownGear(ctx, runner)[slot.id];
-  const items = gearIn(slot.id).filter(g => mode === 'Shop' || runner.owned.includes(g.id));
+  const items = itemsFor(slot.id, mode, runner);
   // Taking it off belongs in the Locker; in the Shop only once something is worn or tried on.
   const none = mode === 'Locker' || shown ? tile({
     key: slot.id + '-none', id: '', name: slot.none, picture: art(runner, slot.id, null), active: !shown, note: shown ? 'Take off' : worn('Wearing')
@@ -115,7 +136,7 @@ function openSection(ctx, mode, runner) {
     const owned = runner.owned.includes(g.id), on = shown === g.id;
     return tile({
       key: g.id, id: g.id, name: g.name, picture: art(runner, slot.id, g.id), active: on,
-      tier: TIERS[g.tier].name,
+      tier: g.rank ? 'Club Runner' : TIERS[g.tier].name,
       note: owned ? on ? worn('Wearing') : 'Owned' : `${icon('coin', 14)} ${g.price}`
     });
   }).join('');
@@ -195,6 +216,15 @@ function editRunner(api, change) {
 const focus = id => document.getElementById(id)?.focus({preventScroll: true});
 
 export const actions = {
+  wearRelay(_el, _event, api) {
+    if (!hasRelay(api.store.get().data.runner)) return;
+    leaveGear(api.ui);
+    editRunner(api, runner => {
+      for (const {slot, id} of CLUB_RELAY) runner.worn[slot] = id;
+    });
+    api.toast('Wearing Ember Relay');
+  },
+
   openGear(el, _event, api) {
     if (!slotInfo(el.dataset.slot)) return;
     leaveGear(api.ui);
@@ -221,6 +251,7 @@ export const actions = {
     const {ui} = api, id = el.dataset.gear || null, slot = ui.gearSlot;
     if (!slot || (id && gearItem(id)?.slot !== slot)) return;
     const {owned} = normalizeRunner(api.store.get().data.runner);
+    if (id && gearItem(id).rank && (ui.shopTab === 'Shop' || !owned.includes(id))) return;
     ui.gearTry = null;
     if (id && !owned.includes(id)) {
       ui.gearTry = id;

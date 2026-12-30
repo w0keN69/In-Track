@@ -71,6 +71,7 @@
 // ===========================================================================
 
 import {createStore} from '../core/store.js';
+import {grantRankGear} from '../services/runner.js';
 import {loadState, saveState, persistStorage} from '../services/storage.js';
 import {allTasks, refreshDailyState} from '../services/game.js';
 import {dueTasks} from '../services/schedule.js';
@@ -111,6 +112,7 @@ import {loadParts, playerPortrait} from './runner/avatar.js';
 // ---------------------------------------------------------------------------
 
 export const store = createStore();
+store.subscribe(({data}) => grantRankGear(data));
 
 /** In-memory UI state. Never saved; a reload starts on Today with no sheet open. */
 export const ui = {
@@ -455,6 +457,7 @@ function setSaveStatus(text) {
  * sync is shown as Offline and is sent the next time the cloud can be reached.
  */
 export function save() {
+  grantRankGear(store.get().data);
   noteGoals();
   clearTimeout(saveTimer);
   setSaveStatus('Saving…');
@@ -840,6 +843,13 @@ function tickFromReminder(id) {
   render();
   actions.toggleTask({dataset: {id}}, null, api);
 }
+// Let the user finish a race, note or edit before switching releases.
+if (navigator.serviceWorker?.controller) {
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    toast('Update available. Reopen In-Track when you’re ready.');
+  });
+}
+
 const reminderDone = new URLSearchParams(location.search).get('done'); // handled at the end of init()
 navigator.serviceWorker?.addEventListener('message', event => {
   if (event.data?.done) reconnect().then(() => tickFromReminder(String(event.data.done)));

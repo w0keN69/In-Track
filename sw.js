@@ -1,11 +1,12 @@
 // In Track service worker.
 // Bump CACHE (and the ?v= in index.html) whenever any asset below changes.
-const CACHE = 'in-track-v59';
+const CACHE = 'in-track-v60';
 
 // Every file the app loads at runtime (app shell + ES modules).
 const ASSETS = [
   './',
   './index.html',
+  './update.html',
   './config.js',
   './manifest.webmanifest',
   './public/icons/favicon-32.png',
@@ -118,7 +119,21 @@ self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE)
       .then(cache => cache.addAll(ASSETS.map(url => new Request(url, { cache: 'reload' }))))
-      .then(() => self.skipWaiting())
+      .then(async () => {
+        // If Pages still serves an older entry point, keep the working version
+        // in control. A subsequent update check can retry the whole install.
+        const cache = await caches.open(CACHE);
+        const version = CACHE.split('-v')[1];
+        for (const path of ['./', './index.html']) {
+          const html = await (await cache.match(path)).text();
+          for (const entry of ['app', 'intro']) {
+            if (!html.includes('src="ui/' + entry + '.js?v=' + version + '"')) {
+              throw new Error('Inconsistent app version');
+            }
+          }
+        }
+        return self.skipWaiting();
+      })
   );
 });
 
@@ -153,7 +168,7 @@ self.addEventListener('notificationclick', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key))))
+      .then(keys => Promise.all(keys.filter(key => /^in-track-v\d+$/.test(key) && key !== CACHE).map(key => caches.delete(key))))
       .then(() => self.clients.claim())
   );
 });

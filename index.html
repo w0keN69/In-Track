@@ -91,10 +91,22 @@
   <!-- Start-up intro: runs first so its overlay is up before the app paints; never blocks the app. -->
   <!-- Supabase URL and public key. Deferred, so it never holds up the first paint; still runs before the modules below. -->
   <script src="config.js" defer></script>
-  <script type="module" src="ui/intro.js?v=59"></script>
-  <script type="module" src="ui/app.js?v=59" onerror="showStartupError('The app JavaScript or one of its imports failed to load.')"></script>
+  <script type="module" src="ui/intro.js?v=60"></script>
+  <script type="module" src="ui/app.js?v=60" onerror="showStartupError('The app JavaScript or one of its imports failed to load.')"></script>
   <script>
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+    if ('serviceWorker' in navigator) {
+      // An installed app can resume for days without a navigation.
+      navigator.serviceWorker.register('./sw.js', {updateViaCache: 'none'}).then(function (reg) {
+        var lastCheck = 0;
+        function check() {
+          if (document.hidden || !navigator.onLine || reg.installing || Date.now() - lastCheck < 60000) return;
+          lastCheck = Date.now();
+          reg.update().catch(function () {});
+        }
+        document.addEventListener('visibilitychange', check);
+        window.addEventListener('online', check);
+      }).catch(function () {});
+    }
   </script>
 </body>
 </html>

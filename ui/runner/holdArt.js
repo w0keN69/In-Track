@@ -11,7 +11,7 @@ export const GRIP = [[45, 52], [55, 49], [62, 39], [62, 31], [62, 41], [45, 59]]
 
 // Letters used in the pictures below. '.' is see-through.
 const INKS = {
-  k: '#1A1C22', d: '#2A2C36', g: '#8A8F9E', w: '#FFFFFF', c: '#F5F0EB',
+  a: '#1FCEE3', I: '#98FBFF', k: '#1A1C22', d: '#2A2C36', g: '#8A8F9E', w: '#FFFFFF', c: '#F5F0EB',
   s: '#173A8C', b: '#2F6BF0', n: '#3BA55C', m: '#24703C', y: '#FFC93C', o: '#F26B1D',
   r: '#E8380D', R: '#C2163A', P: '#FF5F7E', D: '#8B0F2A',
   t: '#B0763C', T: '#E3B98A', h: '#D09A5C'
@@ -139,6 +139,31 @@ function relayBaton(k) {
     '.'.repeat(Math.max(0, Math.round((12 - y) * lean / 8))) + row)};
 }
 
+// Keep each handle centred on the fist as it swings.
+const RANK_PROPS = {
+  coolflask: {grip: [4,10], rows: [
+    '...sss...','...III...','..rrrrr..','..sssss..','.aIIIIaa.','aIIaaaaaa',
+    'aIIaaaaaa','aIaaaaaaa','sssswssss','sswwwwwss','sssswssss','aaaaaaaab',
+    'aIIIIaaab','aaaaaaaaa','.sssssss.'
+  ]},
+  pacelight: {grip: [5,12], rows: [
+    '.....y.....','..wwwwwww..','.yyyyyyyyy.','ooooooooooo','ooooooooooo',
+    'ddddddddddd','.ddddddddd.','..ddddddd..','...rrrrr...','...rorrr...',
+    '...rorrr...','...wwwww...','...rorrr...','...rorrr...','...ddddd...'
+  ]},
+  suntorch: {grip: [5,14], rows: [
+    '......r....','.....or....','....oor..r.','.r.roooror.','.oroyoooor.',
+    '.oooyyyyoor','..oyywwyo..','..oyyyyyo..','.yyyyyyyyy.','..kkkkkkk..',
+    '...kkkkk...','....yyy....','....DDD....','....www....','....DDD....',
+    '....DDD....','....www....','....yyy....','.....y.....'
+  ]},
+  championcup: {grip: [8,12], rows: [
+    '...yyyyyyyyyyy...','yyyoowwwyyyyyoyyy','y..oywyyyyyyyo..y','y..oywywwyyyyo..y',
+    'y..oywywwyyyyo..y','yy..oyyyyyyyo..yy','.yyyyoyyyyyoyyyy.',
+    '.....ooyyyoo.....','......ooyoo......','.......yyy.......','.......ywy.......',
+    '.......ywy.......','.......yyy.......','......ooooo......','....oyyyyyyyo....','....kkkkkkkkk....'
+  ]}
+};
 const PICTURES = {relaybaton: relayBaton, phone: () => PHONE, rose: () => ROSE, teddy: () => TEDDY, boombox};
 
 /** Vaulting pole: a long striped pole that tilts up in front, steadier than the hand. */
@@ -160,10 +185,13 @@ export function paintHeld(id, k, put, tag) {
   const [gx, gy] = GRIP[k];
   const pixels = new Map();           // 'x,y' -> colour
   if (id === 'pole') polePixels(GRIP[k], pixels);
-  const picture = PICTURES[id]?.(k);
+  const picture = RANK_PROPS[id] || PICTURES[id]?.(k);
   if (picture) {
+    // Angle the top forward on the upswing to clear the face and glasses.
+    const lean = RANK_PROPS[id] ? [0, .15, .68, .55, .3, .05][k] : 0;
     picture.rows.forEach((row, y) => [...row].forEach((letter, x) => {
-      if (INKS[letter]) pixels.set((gx + x - picture.grip[0]) + ',' + (gy + y - picture.grip[1]), tonesFor(INKS[letter])[1]);
+      const dx = Math.round((picture.grip[1] - y) * lean);
+      if (INKS[letter]) pixels.set((gx + x - picture.grip[0] + dx) + ',' + (gy + y - picture.grip[1]), tonesFor(INKS[letter])[1]);
     }));
     for (const [nx, ny] of picture.extra || []) for (const [x, y] of NOTE) pixels.set((gx + nx + x) + ',' + (gy + ny + y), [255, 201, 60]);
   }

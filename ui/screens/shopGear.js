@@ -19,8 +19,8 @@
 
 import {esc, cloudErrorMessage} from '../helpers.js';
 import {icon} from '../icons.js';
-import {SLOTS, TIERS, PICTURES, CLUB_RELAY, hasRelay, gearItem, gearIn, slotInfo, canBuy, cleanOwned, noGear} from '../../services/gear.js';
-import {normalizeRunner} from '../../services/runner.js';
+import {SLOTS, TIERS, PICTURES, CLUB_RELAY, hasRelay, RANK_SETS, RANK_ITEMS, ownsSet, gearItem, gearIn, slotInfo, canBuy, cleanOwned, noGear} from '../../services/gear.js';
+import {LOOKS, normalizeRunner} from '../../services/runner.js';
 import {buyCloudGear} from '../../services/cloudGear.js';
 import {linkedUser} from '../../services/offline.js';
 import {runnerModel} from '../viewModel.js';
@@ -91,7 +91,7 @@ export function gearSections(ctx, mode) {
 function itemsFor(slot, mode, runner) {
   const priced = gearIn(slot);
   if (mode === 'Shop') return priced;
-  return [...CLUB_RELAY.filter(g => g.slot === slot), ...priced].filter(g => runner.owned.includes(g.id));
+  return [...RANK_ITEMS.filter(g => g.slot === slot), ...priced].filter(g => runner.owned.includes(g.id));
 }
 
 /** One-tap outfit, or mix individual pieces in the six Locker sections. */
@@ -136,7 +136,7 @@ function openSection(ctx, mode, runner) {
     const owned = runner.owned.includes(g.id), on = shown === g.id;
     return tile({
       key: g.id, id: g.id, name: g.name, picture: art(runner, slot.id, g.id), active: on,
-      tier: g.rank ? 'Club Runner' : TIERS[g.tier].name,
+      tier: g.rank ? LOOKS.find(r => r.id === g.rank).name : TIERS[g.tier].name,
       note: owned ? on ? worn('Wearing') : 'Owned' : `${icon('coin', 14)} ${g.price}`
     });
   }).join('');
@@ -215,14 +215,23 @@ function editRunner(api, change) {
 
 const focus = id => document.getElementById(id)?.focus({preventScroll: true});
 
+function wearSet(set, api) {
+  if (!ownsSet(api.store.get().data.runner, set)) return;
+  leaveGear(api.ui);
+  editRunner(api, runner => {
+    for (const {slot, id} of set.items) runner.worn[slot] = id;
+  });
+  api.toast('Wearing ' + set.name);
+}
+
 export const actions = {
   wearRelay(_el, _event, api) {
-    if (!hasRelay(api.store.get().data.runner)) return;
-    leaveGear(api.ui);
-    editRunner(api, runner => {
-      for (const {slot, id} of CLUB_RELAY) runner.worn[slot] = id;
-    });
-    api.toast('Wearing Ember Relay');
+    wearSet(RANK_SETS[0], api);
+  },
+
+  wearRankSet(el, _event, api) {
+    const set = RANK_SETS.find(s => s.row === Number(el.dataset.row));
+    if (set) wearSet(set, api);
   },
 
   openGear(el, _event, api) {

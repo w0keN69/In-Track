@@ -23,6 +23,37 @@ export const noise = (...n) => {
 const BLUE = '#2F6BF0', CREAM = '#F5F0EB', GOLD = '#F5A623', TAN = '#B0763C', STEEL = '#8A8F9E';
 const YELLOW = '#FFD93C', RED = '#E8380D', GREEN = '#3BA55C', DARK = '#2A2C36', PURPLE = '#5B2FA8';
 const HATS = {
+  pacevisor: {
+    rows: [[-9,-10,7,'#132947'],[-8,-10,8,'#1FCEE3'],[-7,-10,8,'#98FBFF'],
+      [-6,-10,13,CREAM],[-5,-9,16,CREAM],[-4,7,16,'#007E98']],
+    dots: [[-4,-8,RED],[-3,-8,RED],[-4,-7,RED]]
+  },
+  headlamp: {
+    rows: [[-10,-10,8,DARK],[-9,-10,9,RED],[-8,-10,9,'#FFB02C'],[-7,-10,9,CREAM],
+      [-6,-10,9,DARK],[-13,4,9,DARK],[-12,3,10,DARK],[-11,3,10,GOLD],
+      [-10,3,10,CREAM],[-9,3,10,CREAM],[-8,3,10,YELLOW],[-7,3,10,GOLD],[-6,4,9,DARK]],
+    moving: k => [[10,-10,'#FFFFFF'],[12 + k % 2,-10,'#FFE058']]
+  },
+  suncrest: {
+    hidesHair: -6,
+    rows: Array.from({length: 13}, (_, i) => {
+      const span = 2 + Math.min(9, i * 2);
+      return [i - 17, -span, span - 1, i > 9 ? GOLD : '#AA240D'];
+    }),
+    paint: (x, y) => Math.hypot(x, y + 8) < 3 ? '#FFF2C3'
+      : Math.abs(x) % 5 <= (y + 17) / 4 ? '#FFBF2F' : '#FF5C16',
+    dots: [[-7,-16,GOLD],[7,-16,GOLD],[-1,-18,YELLOW],[0,-18,GOLD]]
+  },
+  victorywings: {
+    hidesHair: -5,
+    rows: [[-16,-5,3,GOLD],[-15,-7,5,GOLD],[-14,-8,7,DARK],[-13,-9,7,DARK],
+      ...Array.from({length: 8}, (_, i) => [i-12,-10,8,i > 5 ? RED : DARK]),
+      [-16,-15,-14,RED],[-15,-15,-12,RED],[-14,-14,-10,GOLD],[-13,-13,-8,RED],
+      [-12,-16,-6,GOLD],[-11,-15,-5,RED],[-10,-13,-4,GOLD],[-9,-12,-5,RED],
+      [-8,-10,-5,GOLD],[-7,-9,-6,CREAM]],
+    paint: (x, y) => x >= 0 && x <= 3 ? x === 1 ? YELLOW : GOLD : null,
+    dots: [[-7,-9,CREAM],[-6,-9,CREAM],[-7,-8,CREAM]]
+  },
   clubcap: {
     hidesHair: -5,
     rows: [
@@ -143,6 +174,27 @@ export function paintHat(id, fx, fy, k, put) {
 
 export function paintGlasses(id, fx, fy, k, put) {
   const row = (y, x0, x1, c) => { for (let x = x0; x <= x1; x++) put(fx + x, fy + y, tonesFor(c)[1], TAG.glasses); };
+  if (id === 'icerounds') {
+    row(-2,-7,7,'#98FBFF');
+    for (let y = -4; y <= 4; y++) {
+      const w = Math.round(Math.sqrt(18 - y*y));
+      row(y,4-w,4+w,'#132947');
+      if (w > 1) row(y,5-w,3+w,Math.abs(y) < 2 ? '#1FCEE3' : '#007E98');
+    }
+    row(-2,4,6,CREAM); row(-1,3,4,CREAM);
+  }
+  if (id === 'reflectors' || id === 'solarshield' || id === 'goldvector') {
+    const sun = id === 'solarshield', gold = id === 'goldvector';
+    row(-2,-7,9,gold ? DARK : GOLD);
+    row(-1,-6,1,RED);
+    for (let y = -1; y <= 3; y++) {
+      const left = (sun ? -2 : 0) + Math.max(0,y), right = 9 - Math.max(0,y-1);
+      row(y,left,right,gold ? DARK : sun ? '#AA240D' : '#FFB02C');
+      if (y < 3) row(y,left+1,right-1,gold ? '#FFBE18' : sun ? '#FF5C16' : '#84111F');
+    }
+    row(-1,5,7,CREAM); row(0,4,5,CREAM);
+    if (!sun && !gold) row(1,3,6,'#F44C11');
+  }
   if (id === 'emberpilots') {
     row(-2, -6, 8, GOLD); row(-1, -5, 0, '#7A1018');
     row(-1, 1, 8, '#FFBF45'); row(0, 1, 8, GOLD); row(1, 2, 7, GOLD); row(2, 3, 6, GOLD);
@@ -187,6 +239,26 @@ export function paintGlasses(id, fx, fy, k, put) {
 // ---------------------------------------------------------------------------
 
 const PATTERNS = {
+  bib42: (u, v, k, h) => {
+    const y = v - Math.round(h / 2), x = u - 5;
+    if (Math.abs(y) === 5) return '#1FCEE3';
+    if (x < 0 || x > 12 || Math.abs(y) > 4) return null;
+    const digits = ['10010011111','10010000001','11110011111','00010010000','00010011111'];
+    return digits[y + 2]?.[x - 1] === '1' ? '#132947' : '#FFF9EA';
+  },
+  nightstripes: (u, v, k, h) => {
+    const t = u + Math.round(v * .8) - Math.round(h * .77);
+    return t === 0 ? CREAM : t === 1 || t === 4 || t === 7 ? '#F44C11' : t > 0 && t < 8 ? '#84111F' : null;
+  },
+  goldv: (u, v, k, h) => {
+    const line = Math.abs(u - 11) + v - Math.round(h * .69);
+    return line === 0 ? CREAM : line === 3 || line < 0 ? '#FFBE18' : null;
+  },
+  sunburst: (u, v, k, h) => {
+    const x = u - 11, y = v - Math.round(h * .48), d = Math.hypot(x, y);
+    if (d > 6 && d < 10 && Math.abs(Math.sin(6 * Math.atan2(y, x))) < .33) return GOLD;
+    return d < 3 ? '#FFF2C3' : d < 5 ? '#FFBF2F' : d < 7 ? '#FF5C16' : null;
+  },
   clubsash: (u, v, k, h) => {
     const offset = Math.abs(u + v * 0.81 - h * 0.88);
     return offset <= 2 ? '#FFF3DC' : offset <= 3 ? '#FFBF45' : null;
@@ -214,6 +286,21 @@ export const kitPattern = id => PATTERNS[id] || null;
 // ---------------------------------------------------------------------------
 
 export function reshapeShoes(id, f, k) {
+  if (id === 'aquawaffle') {
+    paintShoe(f, (u,v) => u < .22 || Math.abs(u - .58 + v * .05) < .13 ? '#1FCEE3' : CREAM, () => '#132947');
+  }
+  if (id === 'duskfoam') {
+    paintShoe(f, (u,v) => u < .25 || v === 2 ? '#F44C11' : '#FFF6D9', () => '#FFB02C');
+    growSole(f, [tonesFor('#242538')]);
+  }
+  if (id === 'goldlaces') {
+    paintShoe(f, (u,v) => u < .2 || (u < .7 && v % 2 === 0) ? '#FFBE18' : '#433044', () => GOLD);
+    addCollar(f, 2, tonesFor('#433044'), tonesFor(GOLD));
+  }
+  if (id === 'solarair') {
+    paintShoe(f, (u,v) => u > .7 || v === 1 ? '#FFBF2F' : '#FF5C16', () => '#FFF2C3');
+    growSole(f, [tonesFor('#AA240D')]);
+  }
   if (id === 'relayhighs') {
     paintShoe(f, (u, v) => u < 0.27 || Math.abs(u - 0.51) + Math.abs(v - 2) * 0.09 < 0.17
       ? '#DC2D10' : u < 0.65 && v === 4 ? '#FFBF45' : '#FFF3DC', () => '#FFF3DC');

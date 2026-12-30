@@ -1,7 +1,7 @@
 // Keeps the runner the same on every device of a signed-in player: its look, the
 // gear it wears, its training and its best race. Stored in user_settings.runner
 // (supabase/2026-12-23_runner_sync.sql). Purchases come from cloudGear.js.
-// The permanent Ember Relay unlock is a separate, additive flag in the same JSON.
+// Permanent rank rewards use separate, additive flags in the same JSON.
 //
 // Each part (PARTS) is compared with the last sync (data.runnerBase), like habits in
 // services/contentSync.js: changed here goes to the account, otherwise the account's
@@ -16,7 +16,7 @@
 import {getClient} from './auth.js';
 import {textHash} from '../utils/hash.js';
 import {buildCost, normalizeRunner, grantRankGear} from './runner.js';
-import {grantRelay, hasRelay} from './gear.js';
+import {RANK_REWARDS} from './gear.js';
 
 /** The parts that are compared one by one, and where each lives in data.runner. */
 const PARTS = {
@@ -52,10 +52,11 @@ export function mergeRunner(base, mine, cloud) {
 
   // Union the free unlock before validating an outfit from another device.
   // Never import a purchase list from the editable settings column.
-  if (cloud?.clubRelay === true || hasRelay(own)) {
-    grantRelay(runner);
-    saved.clubRelay = prints.clubRelay = true;
-    if (cloud?.clubRelay !== true) pushed.push('clubRelay');
+  for (const {flag, has, grant} of RANK_REWARDS) {
+    if (cloud?.[flag] !== true && !has(own)) continue;
+    grant(runner);
+    saved[flag] = prints[flag] = true;
+    if (cloud?.[flag] !== true) pushed.push(flag);
   }
 
   for (const key of KEYS) {
@@ -98,7 +99,7 @@ export function runnerChanged(data, userId) {
   const base = baseFor(data, userId);
   if (!base) return true;
   const runner = normalizeRunner(data.runner);
-  return (hasRelay(runner) && !base.clubRelay)
+  return RANK_REWARDS.some(({flag, has}) => has(runner) && !base[flag])
     || distance(runner.best) > (Number(base.best) || 0)
     || KEYS.some(key => base[key] !== print(PARTS[key].read(runner)));
 }

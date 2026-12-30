@@ -29,6 +29,24 @@ const STAR = ['#FFFFFF', '#FFE27A', '#F9B8FF', '#FFE27A'];
 const RAINBOW = ['#E8380D', '#F58A1F', '#FFD93C', '#3BA55C', '#2F6BF0', '#8A4FD0'];
 
 const TRAILS = {
+  relayribbons(g, x, y, t, grow) {
+    const length = Math.ceil(62 * grow);
+    for (let d = length; d >= 0; d--) {
+      const wave = Math.sin(d * 0.11 - t * 8) * (3 + d * 0.09) * grow;
+      const h = d > length - 7 ? 1 : 2;
+      // Alternate the front strand at each crossing.
+      const first = Math.cos(d * 0.11 - t * 8) > 0 ? 0 : 1;
+      for (let layer = 0; layer < 2; layer++) {
+        if (layer === first) {
+          rect(g, x - d, y + wave, '#7A1018', 2, h + 2);
+          rect(g, x - d, y + wave, '#FF5026', 2, h);
+        } else {
+          rect(g, x - d, y - wave, '#FFB436', 2, h + 1);
+          rect(g, x - d, y - wave, '#FFF3DC', 2, h);
+        }
+      }
+    }
+  },
   bubbles(g, x, y, t, grow) {
     drift(20, 0.5, 40, x, y, t, grow, (i, p, bx, by) => {
       const r = Math.min(3, 1 + Math.round(p * (1 + i % 3))), side = r === 3 ? 3 : r * 2 - 1, from = (side - 1) / 2;

@@ -94,6 +94,9 @@ function settingsSummary(id, auth) {
 
 /** The Settings group on the main Profile page: one tappable row per sub-page. */
 function settingsList(auth) {
+  // Read the running page, which can be older than the worker in control.
+  const entry = globalThis.document?.querySelector?.('script[src^="ui/app.js?v="]');
+  const version = entry?.getAttribute('src').match(/[?]v=(\d+)/)?.[1];
   const rows = SETTINGS_PAGES.map(p => `
         <button type="button" class="row settings-row" data-action="openSettings" data-page="${esc(p.id)}">
           <span class="settings-icon" aria-hidden="true">${icon(p.icon, 20)}</span>
@@ -107,6 +110,14 @@ function settingsList(auth) {
     <section>
       <h2 class="group-title">Settings</h2>
       <div class="card flush settings-list">${rows}
+        <a class="row settings-row" href="./update.html" style="text-decoration:none;color:inherit">
+          <span class="settings-icon" aria-hidden="true">${icon('sync', 20)}</span>
+          <span class="row-main">
+            <span class="row-title">Check for updates</span>
+            <span class="row-sub">In-Track${version ? ' v' + version : ''}</span>
+          </span>
+          <span class="row-end" aria-hidden="true">${icon('chevron', 16)}</span>
+        </a>
       </div>
     </section>`;
 }

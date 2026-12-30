@@ -1,7 +1,7 @@
 // Keeps the runner the same on every device of a signed-in player: its look, the
 // gear it wears, its training and its best race. Stored in user_settings.runner
-// (supabase/2026-12-23_runner_sync.sql). What the player owns is not in here: that
-// is read from the purchases (services/cloudGear.js).
+// (supabase/2026-12-23_runner_sync.sql). Purchases come from cloudGear.js.
+// The permanent Ember Relay unlock is a separate, additive flag in the same JSON.
 //
 // Each part (PARTS) is compared with the last sync (data.runnerBase), like habits in
 // services/contentSync.js: changed here goes to the account, otherwise the account's
@@ -15,7 +15,8 @@
 
 import {getClient} from './auth.js';
 import {textHash} from '../utils/hash.js';
-import {buildCost, normalizeRunner} from './runner.js';
+import {buildCost, normalizeRunner, grantRankGear} from './runner.js';
+import {grantRelay, hasRelay} from './gear.js';
 
 /** The parts that are compared one by one, and where each lives in data.runner. */
 const PARTS = {
@@ -48,6 +49,14 @@ const baseFor = (data, userId) => data.runnerBase && data.runnerBase.user === us
 export function mergeRunner(base, mine, cloud) {
   const own = normalizeRunner(mine), runner = normalizeRunner(mine);
   const saved = {...cloud}, prints = {}, pushed = [];
+
+  // Union the free unlock before validating an outfit from another device.
+  // Never import a purchase list from the editable settings column.
+  if (cloud?.clubRelay === true || hasRelay(own)) {
+    grantRelay(runner);
+    saved.clubRelay = prints.clubRelay = true;
+    if (cloud?.clubRelay !== true) pushed.push('clubRelay');
+  }
 
   for (const key of KEYS) {
     const {read, write} = PARTS[key];
@@ -89,7 +98,8 @@ export function runnerChanged(data, userId) {
   const base = baseFor(data, userId);
   if (!base) return true;
   const runner = normalizeRunner(data.runner);
-  return distance(runner.best) > (Number(base.best) || 0)
+  return (hasRelay(runner) && !base.clubRelay)
+    || distance(runner.best) > (Number(base.best) || 0)
     || KEYS.some(key => base[key] !== print(PARTS[key].read(runner)));
 }
 
@@ -112,6 +122,7 @@ export async function syncRunner(session, store, connect = getClient) {
 
   // Nothing waits between reading the live data and changing it.
   const {data} = store.get(), before = stable(normalizeRunner(data.runner));
+  grantRankGear(data);
   const {runner, saved, base, pushed} = mergeRunner(baseFor(data, userId), data.runner, row.runner);
   data.runner = runner;
   // Parts still to be sent have no fingerprint until the account has them, so a failure is retried.

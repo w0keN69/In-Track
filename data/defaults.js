@@ -1,4 +1,4 @@
-import {defaultRunner,normalizeRunner} from '../services/runner.js';
+import {defaultRunner,normalizeRunner,grantRankGear} from '../services/runner.js';
 import {cleanDays} from '../services/schedule.js';
 import {cleanCoach} from '../services/coach.js';
 import {cleanQuests,emptyQuests} from '../services/quests.js';
@@ -84,6 +84,7 @@ export function normalizeData(raw){
   d.runnerBase=isMap(raw.runnerBase)&&typeof raw.runnerBase.user==='string'?raw.runnerBase:null;
   d.coach=cleanCoach(raw.coach);
   d.runner=normalizeRunner(raw.runner);
+  grantRankGear(d);
   d.selectedRoutine=d.routines[d.selectedRoutine]?d.selectedRoutine:Object.keys(d.routines)[0]||'Morning';
   return d;
 }

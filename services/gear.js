@@ -3,7 +3,7 @@
 // ui/runner/gearArt.js, buying through the account is in services/cloudGear.js.
 //
 // Saved in data.runner:
-//   owned  [id, ...]                     everything bought
+//   owned  [id, ...]                     purchased gear and permanent rank rewards
 //   worn   {shoes: id|null, kits, ...}   null = what the outfit itself has (your own look or a rank kit)
 //
 // Gear is for looks only: it never changes stats, XP or coins earned.
@@ -78,7 +78,27 @@ export const GEAR = [
 /** Items with a drawn picture of their own for the Shop tile. The rest are cut out of the runner. */
 export const PICTURES = {emberhigh: 'public/gear/ember-high.png'};
 
-export const gearItem = id => GEAR.find(g => g.id === id) || null;
+// Rank rewards never enter the priced inventory or the redemption flow.
+export const CLUB_RELAY = [
+  {id: 'relayhighs', slot: 'shoes', name: 'Relay Highs', dress: {
+    shoeColor: '#FFF3DC', soleColor: '#360E20', shoeStripe: true, shoeStripeColor: '#DC2D10', spikes: false
+  }},
+  {id: 'clubsash', slot: 'kits', name: 'Club Sash', dress: {
+    top: 'singlet', topColor: '#DC2D10', topDesign: 'plain', bottoms: 'race',
+    shortsColor: '#7A1018', waistColor: '#FFBF45', shortStripe: true, shortStripeColor: '#FF6438'
+  }},
+  {id: 'emberpilots', slot: 'glasses', name: 'Ember Pilots'},
+  {id: 'clubcap', slot: 'hats', name: 'Club Cap'},
+  {id: 'relayribbons', slot: 'trails', name: 'Relay Ribbons'},
+  {id: 'relaybaton', slot: 'holdables', name: 'Relay Baton'}
+].map(g => ({dress: {}, ...g, rank: 'club'}));
+
+export const hasRelay = runner => CLUB_RELAY.every(g => runner?.owned?.includes(g.id));
+export function grantRelay(runner) {
+  if (!hasRelay(runner)) runner.owned = cleanOwned([...(runner.owned || []), ...CLUB_RELAY.map(g => g.id)]);
+}
+
+export const gearItem = id => GEAR.find(g => g.id === id) || CLUB_RELAY.find(g => g.id === id) || null;
 export const gearIn = slot => GEAR.filter(g => g.slot === slot);
 export const slotInfo = slot => SLOTS.find(s => s.id === slot) || null;
 
@@ -103,7 +123,7 @@ export function cleanWorn(raw, owned) {
 /** Whether `id` can be bought with these coins: {ok, owned, short (coins missing)}. */
 export function canBuy(id, coins, owned) {
   const g = gearItem(id);
-  if (!g) return {ok: false, owned: false, short: 0};
+  if (!g || g.rank) return {ok: false, owned: !!g && owned.includes(id), short: 0};
   if (owned.includes(id)) return {ok: false, owned: true, short: 0};
   const short = Math.max(0, g.price - (Number(coins) || 0));
   return {ok: short === 0, owned: false, short};

@@ -33,7 +33,7 @@ import {spriteStyle} from '../runner/sprites.js';
 import {SCENE_W, SCENE_H} from '../runner/scene.js';
 import {localDateKey} from '../../utils/date.js';
 import {sharePicture} from '../share.js';
-import {gearStage, gearSections} from '../screens/shopGear.js';
+import {gearStage, gearSections, relayCard} from '../screens/shopGear.js';
 
 // ---------------------------------------------------------------------------
 // Shared pieces
@@ -326,6 +326,7 @@ export function locker(ctx) {
 
   return `
     ${stage}
+    ${relayCard(d.runner)}
     <h2 class="section-title shop-heading">Your gear</h2>
     ${gearSections(ctx, 'Locker')}
     <h2 class="section-title shop-heading">Runner rank</h2>

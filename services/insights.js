@@ -380,7 +380,7 @@ export function progressState(data, completed) {
 export function newMoments(before, after) {
   const list = [];
   if (after.rank > before.rank) {
-    list.push({kind: 'rank', title: 'New rank: ' + after.rankName, detail: 'A new kit is waiting for your runner.', look: after.rankId});
+    list.push({kind: 'rank', title: 'New rank: ' + after.rankName, detail: after.rankId === 'club' ? 'Six Ember Relay pieces are in your Locker.' : 'A new kit is waiting for your runner.', look: after.rankId});
   }
   if (after.stage > before.stage) {
     list.push({kind: 'body', title: 'New body: ' + BODY_STAGES[after.stage].name, detail: 'Your habits changed your runner.'});

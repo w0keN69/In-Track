@@ -93,12 +93,58 @@ export const CLUB_RELAY = [
   {id: 'relaybaton', slot: 'holdables', name: 'Relay Baton'}
 ].map(g => ({dress: {}, ...g, rank: 'club'}));
 
-export const hasRelay = runner => CLUB_RELAY.every(g => runner?.owned?.includes(g.id));
-export function grantRelay(runner) {
-  if (!hasRelay(runner)) runner.owned = cleanOwned([...(runner.owned || []), ...CLUB_RELAY.map(g => g.id)]);
+// The sprite row selects artwork only. Saved outfits always use stable gear IDs.
+function outfit(rank, name, row, pieces, [shoeColor, soleColor, shoeStripeColor, topColor, shortsColor, waistColor]) {
+  const dress = {
+    shoes: {shoeColor, soleColor, shoeStripeColor, shoeStripe: true, spikes: row === 0},
+    kits: {top: 'singlet', topColor, topDesign: 'plain', bottoms: 'race', shortsColor,
+      waistColor, shortStripe: true, shortStripeColor: shoeStripeColor}
+  };
+  const items = pieces.map(([id, title], index) => {
+    const slot = SLOTS[index].id;
+    return {id, name: title, slot, rank, dress: dress[slot] || {}};
+  });
+  return {rank, name, row, items};
 }
 
-export const gearItem = id => GEAR.find(g => g.id === id) || CLUB_RELAY.find(g => g.id === id) || null;
+export const RANK_SETS = [
+  {rank: 'club', name: 'Ember Relay', row: 1, items: CLUB_RELAY},
+  outfit('pro', 'Water Station', 0, [
+    ['aquawaffle', 'Aqua Waffle'], ['bib42', 'Bib 42'], ['icerounds', 'Ice Rounds'],
+    ['pacevisor', 'Pace Visor'], ['slipstream', 'Slipstream'], ['coolflask', 'Cool Flask']
+  ], ['#FFF9EA', '#132947', '#1FCEE3', '#007E98', '#132947', '#1FCEE3']),
+  outfit('pro', 'Night Pace', 3, [
+    ['duskfoam', 'Dusk Foam'], ['nightstripes', 'Night Stripes'], ['reflectors', 'Reflectors'],
+    ['headlamp', 'Headlamp'], ['splittimes', 'Split Times'], ['pacelight', 'Pace Light']
+  ], ['#FFF6D9', '#242538', '#F44C11', '#242538', '#242538', '#FFE058']),
+  outfit('blaze', 'Victory Gold', 4, [
+    ['goldlaces', 'Gold Laces'], ['goldv', 'Gold V'], ['goldvector', 'Gold Vector'],
+    ['victorywings', 'Victory Wings'], ['goldenfire', 'Golden Fire'], ['championcup', 'Champion Cup']
+  ], ['#433044', '#1A111B', '#FFBE18', '#1A111B', '#433044', '#FF4710']),
+  outfit('blaze', 'Solar Flare', 2, [
+    ['solarair', 'Solar Air'], ['sunburst', 'Sunburst'], ['solarshield', 'Solar Shield'],
+    ['suncrest', 'Sun Crest'], ['solarorbit', 'Solar Orbit'], ['suntorch', 'Sun Torch']
+  ], ['#FF5C16', '#6E0A17', '#FFBF2F', '#6E0A17', '#6E0A17', '#FF5C16'])
+];
+
+export const RANK_ITEMS = RANK_SETS.flatMap(s => s.items);
+export const ownsSet = (runner, set) => set.items.every(g => runner?.owned?.includes(g.id));
+export const wearsSet = (runner, set) => set.items.every(g => runner?.worn?.[g.slot] === g.id);
+export const hasRelay = runner => ownsSet(runner, RANK_SETS[0]);
+
+// Permanent, additive flags in the existing runner JSON. Never sync paid inventory here.
+export const RANK_REWARDS = Object.entries({club: 'clubRelay', pro: 'marathonSets', blaze: 'ironManSets'})
+  .map(([rank, flag]) => {
+    const sets = RANK_SETS.filter(s => s.rank === rank);
+    const has = runner => sets.every(s => ownsSet(runner, s));
+    const grant = runner => {
+      if (!has(runner)) runner.owned = cleanOwned([...(runner.owned || []), ...sets.flatMap(s => s.items.map(g => g.id))]);
+    };
+    return {rank, flag, has, grant};
+  });
+export const grantRelay = RANK_REWARDS[0].grant;
+
+export const gearItem = id => GEAR.find(g => g.id === id) || RANK_ITEMS.find(g => g.id === id) || null;
 export const gearIn = slot => GEAR.filter(g => g.slot === slot);
 export const slotInfo = slot => SLOTS.find(s => s.id === slot) || null;
 

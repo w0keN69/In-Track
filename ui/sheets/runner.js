@@ -20,7 +20,7 @@
 // Nothing here changes XP or coins. Training points come from
 // services/runner.js (rule approved by Tiaan on 2026-12-18).
 
-import {runnerModel, playerModel} from '../viewModel.js';
+import {runnerModel} from '../viewModel.js';
 import {esc, plural, shortNumber} from '../helpers.js';
 import {icon} from '../icons.js';
 import {
@@ -29,7 +29,7 @@ import {
 } from '../../services/runner.js';
 import {SPRINTS, RATINGS, meterZones} from '../../services/sprint.js';
 import {raceState, resetRace, startRace, skipRace, tapSprint, celebrateFinish} from '../runner/race.js';
-import {spriteStyle} from '../runner/sprites.js';
+import {rankCards} from '../runner/rankCards.js';
 import {SCENE_W, SCENE_H} from '../runner/scene.js';
 import {localDateKey} from '../../utils/date.js';
 import {sharePicture} from '../share.js';
@@ -279,32 +279,7 @@ export function locker(ctx) {
 
   const d = ctx.s.data;
   const m = runnerModel(d, ctx.s.completed);
-  const level = playerModel(d).level;
   const rank = rankModel(d);
-
-  // Rank ladder: one tile per rank, lowest first. Reached ranks can be worn.
-  const tiles = rank.ranks.map((r, i) => {
-    const worn = r.id === m.look;
-    const isCurrent = i === rank.index;
-    const button = worn
-      ? `<span class="pill-btn solid" aria-current="true">${icon('check', 16)} Wearing</span>`
-      : r.unlocked
-        ? `<button type="button" class="pill-btn" data-action="equipLook" data-look="${r.id}">Wear kit</button>`
-        : `<span class="pill-btn locked">${icon('lock', 14)} ${esc(r.how)}</span>`;
-    const tag = isCurrent ? '<span class="rank-tag current">Your rank</span>'
-      : r.unlocked ? '<span class="rank-tag">Reached</span>' : '';
-    return `
-      <div class="card look-tile${r.unlocked ? '' : ' is-locked'}${worn ? ' is-worn' : ''}">
-        <div class="look-art">
-          <span class="look-sprite" style="${spriteStyle(r.id, m.stage, 0)}" aria-hidden="true"></span>
-          <span class="rank-num">Rank ${r.number}</span>
-        </div>
-        <p class="look-name">${esc(r.name)}</p>
-        ${tag}
-        <p class="look-note muted">${esc(r.note)}</p>
-        ${button}
-      </div>`;
-  }).join('');
 
   // Highlight card: current rank and the road to the next one.
   const n = rank.next;
@@ -330,9 +305,9 @@ export function locker(ctx) {
     <h2 class="section-title shop-heading">Your gear</h2>
     ${gearSections(ctx, 'Locker')}
     <h2 class="section-title shop-heading">Runner rank</h2>
-    <p class="muted locker-intro">Rank up as you level, from Rookie to Iron Man. Every rank unlocks its kit for your runner. Your body gets more defined as you train.</p>
+    <p class="muted locker-intro">Tap a runner to preview its kit. Wear a full set or mix pieces in Your gear.</p>
     ${progress}
-    <div class="look-grid">${tiles}</div>`;
+    ${rankCards(ctx.ui, d.runner, rank, m)}`;
 }
 
 // ---------------------------------------------------------------------------

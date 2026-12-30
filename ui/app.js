@@ -103,6 +103,7 @@ import * as creatorSheets from './sheets/creator.js';
 import * as passwordSheets from './sheets/password.js';
 import {moment} from './sheets/moment.js';
 import {habitQuest} from './sheets/habitQuest.js';
+import {rankDetail, mountRankCards, actions as rankActions} from './runner/rankCards.js';
 import {mountScenes} from './runner/scene.js';
 import {setCharacter, setPreview} from './runner/sprites.js';
 import {loadParts, playerPortrait} from './runner/avatar.js';
@@ -176,6 +177,7 @@ const sheets = {
   notes: notesSheets.notes,
   race: runnerSheets.race,
   train: runnerSheets.train,
+  rankDetail,
   creator: creatorSheets.creator,
   newPassword: passwordSheets.newPassword,
   moment,
@@ -233,7 +235,7 @@ function mergeActions(...sources) {
 const actions = mergeActions(
   coreActions,
   todayScreen.actions, progressScreen.actions, questsScreen.actions, shopScreen.actions, profileScreen.actions,
-  habitSheets.actions, focusSheets.actions, notesSheets.actions, runnerSheets.actions,
+  habitSheets.actions, focusSheets.actions, notesSheets.actions, runnerSheets.actions, rankActions,
   creatorSheets.actions, passwordSheets.actions
 );
 
@@ -271,6 +273,7 @@ export function render() {
   document.body.classList.toggle('sheet-open', !!ui.sheet);
   labelSheet();
   restoreView(kept, {opening, sameSheet});
+  mountRankCards(appRoot);
   mountScenes(); // start / keep the runner animation on any stadium canvas now on the page
 }
 

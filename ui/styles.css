@@ -2501,24 +2501,12 @@ html[data-theme="blaze"] .tab.home.active .tab-glyph { color: var(--base); }
 .look-art {
   position: relative;
   width: 100%;
-  height: 96px;
+  padding: 0;
   overflow: hidden;
   margin-bottom: 4px;
   border-radius: var(--r-sm);
   background: linear-gradient(#5A0C08 0 62%, #B8320F 62%);
 }
-/* One 140 x 96 sprite cell, centred on the runner's body. */
-.look-sprite {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  width: 140px;
-  height: 96px;
-  margin-left: -90px;
-  background-repeat: no-repeat;
-  image-rendering: pixelated;
-}
-.look-tile.is-locked .look-sprite { filter: brightness(.25) saturate(0); }
 .look-name { font-weight: 800; }
 .look-note { flex: 1; font-size: 13px; }
 .look-tile .pill-btn { margin-top: 6px; height: 32px; padding: 0 12px; font-size: 13px; }
@@ -3230,7 +3218,7 @@ html[data-theme="dark-purple"] {
 .rank-num {
   position: absolute;
   top: 6px;
-  left: 6px;
+  right: 6px;
   padding: 2px 8px;
   border-radius: var(--r-pill);
   background: rgba(0, 0, 0, .55);
@@ -3717,3 +3705,45 @@ html.lite[data-theme="glow"] body::after { display: none; }
   .gear-zoom { justify-content: center; gap: 0; width: 44px; padding: 0; font-size: 0; }   /* icon only: the picture is small here */
   .gear-tile, .gear-head { scroll-margin-top: 180px; }
 }
+
+/* Locker models use the same palette and controls across all app themes. */
+.rank-toolbar, .rank-modes, .rank-flip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.rank-toolbar { margin: 8px 0; font-weight: 700; }
+.rank-modes { border-radius: var(--r-pill); background: var(--track); padding: 3px; }
+.rank-modes button {
+  border-radius: inherit;
+  padding: 0 14px;
+  min-height: 38px;
+  flex: 1;
+  font-weight: 700;
+  font-size: 14px;
+}
+.rank-modes button[aria-pressed="true"] { background: var(--accent-fill); color: white; }
+html[data-theme="blaze"] .rank-modes button[aria-pressed="true"] { color: var(--base); }
+.rank-flip {
+  width: 100%;
+  background: var(--track);
+  padding: 6px 10px;
+  min-height: 40px;
+  border-radius: var(--r-sm);
+  font-weight: 700;
+  font-size: 13px;
+}
+.rank-flip span { font-size: 18px; }
+.rank-base { font-size: 13px; font-weight: 700; min-height: 36px; display: flex; align-items: center; }
+button.rank-base { color: var(--accent-ink); text-decoration: underline; }
+.rank-detail { display: grid; gap: 10px; }
+.rank-detail .rank-toolbar { margin: 0; }
+.rank-detail select { width: auto; }
+.rank-detail .pill-btn { justify-content: center; white-space: normal; height: auto; min-height: 44px; }
+.rank-pieces { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
+.rank-piece { display: flex; gap: 6px; align-items: center; font-size: 12px; font-weight: 700; }
+.rank-piece small { display: block; font-weight: 500; }
+.rank-piece canvas { width: 42px; border-radius: 10px; background: #241E30; image-rendering: pixelated; }
+.rank-expand { position: absolute; left: 5px; top: 5px; border-radius: 50%; background: #10091abb; color: white; display: grid; padding: 4px; }
+canvas[data-rank-row] { width: 100%; display: block; image-rendering: pixelated; border-radius: var(--r-sm); }

@@ -54,6 +54,8 @@ test('install checks both entry points, serves the update page offline and prese
   assert.equal(await (await sw.fetch('./?go=race')).text(), index);
   assert.equal(await (await sw.fetch('./ui/app.js?v=' + version)).text(), read('ui/app.js'));
   assert.equal(await (await sw.fetch('./ui/runner/straight.js')).text(), read('ui/runner/straight.js'));
+  assert.equal(await (await sw.fetch('./ui/runner/rankCards.js')).text(), read('ui/runner/rankCards.js'));
+  assert.ok(sw.paths.has('https://example.org/In-Track/public/runner/showcase.webp'));
   assert.ok(![...sw.paths.keys()].some(url => url.endsWith('/sw.js')));
 });
 

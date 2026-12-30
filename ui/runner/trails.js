@@ -29,6 +29,45 @@ const STAR = ['#FFFFFF', '#FFE27A', '#F9B8FF', '#FFE27A'];
 const RAINBOW = ['#E8380D', '#F58A1F', '#FFD93C', '#3BA55C', '#2F6BF0', '#8A4FD0'];
 
 const TRAILS = {
+  slipstream(g, x, y, t, grow) {
+    for (let i = 83; i >= 0; i--) {
+      const u = i / 83, dx = x - i * grow;
+      const v = Math.sin(i * .13 - t * 9) * u * 8;
+      const wave = y + (v + Math.sin(i * .23 - t * 9) * 3) * grow;
+      rect(g, dx, wave, '#132947', 2, Math.round(8 - 7*u));
+      rect(g, dx, wave - 2, '#1FCEE3', 2, Math.round(6 - 4*u));
+      rect(g, dx, wave - 2, '#FFF9EA', 2);
+      if (i % 4 === 0) rect(g, dx, y + v + 8, '#98FBFF', 1, 2);
+    }
+  },
+  splittimes(g, x, y, t, grow) {
+    for (let j = 0; j < 8; j++) {
+      const dx = x - (j * 17 + t * 110) % 78 * grow, dy = y + (j * 4 - 14) * grow;
+      rect(g, dx - 15 * grow, dy, j % 2 ? '#FFB02C' : '#F44C11', Math.ceil(14 * grow), 2);
+      rect(g, dx - 3 * grow, dy, '#FFF6D9', 4, 2);
+    }
+  },
+  solarorbit(g, x, y, t, grow) {
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 84; i++) {
+      const dy = Math.sin(t * 9 + i * .09 + j * 2.095) * (3 + i * .105);
+      const px = x - i * grow, py = y + dy * grow;
+      rect(g, px, py, ['#FF9C16', '#FF5C16', '#FFBF2F'][j], 2, 2);
+      if ((i + Math.floor(t * 28) + j * 7) % 24 === 0) {
+        rect(g, px, py - 2, '#FFF2C3', 1, 5);
+        rect(g, px - 2, py, '#FFF2C3', 5);
+      }
+    }
+  },
+  goldenfire(g, x, y, t, grow) {
+    for (let i = 83; i >= 0; i--) for (let r = -1; r <= 1; r++) {
+      const u = i / 83, px = x - i * grow;
+      const h = Math.round((.65 + .35 * Math.sin(i * .3 - t * 9 + r)) * (1-u) * 7);
+      const py = y + (Math.sin(i * .13 - t * 9) * u * 8 + r * (4 + u * 9) + Math.sin(i * .23 - t * 9 + 2*r) * 3) * grow;
+      rect(g, px, py - h/2, '#FF4710', 2, 1 + h);
+      if (h > 1) rect(g, px, py, '#FFBE18', 2, 1 + Math.round(h/2));
+      if (h > 3) rect(g, px, py, h > 4 ? '#FFF9DE' : '#FFE876', 2, 2);
+    }
+  },
   relayribbons(g, x, y, t, grow) {
     const length = Math.ceil(62 * grow);
     for (let d = length; d >= 0; d--) {

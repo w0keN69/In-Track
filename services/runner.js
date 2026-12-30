@@ -18,7 +18,7 @@
 import {levelFromXp, xpAtLevel, isFullDay} from './game.js';
 import {localDateKey} from '../utils/date.js';
 import {normalizeAvatar} from './avatar.js';
-import {cleanOwned, cleanWorn, noGear, hasRelay, grantRelay} from './gear.js';
+import {cleanOwned, cleanWorn, noGear, RANK_REWARDS} from './gear.js';
 import {sprintBoost, cleanSprints} from './sprint.js';
 
 // ---------------------------------------------------------------------------
@@ -205,7 +205,11 @@ export function rankModel(data) {
 /** The highest rank counts even when the streak route skips lower levels.
  * Award once, independently of the look being worn. Never revoke on an undo. */
 export function grantRankGear(data) {
-  if (data.runner && !hasRelay(data.runner) && rankModel(data).index >= 1) grantRelay(data.runner);
+  if (!data.runner || RANK_REWARDS.every(r => r.has(data.runner))) return;
+  const {ranks, index} = rankModel(data);
+  for (const reward of RANK_REWARDS) {
+    if (ranks.some((r, i) => i <= index && r.id === reward.rank)) reward.grant(data.runner);
+  }
 }
 
 /** The look to draw: the chosen one if it is still unlocked, else Rookie. */

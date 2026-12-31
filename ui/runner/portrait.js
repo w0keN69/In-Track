@@ -299,16 +299,47 @@ function frontHair({dot,line,oval,row,poly},style,h,cap) {
     }
     return;
   }
-  if (style==='mohawk' || style==='spiky') {
-    const narrow = style==='mohawk';
-    for (const s of sides) for (let i=narrow?1:3;i>=0;i--) {
-      if (i===0 && s===1) continue;
-      const x=s*i*5, y=-26+i*3, tip=x+s*(i+2);
-      poly(edge,x-5,y+11,tip,y,x+5,y+11,x,-7);
-      poly(base,x-3,y+10,tip,y+3,x+3,y+11,x,-9);
-      line(lit,tip,y+3,x-1,y+9,x,-11);
-      dot(glint,tip,y+4);
-    }
+  // Each cut has one continuous root shadow. The coloured locks overlap
+  // inside that silhouette, leaving no skin between the bases of the tips.
+  if (style==='spiky') {
+    poly(edge, -13,-1, -15,-7, -18,-11, -14,-10, -17,-17, -11,-14,
+      -12,-21, -6,-17, -6,-24, -1,-20, 4,-26, 5,-19, 12,-23, 10,-16,
+      17,-18, 14,-12, 18,-12, 14,-7, 13,-2, 11,-5, 10,-9, 6,-10,
+      4,-8, 2,-10, -1,-7, -2,-10, -7,-8, -6,-10, -11,-8, -11,-5);
+    poly(dark, -13,-5, -15,-10, -12,-8, -15,-15, -9,-12, -10,-19,
+      -4,-15, -5,-22, 0,-18, 3,-23, 4,-17, 10,-21, 8,-14, 15,-16,
+      12,-10, 16,-11, 13,-7, 12,-5, 11,-10, 7,-12, 4,-10, 2,-12,
+      0,-10, -2,-12, -8,-10, -10,-10);
+    poly(base,-15,-15,-10,-13,-8,-10,-12,-11);
+    poly(base,-10,-19,-5,-16,-3,-12,-7,-14,-6,-11,-9,-14);
+    poly(base,-5,-22,0,-18,2,-15,-1,-11,-1,-15,-4,-17);
+    poly(base,3,-23,4,-17,1,-14,0,-18);
+    poly(base,10,-21,8,-15,4,-11,5,-15,1,-11,4,-17);
+    poly(base,14,-16,12,-12,9,-10,10,-13,7,-12,9,-15);
+    line(lit,-14,-14,-11,-13,-10,-12);
+    line(lit,-10,-18,-7,-15,-6,-14);
+    line(lit,-4,-20,-2,-18,-1,-15);
+    line(lit,3,-22,1,-18,1,-17);
+    line(lit,9,-20,6,-17,5,-15);
+    line(lit,13,-15,11,-14);
+    line(glint,-8,-16,-7,-15);
+    dot(glint,-3,-19); dot(glint,2,-20); dot(glint,7,-18);
+    return;
+  }
+  if (style==='mohawk') {
+    // A narrow centre strip follows the crown down to a tapered hairline.
+    // Both sides of the head stay shaved.
+    poly(edge, -4,-12, -5,-20, -3,-18, -3,-24, -1,-22, 2,-27,
+      3,-20, 5,-22, 5,-16, 4,-12, 3,-10, 1,-9, 0,-8, -3,-10);
+    poly(dark, -3,-12, -4,-18, -2,-15, -2,-22, 0,-19, 1,-24,
+      2,-17, 4,-20, 3,-12, 0,-9);
+    poly(base,-3,-16,-1,-13,-2,-21,0,-18,1,-24,2,-16,4,-19,2,-13,0,-11);
+    line(lit,-2,-20,-1,-17,-1,-15);
+    line(lit,1,-23,0,-19,0,-16);
+    line(lit,3,-17,1,-14);
+    line(glint,1,-22,1,-20);
+    line(dark,-3,-15,-1,-12);
+    line(dark,2,-16,0,-13,0,-11);
     return;
   }
   if (['middle','long','bob'].includes(style)) {

@@ -143,3 +143,37 @@ test('the offline installer includes both views and the versioned entry points a
     assert.ok(sw.includes("'./"+path+"'"),path);
   }
 });
+
+test('Spiky and Mohawk have continuous roots on the forehead and around the running head', () => {
+  const hair = layer('hair'), head = layer('head');
+  for (const style of ['spiky','mohawk']) {
+    for (const {id:face} of FACE_SHAPES) for (const stage of BODY_STAGES.keys()) {
+      // Isolate the visible hair by recolouring it with brows and beard off.
+      const draw = hairColor => portraitPixels({...hero,face,hair:style,hairColor,brows:'none'},stage);
+      const dark = draw('#000000'), light = draw('#FFFFFF');
+      const root = (x,y) => {
+        const mid = (SIZE-1)/2, i = 4*((mid+y)*SIZE+mid+x);
+        return dark[i] !== light[i];
+      };
+      const halfWidth = style === 'spiky' ? 11 : 3;
+      for (let y=-16;y<=-11;y++) for (let x=-halfWidth;x<=halfWidth;x++) {
+        assert.ok(root(x,y), style+' gap at '+[x,y]);
+      }
+      for (const side of [-1,1]) {
+        assert.equal(root(side*12,-5),style==='spiky','Spiky covers the temples, Mohawk leaves them shaved');
+      }
+    }
+    for (let k=0;k<6;k++) {
+      const locks = hair(style,k);
+      const covers = (x,y) => locks.some(([u,v]) => u===x && v===y);
+      for (const {id:face} of FACE_SHAPES) for (const soft of [0,1]) {
+        const scalp = head(face+'-soft'+soft,k);
+        for (let x=-5;x<=4;x++) {
+          const top = Math.min(...scalp.filter(([u]) => u===x).map(([,y]) => y));
+          assert.ok(covers(x,top) && covers(x,top+1),style+' misses '+face+' on frame '+k+' at '+x);
+        }
+      }
+      if (style==='mohawk') for (let y=-5;y<=3;y++) assert.ok(covers(-8,y),'nape gap at '+y);
+    }
+  }
+});

@@ -161,6 +161,29 @@ function hair(p, style, frame) {
     }
     return;
   }
+  if (style === 'mullet') {
+    // The top and the taper stay fixed. Only the back flicks with the stride.
+    const end = 9 + lift;
+    poly(edge,-8,-6,-10,-2,-10,1,-14,3+lift,-12,4+lift,
+      -17,end-2,-14,end-2,-18,end+1,-13,end,-13,end+2,
+      -9,8,-7,5,-6,2,-5,-4);
+    poly(deep,-8,-4,-9,1,-12,3+lift,-10,3+lift,-15,end-3,
+      -12,end-3,-16,end,-12,end-1,-12,end,-9,7,-7,3,-6,-2);
+    line(base,-8,-3,-8,2,-10,4,-14,end-2);
+    line(light,-9,1,-11,3+lift);
+    line(base,-7,3,-9,6,-13,end);
+    line(light,-10,6,-12,end-1);
+    poly(edge,-8,0,-9,-3,-11,-5,-9,-6,-11,-9,-7,-9,-7,-11,
+      -3,-10,1,-12,1,-11,6,-10,8,-7,7,-4,5,-6,3,-4,2,-5,
+      -1,-4,-3,-2,-5,-3,-7,-2);
+    poly(base,-8,-3,-8,-6,-9,-8,-5,-7,-6,-10,-3,-9,
+      0,-11,0,-9,5,-9,7,-7,4,-7,5,-6,1,-7,-2,-5,-5,-5);
+    line(light,-8,-7,-5,-8,-3,-7,1,-9,4,-9);
+    line(high,-6,-8,-4,-8);
+    line(light,-1,-6,2,-8,5,-7);
+    line(deep,-8,-4,-6,-5,-3,-5);
+    return;
+  }
   if (style === 'mohawk') {
     // Carry the crest around the back of the head into the nape.
     poly(edge,-8,5,-11,2,-10,1,-13,-1,-11,-2,-15,-6,-11,-6,

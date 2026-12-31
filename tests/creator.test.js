@@ -90,7 +90,7 @@ test('all six frames contain the chosen head and hair, with moving ends and stab
     }
     for (const style of ['buzz','middle','waves','fringe']) assert.deepEqual(hair(style,k),hair(style,0));
   }
-  for (const style of ['locs','braids','long','lowtail','puffs']) {
+  for (const style of ['locs','braids','long','lowtail','puffs','mullet']) {
     assert.notDeepEqual(hair(style,1),hair(style,4));
     assert.deepEqual(hair(style,1).filter(([x]) => x>=0),hair(style,4).filter(([x]) => x>=0));
   }
@@ -98,7 +98,7 @@ test('all six frames contain the chosen head and hair, with moving ends and stab
 
 test('old hair IDs, colour choices and new features round-trip in runner sync', () => {
   for (const hair of ['short','lowtail','buzz','swept','spiky','mohawk','afro','bun','puffs','bob','long','locs','bald',
-    'middle','fringe','waves','braids','coils']) {
+    'middle','fringe','waves','braids','coils','mullet']) {
     const avatar = {...hero,hair,face:'square',brows:'arch',eyes:'almond',mouth:'smirk',nose:'broad',hairColor:'#B033D1'};
     assert.deepEqual(normalizeAvatar(avatar),avatar);
     const upload = mergeRunner(null,{avatar},null);
@@ -176,4 +176,27 @@ test('Spiky and Mohawk have continuous roots on the forehead and around the runn
       if (style==='mohawk') for (let y=-5;y<=3;y++) assert.ok(covers(-8,y),'nape gap at '+y);
     }
   }
+});
+
+test('Mullet has a short fringe, visible locks below each ear and a moving back', () => {
+  const draw = hairColor => portraitPixels({...hero,hair:'mullet',hairColor,headwear:'none'},2);
+  const dark = draw('#000000'), light = draw('#FFFFFF');
+  const tinted = (x,y) => {
+    const mid = (SIZE-1)/2, i = 4*((mid+y)*SIZE+mid+x);
+    return dark[i]!==light[i];
+  };
+  assert.ok(tinted(0,-11));
+  for (const side of [-1,1]) {
+    assert.ok(!tinted(15*side,2), 'ear should be visible');
+    assert.ok(tinted(13*side,14), 'missing layered ends');
+  }
+  const hair = layer('hair');
+  const ends = new Set();
+  for (let k=0;k<6;k++) {
+    const points = hair('mullet',k);
+    assert.deepEqual(points.filter(([,y]) => y<0),hair('mullet',0).filter(([,y]) => y<0));
+    assert.ok(points.some(([x,y]) => x===-8 && y===1), 'disconnected nape');
+    ends.add(Math.max(...points.filter(([x]) => x<=-14).map(([,y]) => y)));
+  }
+  assert.ok(ends.size>=3);
 });

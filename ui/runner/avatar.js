@@ -441,6 +441,7 @@ export function characterThumb(avatar, {look = 'rookie', stage = 2, frame = 0, c
     puffs: [fx-29, fy-21, 42, 42],
     locs: [fx-25, fy-20, 38, 38],
     lowtail: [fx-22, fy-19, 36, 36],
+    mullet: [fx-21, fy-19, 36, 36],
     braids: [fx-21, fy-19, 36, 36]
   }[a.hair] || [fx-18, fy-19, 34, 34];
   const box = crop === 'head' ? closeUp : crop === 'kit' ? [28, 26, 40, 40] : [0, 0, CELL, CELL];

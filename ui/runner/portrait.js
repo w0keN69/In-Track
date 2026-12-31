@@ -198,6 +198,18 @@ function backHair({oval,poly,line},style,h,cap) {
     line(dark,14,y+3,17,y+8,18,y+14,21,y+17);
     line(glint,17,y+3,19,y+6);
   }
+  if (style==='mullet') {
+    // Feathered ends flare out below the ears, behind the neck and shoulders.
+    for (const s of sides) {
+      poly(edge,s*6,-4,s*13,-4,s*15,4,s*14,7,s*18,10,s*15,10,
+        s*16,14,s*20,17,s*15,17,s*16,20,s*11,18,s*10,21,s*6,17);
+      poly(dark,s*8,0,s*13,2,s*13,7,s*16,9,s*13,9,s*15,15,
+        s*18,16,s*14,16,s*14,18,s*10,16,s*9,19,s*7,14);
+      poly(base,s*12,5,s*13,10,s*16,16,s*12,14,s*12,16,s*10,13);
+      line(lit,s*12,9,s*13,12,s*15,15);
+      line(base,s*9,13,s*9,15,s*11,17);
+    }
+  }
   if (['bob','long','middle','locs','braids'].includes(style)) {
     const end = style==='bob' ? 13 : style==='middle' ? 6 : style==='long' ? 28 : 21;
     for (const s of sides) {
@@ -214,7 +226,7 @@ function frontHair({dot,line,oval,row,poly},style,h,cap) {
   const close = ['buzz','waves','braids'].includes(style);
   // The hairline stays above the eyes even on the longest fringe.
   const hairline = [4,7,9,10,11,12,13,14,14,14,14,14,14,14,14,14,14,14,14];
-  if (style!=='mohawk') {
+  if (style!=='mohawk' && style!=='mullet') {
     for (let y=-18;y<=0;y++) {
       const w = hairline[y+18];
       const gap = y<=-10 ? -1 : y<-7 ? 9 : y<-3 ? 11 : 12;
@@ -301,6 +313,25 @@ function frontHair({dot,line,oval,row,poly},style,h,cap) {
   }
   // Each cut has one continuous root shadow. The coloured locks overlap
   // inside that silhouette, leaving no skin between the bases of the tips.
+  if (style==='mullet') {
+    // Short, broken fringe and a taper above the ear.
+    poly(edge,-13,-3,-14,-8,-16,-12,-13,-12,-15,-16,-10,-16,
+      -11,-19,-6,-18,0,-22,1,-20,8,-21,7,-19,13,-17,15,-12,
+      13,-6,12,-3,10,-9,7,-8,6,-10,3,-7,2,-10,-3,-8,-2,-10,
+      -8,-7,-7,-10,-11,-8);
+    poly(dark,-13,-6,-13,-10,-14,-11,-11,-11,-13,-15,-8,-15,-9,-18,
+      -6,-17,-1,-20,0,-18,6,-20,5,-18,12,-16,14,-12,12,-6,
+      11,-11,7,-10,6,-12,3,-9,3,-12,-1,-10,0,-12,-6,-9,-5,-12,-11,-10);
+    poly(base,-12,-14,-7,-14,-8,-17,-4,-16,-1,-19,1,-17,
+      6,-19,4,-16,10,-16,12,-13,7,-14,10,-11,5,-13,4,-11,
+      3,-14,-3,-11,-2,-14,-8,-11,-7,-13,-10,-12);
+    line(lit,-10,-14,-7,-15,-4,-14,1,-17,4,-17);
+    line(lit,-1,-13,3,-15,6,-14);
+    line(lit,9,-15,12,-13);
+    line(glint,-7,-15,-5,-14);
+    line(glint,-2,-15,0,-16);
+    return;
+  }
   if (style==='spiky') {
     poly(edge, -13,-1, -15,-7, -18,-11, -14,-10, -17,-17, -11,-14,
       -12,-21, -6,-17, -6,-24, -1,-20, 4,-26, 5,-19, 12,-23, 10,-16,

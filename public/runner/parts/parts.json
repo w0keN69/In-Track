@@ -478,12 +478,13 @@
     "swept": 9,
     "spiky": 10,
     "mohawk": 11,
-    "lowtail": 12,
-    "puffs": 13,
-    "bun": 14,
-    "bob": 15,
-    "long": 16,
-    "bald": 17
+    "mullet": 12,
+    "lowtail": 13,
+    "puffs": 14,
+    "bun": 15,
+    "bob": 16,
+    "long": 17,
+    "bald": 18
    }
   },
   "headwear": {
@@ -545,6 +546,7 @@
   "swept",
   "spiky",
   "mohawk",
+  "mullet",
   "lowtail",
   "puffs",
   "bun",

@@ -53,6 +53,7 @@ export const HAIR_STYLES = [
   {id: 'fringe', name: 'Fringe'}, {id: 'locs', name: 'Locs'}, {id: 'braids', name: 'Braids'},
   {id: 'coils', name: 'Coils'}, {id: 'afro', name: 'Afro'}, {id: 'short', name: 'Short'},
   {id: 'swept', name: 'Swept'}, {id: 'spiky', name: 'Spiky'}, {id: 'mohawk', name: 'Mohawk'},
+  {id: 'mullet', name: 'Mullet'},
   {id: 'lowtail', name: 'Low tail'}, {id: 'puffs', name: 'Ponytail'}, {id: 'bun', name: 'Top bun'},
   {id: 'bob', name: 'Bob'}, {id: 'long', name: 'Long'}, {id: 'bald', name: 'Bald'}
 ];

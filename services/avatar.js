@@ -32,16 +32,16 @@ export const FACE_SHAPES = [
 ];
 export const EYES = [
   {id: 'focused', name: 'Focused'}, {id: 'wide', name: 'Wide'}, {id: 'happy', name: 'Happy'},
-  {id: 'calm', name: 'Calm'}, {id: 'lashes', name: 'Lashes'}
+  {id: 'calm', name: 'Calm'}, {id: 'lashes', name: 'Lashes'}, {id: 'almond', name: 'Almond'}
 ];
 export const BROWS = [
   {id: 'focused', name: 'Focused'}, {id: 'flat', name: 'Flat'}, {id: 'raised', name: 'Raised'},
-  {id: 'thick', name: 'Thick'}, {id: 'none', name: 'None'}
+  {id: 'thick', name: 'Thick'}, {id: 'arch', name: 'Arched'}, {id: 'none', name: 'None'}
 ];
-export const NOSES = [{id: 'small', name: 'Small'}, {id: 'button', name: 'Button'}, {id: 'pointed', name: 'Pointed'}];
+export const NOSES = [{id: 'small', name: 'Small'}, {id: 'button', name: 'Button'}, {id: 'pointed', name: 'Pointed'}, {id: 'broad', name: 'Broad'}];
 export const MOUTHS = [
   {id: 'determined', name: 'Determined'}, {id: 'smile', name: 'Smile'}, {id: 'grin', name: 'Grin'},
-  {id: 'calm', name: 'Calm'}, {id: 'tongue', name: 'Tongue out'}
+  {id: 'calm', name: 'Calm'}, {id: 'smirk', name: 'Smirk'}, {id: 'tongue', name: 'Tongue out'}
 ];
 export const FACIAL_HAIR = [
   {id: 'none', name: 'None'}, {id: 'stubble', name: 'Stubble'}, {id: 'moustache', name: 'Moustache'},
@@ -49,10 +49,12 @@ export const FACIAL_HAIR = [
 ];
 export const GLASSES = [{id: 'none', name: 'None'}, {id: 'round', name: 'Round'}, {id: 'shades', name: 'Sport shades'}];
 export const HAIR_STYLES = [
-  {id: 'short', name: 'Short'}, {id: 'lowtail', name: 'Low tail'}, {id: 'buzz', name: 'Buzz'},
+  {id: 'buzz', name: 'Buzz cut'}, {id: 'waves', name: 'Waves'}, {id: 'middle', name: 'Middle part'},
+  {id: 'fringe', name: 'Fringe'}, {id: 'locs', name: 'Locs'}, {id: 'braids', name: 'Braids'},
+  {id: 'coils', name: 'Coils'}, {id: 'afro', name: 'Afro'}, {id: 'short', name: 'Short'},
   {id: 'swept', name: 'Swept'}, {id: 'spiky', name: 'Spiky'}, {id: 'mohawk', name: 'Mohawk'},
-  {id: 'afro', name: 'Afro'}, {id: 'bun', name: 'Top bun'}, {id: 'puffs', name: 'Ponytail'},
-  {id: 'bob', name: 'Bob'}, {id: 'long', name: 'Long'}, {id: 'locs', name: 'Locs'}, {id: 'bald', name: 'Bald'}
+  {id: 'lowtail', name: 'Low tail'}, {id: 'puffs', name: 'Ponytail'}, {id: 'bun', name: 'Top bun'},
+  {id: 'bob', name: 'Bob'}, {id: 'long', name: 'Long'}, {id: 'bald', name: 'Bald'}
 ];
 export const HEADWEAR = [
   {id: 'none', name: 'None'}, {id: 'band', name: 'Headband'}, {id: 'bandTails', name: 'Band + tails'},
@@ -261,8 +263,10 @@ const MOUTH_DARK = '#3A0805';
 export function faceDots(a, fx, fy, open, jaw = () => true) {
   const out = [];
   const dot = (x, y, c) => out.push({x: fx + x, y: fy + y, c});
-  const ex = 4;      // eye column (the v12 eye)
-  const mx = 5;      // mouth column
+  const ex = a.face === 'long' ? 3 : 4;
+  const mx = ex + 1;
+  const tip = a.face === 'long' ? 6 : ['square', 'round'].includes(a.face) ? 8 : 7;
+  const lip = a.face === 'long' ? 5 : 4;
 
   // facial hair first, so the mouth sits on top of a beard
   const fh = a.facialHair;
@@ -270,24 +274,29 @@ export function faceDots(a, fx, fy, open, jaw = () => true) {
     // jaw pixels within 2 px of the chin or the front of the face (the neck below stays bare),
     // Stubble is the same shape, every other pixel, lighter.
     const nearEdge = (x, y) => !jaw(fx + x, fy + y + 2) || !jaw(fx + x + 2, fy + y) || !jaw(fx + x + 1, fy + y + 1);
-    for (let y = 3; y <= 7; y++) for (let x = 1; x <= 7; x++) {
+    for (let y = 2; y <= 10; y++) for (let x = -2; x <= 7; x++) {
       if (!jaw(fx + x, fy + y)) continue;
-      const jawline = y >= 3 && x >= 1 && nearEdge(x, y) && !(x >= 6 && y === 3);
+      const jawline = (y < 6 || x >= 0) && (x < 1 || y >= lip) && nearEdge(x, y);
       if (!jawline) continue;
       if (fh === 'stubble') { if ((x + y) % 2 === 0) dot(x, y, 'stubble'); }
       else dot(x, y, (x + y) % 4 === 0 ? 'hairSh' : 'hairBase');
     }
   }
-  if (fh === 'moustache') for (let x = 4; x <= 7; x++) dot(x, 3, x === 4 ? 'hairSh' : 'hairBase');
+  if (fh === 'moustache') for (let x = mx-2; x <= tip-1; x++) dot(x, lip-1, x === mx-2 ? 'hairSh' : 'hairBase');
   if (fh === 'goatee') {
-    for (let x = 4; x <= 6; x++) for (let y = 5; y <= 6; y++) if (jaw(fx + x, fy + y)) dot(x, y, 'hairBase');
-    dot(5, 3, 'hairSh'); dot(6, 3, 'hairSh');
+    for (let x = mx-1; x <= mx+1; x++) for (let y = lip+1; y <= lip+3; y++) if (jaw(fx + x, fy + y)) dot(x, y, 'hairBase');
+    dot(mx, lip-1, 'hairSh'); dot(mx+1, lip-1, 'hairSh');
   }
 
   // eyes
   const pupil = a.eyeColor;
   switch (a.eyes) {
+    case 'almond':
+      dot(ex-2,-1,'skinLine'); dot(ex-1,-1,EYE_WHITE); dot(ex-1,0,EYE_WHITE);
+      dot(ex,-1,pupil); dot(ex,0,pupil); dot(ex+1,-1,'skinLine');
+      break;
     case 'wide':
+      dot(ex-2,-1,EYE_WHITE); dot(ex+1,-1,EYE_WHITE); dot(ex,-3,'skinLine');
       dot(ex - 1, -2, EYE_WHITE); dot(ex - 1, -1, EYE_WHITE); dot(ex - 1, 0, EYE_WHITE);
       dot(ex, -2, EYE_WHITE); dot(ex, -1, pupil); dot(ex, 0, pupil);
       break;
@@ -308,6 +317,9 @@ export function faceDots(a, fx, fy, open, jaw = () => true) {
 
   // brows
   switch (a.brows) {
+    case 'arch':
+      dot(ex-3,-3,'hairLine'); dot(ex-2,-4,'hairLine'); dot(ex-1,-4,'hairLine'); dot(ex,-3,'hairLine');
+      break;
     case 'flat': dot(ex - 2, -3, 'skinLine'); dot(ex - 1, -3, 'skinLine'); dot(ex, -3, 'skinLine'); break;
     case 'raised': dot(ex - 2, -3, 'skinLine'); dot(ex - 1, -4, 'skinLine'); dot(ex, -4, 'skinLine'); break;
     case 'thick':
@@ -318,23 +330,42 @@ export function faceDots(a, fx, fy, open, jaw = () => true) {
     default: dot(ex - 2, -3, 'skinLine'); dot(ex - 1, -3, 'skinLine'); dot(ex, -2, 'skinLine');   // focused (v12)
   }
 
-  // nose (the head already has a one-pixel nose tip; these add to it)
-  if (a.nose === 'button') { dot(7, 2, 'skinBase'); dot(7, 1, 'skinSh'); }
-  if (a.nose === 'pointed') { dot(8, 1, 'skinBase'); dot(7, 2, 'skinSh'); }
+  // The nose changes the silhouette too.
+  dot(tip, 1, 'skinBase');
+  if (a.nose === 'button') {
+    dot(tip,0,'skinBase'); dot(tip+1,1,'skinBase'); dot(tip,2,'skinSh');
+  } else if (a.nose === 'pointed') {
+    dot(tip,-1,'skinBase'); dot(tip,0,'skinBase'); dot(tip+1,0,'skinBase');
+    dot(tip+1,1,'skinBase'); dot(tip+2,1,'skinBase'); dot(tip,2,'skinLine');
+  } else if (a.nose === 'broad') {
+    dot(tip-1,0,'skinBase'); dot(tip,0,'skinBase'); dot(tip+1,1,'skinBase');
+    dot(tip+1,2,'skinSh'); dot(tip,2,'skinSh'); dot(tip-1,2,'skinLine');
+  }
 
-  // cheeks
-  if (a.blush) { dot(4, 2, '#E8806A'); dot(5, 2, '#E8806A'); }
-  if (a.freckles) { dot(3, 1, 'skinSh'); dot(5, 1, 'skinSh'); dot(4, 2, 'skinSh'); dot(6, 2, 'skinSh'); }
-
-  // mouth
+  if (a.blush) { dot(ex-2, 2, '#E8806A'); dot(ex-1, 2, '#E8806A'); }
+  if (a.freckles) {
+    dot(ex-3, 1, 'skinSh'); dot(ex-1, 1, 'skinSh'); dot(ex-2, 2, 'skinSh'); dot(ex, 2, 'skinSh');
+  }
+  const mouth = (x, y, c) => dot(mx+x, lip+y, c);
   switch (a.mouth) {
-    case 'smile': dot(mx - 1, 3, 'skinLine'); dot(mx, 4, 'skinLine'); dot(mx + 1, 4, 'skinLine'); break;
-    case 'grin': dot(mx - 1, 3, 'skinLine'); dot(mx, 4, MOUTH_DARK); dot(mx + 1, 4, EYE_WHITE); dot(mx + 1, 5, MOUTH_DARK); break;
-    case 'calm': dot(mx + 1, 4, 'skinLine'); break;
-    case 'tongue': dot(mx, 4, MOUTH_DARK); dot(mx + 1, 4, MOUTH_DARK); dot(mx + 1, 5, '#D9465A'); dot(mx + 2, 5, '#D9465A'); break;
-    default:       // determined (v12): set jaw, open on the push-off frames
-      if (open) { dot(mx, 4, MOUTH_DARK); dot(mx + 1, 4, MOUTH_DARK); dot(mx, 5, MOUTH_DARK); }
-      else { dot(mx, 4, 'skinLine'); dot(mx + 1, 4, 'skinLine'); }
+    case 'smile':
+      mouth(-2,-1,'skinLine'); mouth(-1,0,'skinLine'); mouth(0,0,'skinLine'); mouth(1,-1,'skinLine');
+      break;
+    case 'grin':
+      for (let j=-2; j<=1; j++) { mouth(j,0,EYE_WHITE); mouth(j,1,MOUTH_DARK); }
+      mouth(-2,-1,MOUTH_DARK);
+      break;
+    case 'calm': mouth(0,0,'skinSh'); mouth(1,0,'skinLine'); break;
+    case 'smirk':
+      mouth(-2,-1,'skinLine'); mouth(-1,-1,'skinLine'); mouth(0,0,'skinLine'); mouth(1,0,'skinLine');
+      break;
+    case 'tongue':
+      mouth(-1,0,MOUTH_DARK); mouth(0,0,MOUTH_DARK); mouth(1,0,MOUTH_DARK);
+      mouth(0,1,'#D9465A'); mouth(1,1,'#D9465A'); mouth(2,1,'#D9465A');
+      break;
+    default:
+      mouth(-1,0,'skinLine'); mouth(0,0,'skinLine'); mouth(1,0,'skinLine');
+      if (open) { mouth(0,1,MOUTH_DARK); mouth(1,1,MOUTH_DARK); }
   }
   return out;
 }

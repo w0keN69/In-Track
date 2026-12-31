@@ -78,10 +78,14 @@ test('every layer row the creator can ask for exists in parts.json', () => {
   }
 });
 
-test('face pixels stay inside the cell and the default face matches the approved art', () => {
+test('profile features stay inside the cell and align with the eye, nose and mouth', () => {
   const a = defaultAvatar();
   const dots = faceDots(a, 50, 19, false);
-  assert.equal(dots.length, 9);   // v12: eye white 2, pupil 2, brow 3, closed mouth 2
+  assert.deepEqual(dots.filter(p => p.c === a.eyeColor), [
+    {x: 54, y: 18, c: a.eyeColor}, {x: 54, y: 19, c: a.eyeColor}
+  ]);
+  assert.ok(dots.some(p => p.x === 57 && p.y === 20 && p.c === 'skinBase'));
+  assert.deepEqual(dots.filter(p => p.y === 23 && p.c === 'skinLine').map(p => p.x), [54,55,56]);
   for (const extra of [{facialHair: 'beard'}, {glasses: 'round'}, {mouth: 'tongue'}]) {
     const b = {...a, ...extra};
     for (const d of [...faceDots(b, 50, 19, true), ...glassesDots(b, 50, 19)]) {

@@ -3,14 +3,18 @@
 // Opens by itself the first time the app starts (no character saved yet), and
 // later from Profile, the Today runner card or the Locker ("Edit runner").
 // Changes are a DRAFT in ui.sheetData until you press Save; the preview track
-// at the top shows the draft running (scene canvas with data-preview="1").
+// and both portraits at the top show the same draft.
 //
 // Module contract: see the top of ui/app.js.
 //   creator(ctx) -> sheet content (registered as 'creator', full height)
 //   actions:
 //     openCreator    open the creator on your saved character
 //     creatorTab     switch section                 data-tab
-//     creatorStage   preview a body stage           data-stage
+//     creatorStage   preview a body stage           select value
+//     creatorView    switch portraits / track
+//     creatorPart    switch feature group           data-part
+//     creatorHide    temporarily show the face without accessories
+//     avatarUndo     restore the previous draft
 //     avatarSet      set one option                 data-key, data-value (or the input's value)
 //     avatarRandom   roll a random character
 //     avatarReset    back to the starting character
@@ -26,6 +30,7 @@ import {
 } from '../../services/avatar.js';
 import {normalizeRunner, BODY_STAGES} from '../../services/runner.js';
 import {runnerModel} from '../viewModel.js';
+import {portraitUrl} from '../runner/portrait.js';
 import {characterThumb} from '../runner/avatar.js';
 import {setPreview} from '../runner/sprites.js';
 import {SCENE_W, SCENE_H} from '../runner/scene.js';
@@ -40,7 +45,7 @@ const TABS = [
 /** Sheet data for a fresh creator session. */
 export function creatorData(data, first = false) {
   const saved = normalizeRunner(data.runner).avatar;
-  return {first, draft: saved || defaultAvatar(), tab: 'face', stage: null};
+  return {first, draft: saved || defaultAvatar(), tab: 'face', stage: null, history: []};
 }
 
 // ---------------------------------------------------------------------------
@@ -54,31 +59,46 @@ export function creator(ctx) {
   const m = runnerModel(ctx.s.data, ctx.s.completed);
   const stage = sd.stage ?? m.stage;
   const tab = TABS.some(t => t.id === sd.tab) ? sd.tab : 'face';
-  // Tiles stay blank until the runner layers have loaded; app.js re-renders then.
-
-  const stageChips = BODY_STAGES.map((s, i) => `
-      <button type="button" class="chip${i === stage ? ' active' : ''}" data-action="creatorStage" data-stage="${i}"
-        aria-pressed="${i === stage}">${esc(s.name)}</button>`).join('');
+  const run = sd.run ?? (tab === 'kit');
+  const parts = GROUPS[tab];
+  const part = parts?.find(o => o[0] === sd[tab]) || parts?.[0];
+  const extras = draft.headwear !== 'none' || draft.glasses !== 'none';
+  const hide = parts && extras && sd.hide && !run;
+  // Only the two close-ups and option tiles may hide accessories. On track
+  // and on Save, the complete draft (including accessories) is used.
+  const view = hide ? {...draft, headwear: 'none', glasses: 'none'} : draft;
+  const stages = BODY_STAGES.map((s, i) => `
+      <option value="${i}"${i === stage ? ' selected' : ''}>${esc(s.name)}${i === m.stage ? ' · now' : ''}</option>`).join('');
+  const side = !run && characterThumb(view, {crop: 'head', stage});
+  const featureTabs = parts ? `
+    <div class="creator-parts" role="group" aria-label="${tab === 'face' ? 'Face' : 'Hair'} options">
+      ${parts.map(([id, label]) => `<button type="button" data-action="creatorPart" data-part="${id}"
+        aria-pressed="${part[0] === id}">${label}</button>`).join('')}
+    </div>` : '';
   const tabs = TABS.map(t => `
       <button type="button" class="chip${t.id === tab ? ' active' : ''}" data-action="creatorTab" data-tab="${t.id}"
         aria-pressed="${t.id === tab}">${t.name}</button>`).join('');
 
   return `
     <h2 class="sheet-title">${sd.first ? 'Create your runner' : 'Edit your runner'}</h2>
-    ${sd.first ? '<p class="muted creator-intro">This is you on the track. Your habits make them faster and fitter. Change anything you like.</p>' : ''}
+    ${sd.first ? '<p class="muted creator-intro">Try a look, then tap See run to check it on the track.</p>' : ''}
     <div class="creator-top">
-    <div class="runner-view creator-view">
-      <canvas class="runner-canvas" data-runner-scene="creator" data-preview="1" data-look="rookie" data-stage="${stage}"
-        width="${SCENE_W}" height="${SCENE_H}" role="img" aria-label="Preview of your runner"></canvas>
-      <span class="runner-tag">${esc(BODY_STAGES[stage].name)}${stage === m.stage ? ' · now' : ''}</span>
+      ${run ? `<div class="runner-view creator-view">
+        <canvas class="runner-canvas" data-runner-scene="creator" data-preview="1" data-look="rookie" data-stage="${stage}"
+          width="${SCENE_W}" height="${SCENE_H}" role="img" aria-label="Your runner in motion"></canvas>
+      </div>` : `<div class="creator-faces">
+        <img src="${portraitUrl(view, stage)}" alt="Front view of your runner" draggable="false">
+        ${side ? `<img src="${side}" alt="Your runner on the track, side view" draggable="false">` : '<span class="muted">Loading…</span>'}
+        ${extras && parts ? `<button type="button" data-action="creatorHide">${hide ? 'Show extras' : 'Hide extras'}</button>` : ''}
+      </div>`}
+      <div class="creator-stages">
+        <button type="button" class="chip" data-action="creatorView">${run ? 'Close-up' : 'See run'}</button>
+        <select class="chip" data-action="creatorStage" aria-label="Preview body stage">${stages}</select>
+        <button type="button" class="chip" data-action="avatarUndo" ${sd.history?.length ? '' : 'disabled'}>Undo</button>
+      </div>
+      <div class="chips creator-tabs" role="group" aria-label="Creator sections">${tabs}</div>
     </div>
-    <div class="creator-stages">
-      <span class="muted creator-label">Body</span>
-      <div class="chips" role="group" aria-label="Preview body stage">${stageChips}</div>
-    </div>
-    <div class="chips creator-tabs" role="group" aria-label="Creator sections">${tabs}</div>
-    </div>
-    <div class="creator-panel">${PANELS[tab](draft)}</div>
+    <div class="creator-panel">${featureTabs}${PANELS[part?.[0] || tab](view, stage)}</div>
     <div class="creator-bar">
       <button type="button" class="btn" data-action="avatarRandom" aria-label="Random character">${icon('dice', 20)} Random</button>
       <button type="button" class="btn ghost" data-action="avatarReset">Reset</button>
@@ -86,27 +106,28 @@ export function creator(ctx) {
     </div>`;
 }
 
+const GROUPS = {
+  face: [['shape','Shape'], ['eyes','Eyes'], ['brows','Brows'], ['nose','Nose'], ['mouth','Mouth']],
+  hair: [['style','Style'], ['colour','Colour'], ['facial','Facial hair']]
+};
+
 const PANELS = {
-  face: a => [
-    colourRow('Skin tone', 'skin', a.skin, SWATCHES.skin),
-    tiles('Face shape', 'face', FACE_SHAPES, a, 'head'),
-    tiles('Eyes', 'eyes', EYES, a, 'head'),
-    colourRow('Eye colour', 'eyeColor', a.eyeColor, SWATCHES.eyes),
-    tiles('Brows', 'brows', BROWS, a, 'head'),
-    tiles('Nose', 'nose', NOSES, a, 'head'),
-    tiles('Mouth', 'mouth', MOUTHS, a, 'head')
-  ].join(''),
-  hair: a => [
-    tiles('Hair style', 'hair', HAIR_STYLES, a, 'head'),
-    colourRow('Hair colour', 'hairColor', a.hairColor, SWATCHES.hair),
-    tiles('Facial hair', 'facialHair', FACIAL_HAIR, a, 'head')
-  ].join(''),
-  kit: a => [
-    tiles('Top', 'top', TOPS, a, 'body'),
+  shape: (a, stage) => tiles('Face shape', 'face', FACE_SHAPES, a, 'head', stage)
+    + colourRow('Skin tone', 'skin', a.skin, SWATCHES.skin),
+  eyes: (a, stage) => tiles('Eyes', 'eyes', EYES, a, 'head', stage)
+    + colourRow('Eye colour', 'eyeColor', a.eyeColor, SWATCHES.eyes),
+  brows: (a, stage) => tiles('Brows', 'brows', BROWS, a, 'head', stage),
+  nose: (a, stage) => tiles('Nose', 'nose', NOSES, a, 'head', stage),
+  mouth: (a, stage) => tiles('Mouth', 'mouth', MOUTHS, a, 'head', stage),
+  style: (a, stage) => tiles('Hair style', 'hair', HAIR_STYLES, a, 'head', stage),
+  colour: a => colourRow('Hair colour', 'hairColor', a.hairColor, SWATCHES.hair),
+  facial: (a, stage) => tiles('Facial hair', 'facialHair', FACIAL_HAIR, a, 'head', stage),
+  kit: (a, stage) => [
+    tiles('Top', 'top', TOPS, a, 'body', stage),
     colourRow('Top colour', 'topColor', a.topColor, SWATCHES.kit),
-    tiles('Top design', 'topDesign', TOP_DESIGNS, a, 'body'),
+    tiles('Top design', 'topDesign', TOP_DESIGNS, a, 'body', stage),
     a.topDesign === 'stripe' ? colourRow('Stripe colour', 'topStripeColor', a.topStripeColor, SWATCHES.kit) : '',
-    tiles('Bottoms', 'bottoms', BOTTOMS, a, 'body'),
+    tiles('Bottoms', 'bottoms', BOTTOMS, a, 'body', stage),
     colourRow('Shorts colour', 'shortsColor', a.shortsColor, SWATCHES.kit),
     colourRow('Waistband', 'waistColor', a.waistColor, SWATCHES.kit),
     toggleRow('Side stripe', 'shortStripe', a.shortStripe, 'shortStripeColor', a.shortStripeColor),
@@ -116,10 +137,10 @@ const PANELS = {
     toggleRow('Shoe stripe', 'shoeStripe', a.shoeStripe, 'shoeStripeColor', a.shoeStripeColor),
     toggleRow('Spikes', 'spikes', a.spikes)
   ].join(''),
-  extras: a => [
-    tiles('Headwear', 'headwear', HEADWEAR, a, 'head'),
+  extras: (a, stage) => [
+    tiles('Headwear', 'headwear', HEADWEAR, a, 'head', stage),
     a.headwear !== 'none' ? colourRow('Headwear colour', 'headwearColor', a.headwearColor, SWATCHES.kit) : '',
-    tiles('Glasses', 'glasses', GLASSES, a, 'head'),
+    tiles('Glasses', 'glasses', GLASSES, a, 'head', stage),
     toggleRow('Freckles', 'freckles', a.freckles),
     toggleRow('Blush', 'blush', a.blush),
     toggleRow('Wristband', 'wristband', a.wristband, 'wristColor', a.wristColor)
@@ -127,10 +148,15 @@ const PANELS = {
 };
 
 /** A row of picture tiles, one per option, each showing your runner with that option. */
-function tiles(label, key, options, a, crop) {
+function tiles(label, key, options, a, crop, stage) {
+  // Expose the feature being compared without unequipping anything.
+  const base = {...a};
+  if (key === 'hair' || key === 'brows') base.headwear = 'none';
+  if (key === 'eyes' || key === 'brows') base.glasses = 'none';
   const items = options.map(o => {
     const on = a[key] === o.id;
-    const src = characterThumb({...a, [key]: o.id}, {crop, stage: 2});
+    const option = {...base, [key]: o.id};
+    const src = crop === 'head' ? portraitUrl(option, stage) : characterThumb(option, {crop, stage});
     return `
         <button type="button" class="creator-tile${on ? ' active' : ''}" data-action="avatarSet" data-key="${key}"
           data-value="${esc(o.id)}" aria-pressed="${on}">
@@ -141,7 +167,7 @@ function tiles(label, key, options, a, crop) {
   return `
       <section class="creator-group">
         <h3 class="creator-label">${esc(label)}</h3>
-        <div class="creator-tiles" role="group" aria-label="${esc(label)}">${items}</div>
+        <div class="creator-tiles ${crop}" role="group" aria-label="${esc(label)}">${items}</div>
       </section>`;
 }
 
@@ -184,7 +210,11 @@ function toggleRow(label, key, on, colourKey, colour) {
 
 function editDraft(api, fn) {
   const sd = api.ui.sheetData || (api.ui.sheetData = creatorData(api.store.get().data));
-  sd.draft = fn(normalizeAvatar(sd.draft));
+  const old = normalizeAvatar(sd.draft);
+  const next = fn(old);
+  if (JSON.stringify(old) === JSON.stringify(next)) return;
+  sd.history = [...(sd.history || []), old].slice(-24);
+  sd.draft = next;
   api.render();
 }
 
@@ -195,14 +225,46 @@ export const actions = {
 
   creatorTab(el, event, api) {
     if (!api.ui.sheetData) return;
+    if (!TABS.some(t => t.id === el.dataset.tab)) return;
     api.ui.sheetData.tab = el.dataset.tab;
+    api.ui.sheetData.run = el.dataset.tab === 'kit';
     api.render();
     api.ui.sheetData && document.querySelector('.sheet-body')?.scrollTo?.({top: 0});
   },
 
+  creatorPart(el, event, api) {
+    const sd = api.ui.sheetData;
+    if (!sd || !GROUPS[sd.tab]?.some(([id]) => id === el.dataset.part)) return;
+    sd[sd.tab] = el.dataset.part;
+    api.render();
+    document.querySelector('.sheet-body')?.scrollTo?.({top: 0});
+  },
+
+  creatorView(el, event, api) {
+    const sd = api.ui.sheetData;
+    if (!sd) return;
+    sd.run = !(sd.run ?? (sd.tab === 'kit'));
+    api.render();
+  },
+
+  creatorHide(el, event, api) {
+    const sd = api.ui.sheetData;
+    if (!sd) return;
+    sd.hide = !sd.hide;
+    api.render();
+  },
+
+  avatarUndo(el, event, api) {
+    const sd = api.ui.sheetData;
+    if (!sd?.history?.length) return;
+    sd.draft = sd.history.pop();
+    api.render();
+  },
+
   creatorStage(el, event, api) {
-    if (!api.ui.sheetData) return;
-    api.ui.sheetData.stage = Number(el.dataset.stage) || 0;
+    const stage = Number(el.value);
+    if (!api.ui.sheetData || !Number.isInteger(stage) || !BODY_STAGES[stage]) return;
+    api.ui.sheetData.stage = stage;
     api.render();
   },
 

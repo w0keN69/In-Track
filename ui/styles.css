@@ -2996,7 +2996,7 @@ html[data-theme="dark-purple"] {
 /* --- Character creator (ui/sheets/creator.js) ---------------------------- */
 
 .creator-intro { margin-top: -8px; font-size: var(--fs-md); }
-/* Preview, body-stage chips and section tabs stay at the top while the options scroll,
+/* Preview, body-stage picker and section tabs stay at the top while the options scroll,
    so every change is visible straight away. The preview shrinks on short screens. */
 .creator-top {
   position: sticky;
@@ -3016,13 +3016,66 @@ html[data-theme="dark-purple"] {
   width: min(100%, calc(25dvh * 16 / 9));
   margin: 0 auto;
 }
-.creator-stages {
+.sheet[data-sheet="creator"] .sheet-close { z-index: 3; background: var(--card-2); }
+.creator-faces {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  place-items: end center;
+  height: min(43vw, 24vh, 215px);
+  height: min(43vw, 24dvh, 215px);
+  grid-template-rows: minmax(0,1fr);
+  overflow: hidden;
+  border-radius: var(--r-md);
+  background:
+    linear-gradient(90deg, transparent 49.75%, #ffffff5c 49.75% 50.25%, #5c12130a 50.25%),
+    linear-gradient(#f6c7a4, #ffe3bf 68%, #e6ac82 68% 71%, #ffe0b8 71% 73%, #d68a6a 73%);
+}
+.creator-faces img {
+  max-width: 100%;
+  max-height: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: bottom;
+  image-rendering: pixelated;
+}
+.creator-faces button {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 10px;
+  border-radius: var(--r-pill);
+  color: white;
+  background: #2a0b0ac9;
+}
+.creator-stages, .creator-parts {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
 }
-.creator-stages .chips { flex: 1; min-width: 0; margin: 0; padding: 2px 0; }
-.creator-stages .chip { height: 30px; padding: 0 11px; font-size: var(--fs-sm); }
+.creator-stages .chip, .creator-tabs .chip {
+  flex: 1;
+  justify-content: center;
+  min-width: 0;
+  height: 38px;
+  padding: 0 6px;
+  font-size: var(--fs-sm);
+}
+.creator-stages select.chip { flex: 1.65; text-align: center; border: none; }
+.creator-stages button:disabled { opacity: .48; }
+.creator-parts { border-bottom: 1px solid var(--field-line); gap: 0; }
+.creator-parts button {
+  flex: 1;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  min-height: 40px;
+  padding: 0;
+  color: var(--muted);
+}
+.creator-parts [aria-pressed="true"] { box-shadow: inset 0 -3px var(--accent); color: var(--accent-ink); }
 .creator-label {
   font-size: var(--fs-sm);
   font-weight: 700;
@@ -3078,6 +3131,14 @@ html[data-theme="dark-purple"] {
   image-rendering: pixelated;
   image-rendering: crisp-edges;
 }
+.creator-tiles.head { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.creator-art.head {
+  width: min(100%, 100px);
+  height: auto;
+  aspect-ratio: 1;
+  background: linear-gradient(#f6c7a4, #ffe3bf 70%, #e6ac82 70%);
+}
+.creator-tiles.head .creator-tile-name { white-space: normal; overflow-wrap: anywhere; }
 .creator-art.body { background: linear-gradient(#5A0C08 0 86%, #B8320F 86%); }
 .creator-tile-name {
   max-width: 100%;
@@ -3174,8 +3235,8 @@ html[data-theme="dark-purple"] {
 .creator-bar .btn { flex: none; padding-left: 14px; padding-right: 14px; }
 .creator-bar .btn.primary { flex: 1; }
 @media (max-width: 359px) {
-  .creator-bar .btn { padding-left: 10px; padding-right: 10px; }
-  .creator-bar .btn.ghost { display: none; }   /* Reset is also in reach by Random; keeps Save wide at 320px */
+  .creator-bar .btn { font-size: 13px; padding-inline: 7px; }
+  .creator-bar .btn svg { display: none; }
 }
 
 /* Profile: your runner's face in the avatar circle */
@@ -3552,7 +3613,7 @@ html.lite[data-theme="glow"] body::after { display: none; }
    outside their edge, so they are at least about 40px to hit. */
 @media (pointer: coarse) {
   .chip { height: 40px; }
-  .creator-stages .chip { height: 38px; }
+  .creator-parts button { min-height: 44px; }
   .slider { height: 44px; margin: -8px 0; touch-action: pan-y; }   /* pan-y: swiping up or down still scrolls */
 
   .icon-btn.small,
@@ -3693,6 +3754,7 @@ html.lite[data-theme="glow"] body::after { display: none; }
   }
   .sheet[data-sheet="creator"] .creator-top { grid-column: 1; }
   .creator-view { width: 100%; max-width: calc((100vh - 226px) * 16 / 9); }
+  .creator-faces { height: min(32vh, 150px); }
   .creator-label { flex: none; }
   .sheet[data-sheet="creator"] .creator-panel { grid-row: 2; }
   .sheet[data-sheet="creator"] .creator-bar { grid-column: 1 / -1; }

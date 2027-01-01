@@ -21,12 +21,14 @@ import {esc, cloudErrorMessage} from '../helpers.js';
 import {icon} from '../icons.js';
 import {SLOTS, TIERS, PICTURES, CLUB_RELAY, hasRelay, RANK_SETS, RANK_ITEMS, ownsSet, gearItem, gearIn, slotInfo, canBuy, cleanOwned, noGear} from '../../services/gear.js';
 import {LOOKS, normalizeRunner} from '../../services/runner.js';
+import {defaultAvatar} from '../../services/avatar.js';
 import {buyCloudGear} from '../../services/cloudGear.js';
 import {linkedUser} from '../../services/offline.js';
 import {runnerModel} from '../viewModel.js';
 import {scene} from '../sheets/runner.js';
 import {fitting} from '../runner/fitting.js';
 import {characterThumb, itemSprite, partsReady} from '../runner/avatar.js';
+import {kitPicture} from '../runner/collectionArt.js';
 import {TAG} from '../runner/gearArt.js';
 import {drawGearTrail} from '../runner/trails.js';
 import {drawHeld} from '../runner/holdArt.js';
@@ -85,6 +87,8 @@ function buyBar(ctx, runner) {
 
 export function gearSections(ctx, mode) {
   const runner = normalizeRunner(ctx.s.data.runner);
+  // Only change the view copy. The first visit to the creator can be dismissed.
+  runner.avatar ??= defaultAvatar();
   return ctx.ui.gearSlot ? openSection(ctx, mode, runner) : sectionTiles(mode, runner);
 }
 
@@ -135,7 +139,7 @@ function openSection(ctx, mode, runner) {
   const tiles = items.map(g => {
     const owned = runner.owned.includes(g.id), on = shown === g.id;
     return tile({
-      key: g.id, id: g.id, name: g.name, picture: art(runner, slot.id, g.id), active: on,
+      key: g.id, id: g.id, name: g.name, collection: g.collection, picture: art(runner, slot.id, g.id), active: on,
       tier: g.rank ? LOOKS.find(r => r.id === g.rank).name : TIERS[g.tier].name,
       note: owned ? on ? worn('Wearing') : 'Owned' : `${icon('coin', 14)} ${g.price}`
     });
@@ -159,10 +163,11 @@ function openSection(ctx, mode, runner) {
 
 const worn = text => `${icon('check', 14)} ${text}`;
 
-function tile({key, id, name, picture, active, tier = '', note}) {
+function tile({key, id, name, picture, active, tier = '', collection, note}) {
   return `
       <button type="button" id="gear-${key}" class="card gear-tile${active ? ' is-worn' : ''}" data-action="pickGear" data-gear="${id}" aria-pressed="${active}">
         ${picture}
+        ${collection ? '<small class="muted">' + esc(collection) + '</small>' : ''}
         <b>${esc(name)}</b>${tier ? `<small class="muted">${tier}</small>` : ''}<small class="gear-note">${note}</small>
       </button>`;
 }
@@ -176,9 +181,13 @@ const pictures = new Map();
 /** Close-up of one item (id null: your own). Shoes, hats and things to hold on their own, kits and glasses on the runner. */
 function art(runner, slot, id) {
   const box = inner => `<span class="gear-art ${slot}" aria-hidden="true">${inner}</span>`;
-  if (!partsReady() || !runner.avatar) return box('');
+  if (!partsReady()) return box('');
   if (!id && (slot === 'hats' || slot === 'trails' || slot === 'holdables')) return box(icon('none', 30));
   if (PICTURES[id]) return box(`<img class="drawn" src="${PICTURES[id]}" alt="" draggable="false">`);
+  if (slot === 'kits' && gearItem(id)?.collection) {
+    if (!pictures.has(id)) pictures.set(id, kitPicture(id));
+    return box('<img style="width:84px" src="' + pictures.get(id) + '" alt="" draggable="false">');
+  }
   const gear = {...noGear(), [slot]: id};
   if (slot === 'kits' || slot === 'glasses') {
     return box(`<img src="${characterThumb(runner.avatar, {look: runner.look, stage: 2, frame: 3, crop: slot === 'kits' ? 'kit' : 'head', gear})}" alt="" draggable="false">`);
@@ -186,7 +195,7 @@ function art(runner, slot, id) {
   // Your own shoes depend on the character; everything else always looks the same.
   const key = slot + (id || JSON.stringify([runner.look, runner.avatar]));
   if (!pictures.has(key)) {
-    const [w, h, x, y] = slot === 'shoes' ? [24, 20, 45, 73] : slot === 'hats' ? [36, 24, 31, 0] : slot === 'holdables' ? [32, 34, 0, 0] : [70, 50, 0, 0];
+    const [w, h, x, y] = slot === 'shoes' ? [24, 20, 45, 73] : slot === 'hats' ? [38, 28, 31, 0] : slot === 'holdables' ? [32, 34, 0, 0] : [70, 50, 0, 0];
     const c = document.createElement('canvas');
     c.width = w;
     c.height = h;
@@ -272,16 +281,25 @@ export const actions = {
   /** Pay, then own and wear it. Signed in, the account takes the coins; otherwise this device does. */
   async buyGear(el, _event, api) {
     const id = el.dataset.id, item = gearItem(id);
-    const state = () => api.store.get().data;
-    if (!item || !canBuy(id, state().coins, normalizeRunner(state().runner).owned).ok) return;
+    const state = api.store.get().data;
+    const before = normalizeRunner(state.runner);
+    if (!item || !canBuy(id, state.coins, before.owned).ok) return;
 
     let cost = item.price;
     if (api.cloud.ready()) {
+      const buyer = api.getAuth()?.user?.id;
+      if (!buyer) return;
       const button = document.getElementById('gear-buy');
       if (button) button.disabled = true;
       try {
         // In line with the check-offs, so a reply can't overwrite the new coin total.
-        ({cost} = await api.cloud.run(session => buyCloudGear(session.user.id, id)));
+        const result = await api.cloud.run(session => {
+          if (session.user.id !== buyer) return null;
+          return buyCloudGear(buyer, id);
+        });
+        // A queued job or its reply can outlive the original sign-in.
+        if (!result || api.getAuth()?.user?.id !== buyer) return api.render();
+        cost = result.cost;
       } catch (error) {
         api.render();
         return api.toast(/not enough coins/i.test(String(error?.message))
@@ -297,7 +315,8 @@ export const actions = {
     editRunner(api, (runner, data) => {
       data.coins = Math.max(0, data.coins - cost);
       runner.owned = cleanOwned([...runner.owned, id]);
-      runner.worn[item.slot] = id;
+      // Keep any later choice made while this purchase was in flight.
+      if (runner.worn[item.slot] === before.worn[item.slot]) runner.worn[item.slot] = id;
     });
     api.toast(item.name + (cost ? ' bought. It is in your Locker.' : ' was already yours. No coins taken.'));
   }

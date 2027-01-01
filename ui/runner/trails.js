@@ -3,6 +3,7 @@
 // cheap enough for low-end phones. (The Marathon and Iron Man trails are part of
 // their rank kit and are drawn by avatar.js.)
 
+import {drawCollectionTrail} from './collectionTrails.js';
 import {noise} from './gearArt.js';
 
 const REACH = 92;     // how far a full trail stretches behind the runner, in art pixels
@@ -14,7 +15,9 @@ const rect = (g, x, y, c, w = 1, h = 1) => {
 
 /** Draw trail `id`; (x, y) is the runner's lower back, t seconds, grow 0..1 how much of it is out. */
 export function drawGearTrail(g, id, x, y, t, grow = 1) {
-  if (grow > 0) TRAILS[id]?.(g, x, y, t, grow);
+  if (!(grow > 0)) return;
+  if (TRAILS[id]) TRAILS[id](g, x, y, t, grow);
+  else drawCollectionTrail(g, id, x, y, t, grow);
 }
 
 /** Bits that leave the runner and fade out behind: calls draw(i, p, x, y), p = 0 at the runner, 1 at the end. */

@@ -32,7 +32,72 @@ export const SLOTS = [
  * Never rename an id: it is what players own.
  */
 const item = (id, slot, tier, name, dress = {}) => ({id, slot, tier, name, dress, price: TIERS[tier].price});
+// Collection names group individual purchases. Each piece uses the same tier,
+// ownership and equipment rules as the rest of the Shop.
+const piece = (collection, ...args) => ({...item(...args), collection});
+
 export const GEAR = [
+  // Koi Club
+  piece('Koi Club', 'reeffins', 'shoes', 'rare', 'Reef Fins', {
+    shoeColor: '#037675', soleColor: '#102335', shoeStripe: false, spikes: false
+  }),
+  piece('Koi Club', 'koicrest', 'kits', 'rare', 'Koi Crest', {
+    top: 'singlet', topColor: '#FFFAE4', topDesign: 'plain', bottoms: 'race',
+    shortsColor: '#143750', waistColor: '#FF553B', shortStripe: true, shortStripeColor: '#00B5AE'
+  }),
+  piece('Koi Club', 'lagoonlenses', 'glasses', 'standard', 'Lagoon Lenses'),
+  piece('Koi Club', 'reedhat', 'hats', 'rare', 'Reed Hat'),
+  piece('Koi Club', 'koistream', 'trails', 'epic', 'Koi Stream'),
+  piece('Koi Club', 'foldingfan', 'holdables', 'standard', 'Folding Fan'),
+  // Neon Arcade
+  piece('Neon Arcade', 'coilkicks', 'shoes', 'epic', 'Coil Kicks', {
+    shoeColor: '#7444CE', soleColor: '#171128', shoeStripe: false, spikes: false
+  }),
+  piece('Neon Arcade', 'byterunner', 'kits', 'epic', 'Byte Runner', {
+    top: 'singlet', topColor: '#34235E', topDesign: 'plain', bottoms: 'race',
+    shortsColor: '#7444CE', waistColor: '#34235E', shortStripe: true, shortStripeColor: '#E0FF48'
+  }),
+  piece('Neon Arcade', 'ledshutters', 'glasses', 'rare', 'LED Shutters'),
+  piece('Neon Arcade', 'antennacap', 'hats', 'epic', 'Antenna Cap'),
+  piece('Neon Arcade', 'pixelburst', 'trails', 'rare', 'Pixel Burst'),
+  piece('Neon Arcade', 'gamepad', 'holdables', 'rare', 'Gamepad'),
+  // Savanna Sprint
+  piece('Savanna Sprint', 'rockhoppers', 'shoes', 'standard', 'Rock Hoppers', {
+    shoeColor: '#AD5027', soleColor: '#231522', shoeStripe: false, spikes: false
+  }),
+  piece('Savanna Sprint', 'leopardprint', 'kits', 'standard', 'Leopard Print', {
+    top: 'singlet', topColor: '#EF9025', topDesign: 'plain', bottoms: 'race',
+    shortsColor: '#375345', waistColor: '#231522', shortStripe: true, shortStripeColor: '#FFCD53'
+  }),
+  piece('Savanna Sprint', 'cateyes', 'glasses', 'rare', 'Cat Eyes'),
+  piece('Savanna Sprint', 'leopardears', 'hats', 'standard', 'Leopard Ears'),
+  piece('Savanna Sprint', 'pawprints', 'trails', 'standard', 'Paw Prints'),
+  piece('Savanna Sprint', 'safaricamera', 'holdables', 'epic', 'Safari Camera'),
+  // Glacier Dash
+  piece('Glacier Dash', 'snowgrips', 'shoes', 'rare', 'Snow Grips', {
+    shoeColor: '#2363D4', soleColor: '#101F4A', shoeStripe: false, spikes: false
+  }),
+  piece('Glacier Dash', 'polarpeaks', 'kits', 'epic', 'Polar Peaks', {
+    top: 'singlet', topColor: '#2363D4', topDesign: 'plain', bottoms: 'race',
+    shortsColor: '#2363D4', waistColor: '#FF6158', shortStripe: true, shortStripeColor: '#F8FAFF'
+  }),
+  piece('Glacier Dash', 'icewraps', 'glasses', 'epic', 'Ice Wraps'),
+  piece('Glacier Dash', 'furtrapper', 'hats', 'rare', 'Fur Trapper'),
+  piece('Glacier Dash', 'snowdrift', 'trails', 'epic', 'Snow Drift'),
+  piece('Glacier Dash', 'pocketpenguin', 'holdables', 'rare', 'Pocket Penguin'),
+  // Card Trick
+  piece('Card Trick', 'twotonespats', 'shoes', 'epic', 'Two-Tone Spats', {
+    shoeColor: '#74259A', soleColor: '#1B1226', shoeStripe: false, spikes: false
+  }),
+  piece('Card Trick', 'acewaistcoat', 'kits', 'rare', 'Ace Waistcoat', {
+    top: 'singlet', topColor: '#74259A', topDesign: 'plain', bottoms: 'race',
+    shortsColor: '#351B43', waistColor: '#FFCA56', shortStripe: true, shortStripeColor: '#F72B57'
+  }),
+  piece('Card Trick', 'goldmonocle', 'glasses', 'epic', 'Gold Monocle'),
+  piece('Card Trick', 'tophat', 'hats', 'epic', 'Top Hat'),
+  piece('Card Trick', 'cardshuffle', 'trails', 'legendary', 'Card Shuffle'),
+  piece('Card Trick', 'magicwand', 'holdables', 'epic', 'Magic Wand'),
+
   item('cushion', 'shoes', 'standard', 'Sky cushions', {shoeColor: '#F5F0EB', soleColor: '#2F6BF0', shoeStripeColor: '#2F6BF0', shoeStripe: true, spikes: false}),
   item('hightop', 'shoes', 'rare', 'Gold high-tops', {shoeColor: '#FFC93C', soleColor: '#F5F0EB', shoeStripeColor: '#8B0F0A', shoeStripe: true, spikes: false}),
   item('winged', 'shoes', 'epic', 'Winged sprinters', {shoeColor: '#F5F0EB', soleColor: '#F5A623', shoeStripeColor: '#F5A623', shoeStripe: true, spikes: false}),

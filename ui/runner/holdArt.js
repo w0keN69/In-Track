@@ -4,6 +4,7 @@
 // of the 6 run frames. avatar.js paints it just before that arm, so the
 // fingers close around it by themselves.
 
+import {propPixels} from './collectionArt.js';
 import {tonesFor, INK} from '../../services/avatar.js';
 
 /** Centre of the near fist on each run frame (the same for all 5 body stages). */
@@ -181,14 +182,17 @@ function polePixels([gx, gy], out) {
 }
 
 /** Paint what is held on frame k; put(x, y, rgb, tag) sets a pixel. */
-export function paintHeld(id, k, put, tag) {
+export function paintHeld(id, k, put, tag, clearGlasses = false) {
+  if (propPixels(id, k, GRIP[k], put, tag)) return;
   const [gx, gy] = GRIP[k];
   const pixels = new Map();           // 'x,y' -> colour
   if (id === 'pole') polePixels(GRIP[k], pixels);
   const picture = RANK_PROPS[id] || PICTURES[id]?.(k);
   if (picture) {
     // Angle the top forward on the upswing to clear the face and glasses.
-    const lean = RANK_PROPS[id] ? [0, .15, .68, .55, .3, .05][k] : 0;
+    const lean = clearGlasses && (id === 'phone' || id === 'rose')
+      ? [.05, .26, .91, .97, .42, .08][k]
+      : RANK_PROPS[id] ? [0, .15, .68, .55, .3, .05][k] : 0;
     picture.rows.forEach((row, y) => [...row].forEach((letter, x) => {
       const dx = Math.round((picture.grip[1] - y) * lean);
       if (INKS[letter]) pixels.set((gx + x - picture.grip[0] + dx) + ',' + (gy + y - picture.grip[1]), tonesFor(INKS[letter])[1]);

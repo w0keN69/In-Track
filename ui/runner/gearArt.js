@@ -4,6 +4,7 @@
 // the head, kits paint a pattern on the top. So every item follows all 6 run
 // frames, 5 body stages and any character by itself.
 
+import {collectionHat, collectionPrint, stampGear} from './collectionArt.js';
 import {tonesFor} from '../../services/avatar.js';
 
 /** Marks which item a pixel belongs to, so the Shop can lift an item off the runner. */
@@ -148,10 +149,11 @@ const HATS = {
 };
 
 /** Hair above this line (from the head centre) is tucked into the hat; null = the hat hides none. */
-export const hatHides = id => HATS[id]?.hidesHair ?? null;
+export const hatHides = id => HATS[id]?.hidesHair ?? collectionHat(id);
 
 /** Paint hat `id`. (fx, fy) = head centre; put(x, y, rgb, tag) sets a pixel. */
 export function paintHat(id, fx, fy, k, put) {
+  if (stampGear(id, fx, fy, put, TAG.hat)) return;
   const hat = HATS[id];
   if (!hat) return;
   for (const [y, x0, x1, colour] of hat.rows) {
@@ -173,6 +175,7 @@ export function paintHat(id, fx, fy, k, put) {
 // ---------------------------------------------------------------------------
 
 export function paintGlasses(id, fx, fy, k, put) {
+  if (stampGear(id, fx, fy, put, TAG.glasses)) return;
   const row = (y, x0, x1, c) => { for (let x = x0; x <= x1; x++) put(fx + x, fy + y, tonesFor(c)[1], TAG.glasses); };
   if (id === 'icerounds') {
     row(-2,-7,7,'#98FBFF');
@@ -278,7 +281,7 @@ const PATTERNS = {
     return cloud > 1.1 ? '#D9468F' : cloud > 0.4 ? '#7A3FB8' : null;
   }
 };
-export const kitPattern = id => PATTERNS[id] || null;
+export const kitPattern = id => PATTERNS[id] || collectionPrint(id);
 
 // ---------------------------------------------------------------------------
 // Shoes: changes to the finished frame `f`

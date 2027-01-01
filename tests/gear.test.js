@@ -177,3 +177,15 @@ test('too few coins: nothing is bought and the row is off', async () => {
   assert.equal(db.rewards[0].active, false);
   assert.deepEqual(await loadOwnedGear('me', connect), []);
 });
+
+test('account purchases for every new piece survive a retry and reload by stable gear id', async () => {
+  const pieces = GEAR.filter(item => item.collection);
+  const {db, connect} = fakeCloud({coins: pieces.reduce((n, item) => n + item.price, 0)});
+  for (const {id, price} of pieces) {
+    assert.deepEqual(await buyCloudGear('me', id, connect), {cost: price});
+    assert.deepEqual(await buyCloudGear('me', id, connect), {cost: 0});
+  }
+  assert.equal(db.coins, 0);
+  assert.deepEqual(await loadOwnedGear('me', connect), pieces.map(g => g.id));
+  assert.deepEqual(await loadOwnedGear('other', connect), []);
+});

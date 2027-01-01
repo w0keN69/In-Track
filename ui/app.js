@@ -72,7 +72,7 @@
 
 import {createStore} from '../core/store.js';
 import {grantRankGear} from '../services/runner.js';
-import {loadState, saveState, persistStorage} from '../services/storage.js';
+import {loadState, saveState, persistStorage, onDeviceSave} from '../services/storage.js';
 import {allTasks, refreshDailyState} from '../services/game.js';
 import {dueTasks} from '../services/schedule.js';
 import {emailLinkKind, getSession, hasSavedSession, isCloudConfigured, onAuthStateChange} from '../services/auth.js';
@@ -446,7 +446,18 @@ export function toast(message) {
   toastTimer = setTimeout(() => el.classList.remove('show'), duration);
 }
 
+let deviceSaved = true;
+onDeviceSave(ok => {
+  deviceSaved = ok;
+  const warning = document.getElementById('storage-warning');
+  if (warning) warning.hidden = ok;
+  if (!ok) setSaveStatus('Not saved on device');
+});
+
 function setSaveStatus(text) {
+  if (!deviceSaved && text !== 'Saving…') {
+    text = text === 'Synced' ? 'Synced, no local copy' : 'Not saved on device';
+  }
   saveStatus = text;
   const el = document.getElementById('saveStatus');
   if (el) el.textContent = text;
@@ -911,7 +922,7 @@ async function init() {
   else if (emailLink) toast('This email link has expired or was already used. Ask for a new one under Profile, Cloud & backup.');
   if (authSession && await connect() === 'failed') {
     toast(cloudErrorMessage(connect.lastError, 'Cloud data could not be loaded', navigator.onLine)
-      + ' You can carry on: everything is saved on this device.');
+      + ' You can keep using the app while it reconnects.');
   }
   renderUnlessTyping();
   if (reminderDone) tickFromReminder(reminderDone);

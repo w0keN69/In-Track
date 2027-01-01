@@ -8,7 +8,7 @@ import {
 } from '../services/avatar.js';
 import {normalizeRunner, BODY_STAGES} from '../services/runner.js';
 import {mergeRunner} from '../services/runnerSync.js';
-import {actions, creatorData} from '../ui/sheets/creator.js';
+import {actions, creatorData, creatorPreview} from '../ui/sheets/creator.js';
 import {SIZE, portraitPixels} from '../ui/runner/portrait.js';
 
 const read = file => readFileSync(new URL('../' + file, import.meta.url));
@@ -132,6 +132,41 @@ test('preview and Undo stay local, Save changes only the character', () => {
   assert.equal(saves,1);
   before.runner.avatar=edited;
   assert.deepEqual(data,before);
+});
+
+test('Face hides extras on every visit and keeps them equipped through edits and Save', t => {
+  const previous = globalThis.document;
+  globalThis.document = {querySelector: () => null};
+  t.after(() => {
+    if (previous === undefined) delete globalThis.document;
+    else globalThis.document = previous;
+  });
+  const avatar = {...hero,headwear:'cap',glasses:'shades'};
+  const data = {runner:normalizeRunner({avatar,owned:['crown'],worn:{hats:'crown'}})};
+  const sd = creatorData(data);
+  const api = {ui:{sheetData:sd},store:{get:()=>({data})},render(){},save(){},toast(){},closeSheet(){}};
+  const act = (id,dataset={}) => actions[id]({dataset},null,api);
+  const view = () => creatorPreview(sd.draft,sd);
+  const bare = {...avatar,headwear:'none',glasses:'none'};
+  assert.deepEqual(view(),bare);
+  act('creatorView');
+  assert.deepEqual(view(),bare);
+  act('creatorView');
+  act('creatorHide');
+  assert.deepEqual(view(),avatar);
+  for (const tab of ['hair','kit','extras']) {
+    act('creatorTab',{tab});
+    assert.deepEqual(view(),avatar);
+    act('creatorTab',{tab:'face'});
+    assert.deepEqual(view(),bare);
+  }
+  act('creatorPart',{part:'eyes'});
+  act('avatarSet',{key:'eyes',value:'almond'});
+  assert.deepEqual(view(),{...bare,eyes:'almond'});
+  assert.deepEqual(data.runner.avatar,avatar);
+  act('avatarSave');
+  assert.deepEqual(data.runner.avatar,{...avatar,eyes:'almond'});
+  assert.equal(data.runner.worn.hats,'crown');
 });
 
 test('the offline installer includes both views and the versioned entry points agree', () => {

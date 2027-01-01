@@ -52,10 +52,21 @@ export function creatorData(data, first = false) {
 // Rendering
 // ---------------------------------------------------------------------------
 
+// Keep the real draft intact. The optional override lasts for one tab visit.
+function hideExtras({tab = 'face', hide}) {
+  return hide ?? (tab === 'face');
+}
+
+export function creatorPreview(draft, sd) {
+  const {tab = 'face'} = sd;
+  const hide = hideExtras(sd) && (tab === 'face' || (tab === 'hair' && !sd.run));
+  if (!hide || (draft.headwear === 'none' && draft.glasses === 'none')) return draft;
+  return {...draft, headwear: 'none', glasses: 'none'};
+}
+
 export function creator(ctx) {
   const sd = ctx.ui.sheetData || {};
   const draft = normalizeAvatar(sd.draft);
-  setPreview(draft);
   const m = runnerModel(ctx.s.data, ctx.s.completed);
   const stage = sd.stage ?? m.stage;
   const tab = TABS.some(t => t.id === sd.tab) ? sd.tab : 'face';
@@ -63,10 +74,9 @@ export function creator(ctx) {
   const parts = GROUPS[tab];
   const part = parts?.find(o => o[0] === sd[tab]) || parts?.[0];
   const extras = draft.headwear !== 'none' || draft.glasses !== 'none';
-  const hide = parts && extras && sd.hide && !run;
-  // Only the two close-ups and option tiles may hide accessories. On track
-  // and on Save, the complete draft (including accessories) is used.
-  const view = hide ? {...draft, headwear: 'none', glasses: 'none'} : draft;
+  const view = creatorPreview(draft, sd);
+  const hide = view !== draft;
+  setPreview(view);
   const stages = BODY_STAGES.map((s, i) => `
       <option value="${i}"${i === stage ? ' selected' : ''}>${esc(s.name)}${i === m.stage ? ' · now' : ''}</option>`).join('');
   const side = !run && characterThumb(view, {crop: 'head', stage});
@@ -226,6 +236,7 @@ export const actions = {
   creatorTab(el, event, api) {
     if (!api.ui.sheetData) return;
     if (!TABS.some(t => t.id === el.dataset.tab)) return;
+    if (api.ui.sheetData.tab !== el.dataset.tab) delete api.ui.sheetData.hide;
     api.ui.sheetData.tab = el.dataset.tab;
     api.ui.sheetData.run = el.dataset.tab === 'kit';
     api.render();
@@ -250,7 +261,7 @@ export const actions = {
   creatorHide(el, event, api) {
     const sd = api.ui.sheetData;
     if (!sd) return;
-    sd.hide = !sd.hide;
+    sd.hide = !hideExtras(sd);
     api.render();
   },
 

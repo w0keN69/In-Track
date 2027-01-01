@@ -1,6 +1,6 @@
 // In Track service worker.
 // Bump CACHE (and the ?v= in index.html) whenever any asset below changes.
-const CACHE = 'in-track-v61';
+const CACHE = 'in-track-v66';
 
 // Every file the app loads at runtime (app shell + ES modules).
 const ASSETS = [
@@ -91,6 +91,8 @@ const ASSETS = [
   './ui/runner/fitting.js',
   './ui/runner/rankCards.js',
   './ui/runner/gearArt.js',
+  './ui/runner/collectionArt.js',
+  './ui/runner/collectionTrails.js',
   './ui/runner/shoeDetail.js',
   './ui/runner/holdArt.js',
   './ui/runner/race.js',
@@ -159,7 +161,14 @@ self.addEventListener('notificationclick', event => {
   event.notification.close();
   const habit = event.action === 'done' ? event.notification.data?.habit : '';
   event.waitUntil((async () => {
-    const [open] = await self.clients.matchAll({type: 'window', includeUncontrolled: true});
+    // The update page and other projects on this host cannot tick habits.
+    const windows = await self.clients.matchAll({type: 'window', includeUncontrolled: true});
+    const root = new URL('./', self.location.href);
+    const open = windows.find(client => {
+      const url = new URL(client.url);
+      return url.origin === root.origin &&
+        (url.pathname === root.pathname || url.pathname === root.pathname + 'index.html');
+    });
     if (!open) return self.clients.openWindow('./' + (habit ? '?done=' + encodeURIComponent(habit) : ''));
     if (habit) open.postMessage({done: habit});
     return open.focus();
@@ -176,7 +185,7 @@ self.addEventListener('activate', event => {
 });
 
 // Fetch (same-origin GETs only): from this version's cache, else the network;
-// offline falls back to index.html.
+// only offline navigations fall back to the current shell.
 // Files are never written into the cache here. The install step above fetched one
 // complete, matching set; mixing in single newer files (while a new version is
 // only half installed) could leave modules that don't fit together, and then the
@@ -194,6 +203,11 @@ self.addEventListener('fetch', event => {
       // 'no-cache' asks the server whether the file changed instead of trusting the
       // browser's own copy (GitHub Pages lets it keep files for 10 minutes).
       .then(cached => cached || fetch(event.request, { cache: 'no-cache' }))
-      .catch(() => caches.match('./index.html'))
+      .catch(async error => {
+        if (event.request.mode !== 'navigate') throw error;
+        const fallback = await (await caches.open(CACHE)).match('./index.html');
+        if (!fallback) throw error;
+        return fallback;
+      })
   );
 });

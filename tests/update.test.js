@@ -41,6 +41,9 @@ function simulateWorker(stale = false) {
   return {
     run: name => new Promise(resolve => handlers[name]({waitUntil: resolve})),
     fetch: path => new Promise(resolve => handlers.fetch({request: new Request(new URL(path, root)), respondWith: resolve})),
+    navigate: path => new Promise(resolve => handlers.fetch({
+      request: {url: new URL(path, root).href, method: 'GET', mode: 'navigate'}, respondWith: resolve
+    })),
     state: () => ({skipped, claimed, removed}), paths
   };
 }
@@ -136,4 +139,47 @@ test('a returning client checks once per minute without automatically refreshing
   events.visibilitychange();
   events.online();
   assert.equal(calls, 1);
+});
+
+function notificationTarget(paths) {
+  const urls = paths.map(p => new URL(p, 'https://example.org/In-Track/').href);
+  const events = {}, actions = [];
+  const clients = {
+    matchAll: async () => urls.map(url => ({
+      url, postMessage: msg => actions.push(['done',url,msg.done]),
+      focus: () => actions.push(['focus',url])
+    })),
+    openWindow: path => actions.push(['open',path])
+  };
+  runInNewContext(worker, {
+    URL,
+    self: {location:new URL('https://example.org/In-Track/sw.js'),clients,
+      addEventListener:(name,fn)=>{events[name]=fn;}}
+  });
+  return async action=>{
+    await new Promise(resolve=>events.notificationclick({
+      action, notification:{close(){},data:{habit:'water & rest'}},waitUntil:resolve
+    }));
+    return actions;
+  };
+}
+
+test('Done reaches the app instead of an update page or another project on this host',async()=>{
+  const target='https://example.org/In-Track/index.html?go=focus';
+  const fire=notificationTarget(['/DifferentApp/','./update.html',target]);
+  assert.deepEqual(await fire('done'),[['done',target,'water & rest'],['focus',target]]);
+});
+
+test('a reminder opens a fresh app window when only the update page is open',async()=>{
+  assert.deepEqual(await notificationTarget(['./update.html'])('done'),[['open','./?done=water%20%26%20rest']]);
+  assert.deepEqual(await notificationTarget([])('open'),[['open','./']]);
+});
+
+test('offline navigation falls back to the active app, missing modules never receive HTML',async()=>{
+  const sw=simulateWorker();
+  await sw.run('install');
+  await sw.run('activate');
+  assert.equal((await sw.navigate('./missing')).status,200);
+  assert.equal(await (await sw.navigate('./missing')).text(),index);
+  await assert.rejects(sw.fetch('./missing.js'),/offline/);
 });

@@ -16,6 +16,7 @@
 //   The feet touch the ground on row GROUND_Y of the cell.
 
 import {characterDetail, characterStrip, characterStripUrl, whenPartsReady} from './avatar.js';
+import {defaultAvatar} from '../../services/avatar.js';
 
 export const SPRITE = {
   FRAME_W: 140,
@@ -42,7 +43,9 @@ let character = null;
 let preview = null;
 let worn = null;      // the gear that is worn (services/gear.js)
 
-export function setCharacter(avatar, gear = null) { character = avatar || null; worn = gear; }
+// Closing the creator leaves the saved avatar unset. Use its starting model
+// for drawing so that players can still try on and wear their gear.
+export function setCharacter(avatar, gear = null) { character = avatar ?? defaultAvatar(); worn = gear; }
 export const wornGear = () => worn;
 export const savedCharacter = () => character;
 export function setPreview(avatar) { preview = avatar || null; }

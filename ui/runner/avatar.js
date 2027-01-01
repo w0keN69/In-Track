@@ -21,6 +21,7 @@ import {dressFor, layerPlan, tonesFor, materialColours, faceDots, glassesDots, I
 import {dressGear, BAREFOOT} from '../../services/gear.js';
 import {activeLook, bodyStage, normalizeRunner, trainingPoints} from '../../services/runner.js';
 import {TAG, hatHides, paintHat, paintGlasses, kitPattern, reshapeShoes} from './gearArt.js';
+import {collectionShoe, collectionHat, collectionGlasses, shoePixels} from './collectionArt.js';
 import {paintHeld} from './holdArt.js';
 import {DETAIL, isDetailed, loadShoePictures, shoePicture, footPose, drawShoe} from './shoeDetail.js';
 
@@ -119,6 +120,8 @@ function composeFrame(a, stage, k, pal, gear, noShoes = false) {
   const depth = new Uint8Array(CELL * CELL);
   const feet = {[TAG.shoeFar]: {sole: [], ankle: []}, [TAG.shoeNear]: {sole: [], ankle: []}};
   let part = 0;                                 // depth of the layer being drawn
+  const shaped = !noShoes && collectionShoe(gear?.shoes);
+  const fitted = collectionHat(gear?.hats) !== null;
   const bare = gear?.shoes === BAREFOOT;
   const tuckAbove = hatHides(gear?.hats);       // hair under a hat
   const [fx, fy] = manifest.anchors[k];
@@ -151,7 +154,7 @@ function composeFrame(a, stage, k, pal, gear, noShoes = false) {
       for (const d of glassesDots(a, fx, fy)) put(d.x, d.y, colourOf(d.c));
       continue;
     }
-    if (name === 'armNear' && gear?.holdables) paintHeld(gear.holdables, k, put, TAG.held);   // under the fingers
+    if (name === 'armNear' && gear?.holdables) paintHeld(gear.holdables, k, put, TAG.held, collectionGlasses(gear.glasses));   // under the fingers
     const layer = layers.get(name);
     const row = layer?.box.rows[label];
     if (row === undefined) continue;
@@ -163,13 +166,13 @@ function composeFrame(a, stage, k, pal, gear, noShoes = false) {
         if (!layer.px[src + 3]) continue;
         const material = manifest.materials[layer.px[src] - 1], toneNo = layer.px[src + 1];
         const isShoe = SHOE_PARTS.has(material);
-        if (noShoes && side) {
+        if ((noShoes || shaped) && side) {
           if (material === 'sole') feet[side].sole.push([bx + x, by + y]);
           if (material === 'shoe') feet[side].ankle.push([bx + x, by + y]);
           if (isShoe) continue;
         }
         if (bare && isShoe && material !== 'shoe') continue;     // a bare foot has no sole
-        if (tuckAbove !== null && name === 'hair' && by + y < fy + tuckAbove && bx + x > fx - 11) continue;
+        if (tuckAbove !== null && name === 'hair' && by + y < fy + tuckAbove && (fitted || bx + x > fx - 11)) continue;
         const tone = bare && isShoe ? skin[toneNo] : pal[layer.px[src]]?.[toneNo];
         if (!tone) continue;
         put(bx + x, by + y, tone, isShoe && !bare ? side : 0);
@@ -181,10 +184,15 @@ function composeFrame(a, stage, k, pal, gear, noShoes = false) {
         if (name === 'head') head[i] = 1;
       }
     }
+    // Both shoes follow the original sole masks at their own layer depth.
+    if (shaped && (name === 'legNear' || name === 'legFar')) {
+      const {sole, ankle} = feet[side];
+      shoePixels(gear.shoes, footPose(sole, ankle), put, side);
+    }
   }
 
   paintKit(kitPattern(gear?.kits), rgba, top, tones, k);
-  if (gear?.shoes && !noShoes) reshapeShoes(gear.shoes, {size: CELL, solid, tag, leg, sole, tones, put}, k);
+  if (gear?.shoes && !noShoes && !shaped) reshapeShoes(gear.shoes, {size: CELL, solid, tag, leg, sole, tones, put}, k);
 
   // Without the shoe, a single dot of the foot can be left floating: take it away.
   if (noShoes) {

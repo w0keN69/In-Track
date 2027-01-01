@@ -100,6 +100,7 @@ const HATS = {
     shade: (x, y) => y === -5
   },
   crown: {
+    hidesHair: -8,
     rows: [
       [-16, -6, -6, GOLD], [-16, -1, -1, GOLD], [-16, 4, 4, GOLD], [-15, -6, -5, GOLD], [-15, -2, 0, GOLD], [-15, 3, 4, GOLD],
       [-14, -6, -4, GOLD], [-14, -3, 1, GOLD], [-14, 2, 4, GOLD], [-13, -6, 4, GOLD], [-12, -6, 4, GOLD],

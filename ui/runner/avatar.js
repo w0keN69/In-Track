@@ -120,7 +120,9 @@ function composeFrame(a, stage, k, pal, gear, noShoes = false) {
   const feet = {[TAG.shoeFar]: {sole: [], ankle: []}, [TAG.shoeNear]: {sole: [], ankle: []}};
   let part = 0;                                 // depth of the layer being drawn
   const bare = gear?.shoes === BAREFOOT;
-  const tuckAbove = hatHides(gear?.hats);       // hair under a hat
+  const tuckAbove = a.headwear === 'cap' ? -4 : hatHides(gear?.hats);
+  // Lower a high ponytail under a solid hat, without changing its saved ID.
+  const tucked = tuckAbove !== null && a.hair === 'puffs';
   const [fx, fy] = manifest.anchors[k];
   const skin = tonesFor(a.skin);
   const hair = tonesFor(a.hairColor);
@@ -153,7 +155,7 @@ function composeFrame(a, stage, k, pal, gear, noShoes = false) {
     }
     if (name === 'armNear' && gear?.holdables) paintHeld(gear.holdables, k, put, TAG.held);   // under the fingers
     const layer = layers.get(name);
-    const row = layer?.box.rows[label];
+    const row = layer?.box.rows[tucked && name === 'hair' ? 'lowtail' : label];
     if (row === undefined) continue;
     const {x: bx, y: by, w, h} = layer.box;
     const side = name.startsWith('legNear') ? TAG.shoeNear : name.startsWith('legFar') ? TAG.shoeFar : 0;
@@ -169,7 +171,7 @@ function composeFrame(a, stage, k, pal, gear, noShoes = false) {
           if (isShoe) continue;
         }
         if (bare && isShoe && material !== 'shoe') continue;     // a bare foot has no sole
-        if (tuckAbove !== null && name === 'hair' && by + y < fy + tuckAbove && bx + x > fx - 11) continue;
+        if (tuckAbove !== null && name === 'hair' && by + y < fy + tuckAbove) continue;
         const tone = bare && isShoe ? skin[toneNo] : pal[layer.px[src]]?.[toneNo];
         if (!tone) continue;
         put(bx + x, by + y, tone, isShoe && !bare ? side : 0);
@@ -434,7 +436,15 @@ export function characterThumb(avatar, {look = 'rookie', stage = 2, frame = 0, c
   const src = frameCanvas(rgba);
   const [fx, fy] = manifest.anchors[frame];
   // head close-up: a square round the head centre; kit: chest to knees; body: the whole cell
-  const box = crop === 'head' ? [fx - 19, fy - 22, 36, 36] : crop === 'kit' ? [28, 26, 40, 40] : [0, 0, CELL, CELL];
+  const closeUp = {
+    long: [fx-33, fy-21, 46, 46],
+    puffs: [fx-29, fy-21, 42, 42],
+    locs: [fx-25, fy-20, 38, 38],
+    lowtail: [fx-22, fy-19, 36, 36],
+    mullet: [fx-21, fy-19, 36, 36],
+    braids: [fx-21, fy-19, 36, 36]
+  }[a.hair] || [fx-18, fy-19, 34, 34];
+  const box = crop === 'head' ? closeUp : crop === 'kit' ? [28, 26, 40, 40] : [0, 0, CELL, CELL];
   const c = document.createElement('canvas');
   c.width = box[2];
   c.height = box[3];
